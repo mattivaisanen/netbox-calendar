@@ -95,9 +95,11 @@ commit would.
 1. `update_statuses()` moves single events to *In progress* and *Done*
    with `QuerySet.update()`: no signals, so no *Changed* notice, and
    netbox-change-approval does not hold it up.
-2. For each occurrence in the window, `due_notices()` lists the reminders,
-   start and end that fall between their time and that time plus the grace
-   (`reminder_grace_minutes`).
+2. For each occurrence in the window, `due_notices()` lists what is due:
+   the latest reminder whose time has passed while the occurrence has not
+   started (`due_reminder()`), and the start and end within the grace
+   (`reminder_grace_minutes`) after their time. A reminder whose time was
+   already past when the event was created is skipped.
 3. `_send_once()` inserts a `SentNotice` row first; the unique constraint
    makes a second run (or a second worker) skip it. Rows older than 35 days
    are deleted.

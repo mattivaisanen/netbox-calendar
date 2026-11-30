@@ -215,10 +215,18 @@ class ReminderJobTests(TestCase):
         event.refresh_from_db()
         self.assertEqual(event.status, EventStatusChoices.IN_PROGRESS)
 
-    def test_reminder_missed_by_more_than_the_grace_is_dropped(self):
-        event = make_event(owner=make_user('owner'), hours_from_now=5, reminders=[240])
-        # Two hours after the reminder was due; the grace is one hour.
-        late = event.start - timedelta(hours=2)
+    def test_missed_reminder_is_sent_late_until_the_start(self):
+        event = make_event(owner=make_user('owner'), hours_from_now=30, reminders=[1440, 60])
+        # The worker was down through both reminder times: only the latest goes out.
+        late = event.start - timedelta(minutes=10)
         with mock.patch.object(notifications, 'notify') as notify:
-            jobs.send_notices(late)
+            self.assertEqual(jobs.send_notices(late), 1)
+            self.assertEqual(jobs.send_notices(event.start + timedelta(minutes=1)), 1)
+        self.assertEqual(notify.call_args_list[0].kwargs['offset'], 60)
+        self.assertEqual(notify.call_args_list[1].args[1], NoticeChoices.STARTED)
+
+    def test_reminder_due_before_the_event_existed_is_skipped(self):
+        event = make_event(owner=make_user('owner'), hours_from_now=5, reminders=[1440])
+        with mock.patch.object(notifications, 'notify') as notify:
+            jobs.send_notices(event.start - timedelta(hours=4))
         notify.assert_not_called()

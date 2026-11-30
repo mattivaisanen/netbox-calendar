@@ -26,9 +26,12 @@ notice; that is what *Started* and *Ended* are for. Deleting an event
 sends nothing, so cancel it instead.
 
 Reminders, *Started* and *Ended* come from NetBox's background worker,
-which checks every five minutes. A notice more than an hour late (for
-example after the worker was down) is dropped; `reminder_grace_minutes`
-changes the hour. Each is sent once per occurrence.
+which checks every five minutes, so nothing is sent while NetBox's host is
+asleep or the worker is down. A missed reminder is sent once the worker
+runs again, as long as the event has not started; if several were missed,
+only the latest goes out. A *Started* or *Ended* notice more than an hour
+late is dropped; `reminder_grace_minutes` changes the hour. Each is sent
+once per occurrence.
 
 ## Who gets them
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: reminders missed while the worker was down or NetBox's host was
+  asleep were dropped after an hour. A missed reminder is now sent when the
+  worker runs again, as long as the event has not started; only the latest
+  one if several were missed. `reminder_grace_minutes` now applies only to
+  *Started* and *Ended*.
 - Fixed: a VLAN on an event was a separate object instead of narrowing
   the devices. A VLAN is now a criterion like a site or role: it picks
   devices and VMs with an interface in that VLAN, untagged or tagged, and
