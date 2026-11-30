@@ -68,8 +68,11 @@ class TargetRuleTests(TestCase):
 
     def test_vlan_narrows_devices(self):
         vlan = VLAN.objects.create(vid=30, name='Servers')
-        Interface.objects.create(device=self.acc_here, name='eth0', type='1000base-t', untagged_vlan=vlan)
-        trunk = Interface.objects.create(device=self.acc_lab, name='eth0', type='1000base-t')
+        # NetBox drops VLANs from an interface without an 802.1Q mode.
+        Interface.objects.create(
+            device=self.acc_here, name='eth0', type='1000base-t', mode='access', untagged_vlan=vlan,
+        )
+        trunk = Interface.objects.create(device=self.acc_lab, name='eth0', type='1000base-t', mode='tagged')
         trunk.tagged_vlans.add(vlan)
         self.link(self.access)
         self.link(vlan)
