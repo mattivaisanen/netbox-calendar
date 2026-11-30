@@ -324,7 +324,7 @@ INCLUDE, EXCLUDE = 'include', 'exclude'
 COMMON_TYPES = (
     'dcim.device', 'virtualization.virtualmachine', 'dcim.devicerole', 'dcim.devicetype', 'dcim.manufacturer',
     'dcim.platform', 'dcim.site', 'dcim.location', 'dcim.region', 'dcim.sitegroup', 'dcim.rack',
-    'virtualization.cluster', 'tenancy.tenant', 'extras.tag', 'circuits.circuit',
+    'virtualization.cluster', 'tenancy.tenant', 'extras.tag', 'ipam.vlan', 'circuits.circuit',
 )
 
 

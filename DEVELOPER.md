@@ -183,7 +183,7 @@ the row outlives a deleted event until its outside copy is removed.
 
 ## The targeting rule
 
-Links of criteria types (`DEVICE_MATCHES`: site, location, role, ...)
+Links of criteria types (`DEVICE_MATCHES`: site, location, role, VLAN, ...)
 AND across types and OR within one; other included links (devices, VMs,
 circuits, ...) are added on top; excluded links (`EventObject.exclude`)
 are taken out of both. A device or VM filter is one more criterion.
