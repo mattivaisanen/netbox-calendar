@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: a VLAN on an event was a separate object instead of narrowing
+  the devices. A VLAN is now a criterion like a site or role: it picks
+  devices and VMs with an interface in that VLAN, untagged or tagged, and
+  can be excluded.
 - **Calendar → Settings** has tabs: General, Notifications, iCal Feed,
   Outlook, Google and CalDAV. Each tab saves only its own settings, and
   shows how many of them are saved here.
