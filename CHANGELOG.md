@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The event form has a **People** section, drawn like the objects rows:
+  each row is a role and the users in it, with **Add** for another row.
+  Groups and contacts are still added on the event page.
 - Fixed: a VLAN on an event was a separate object instead of narrowing
   the devices. A VLAN is now a criterion like a site or role: it picks
   devices and VMs with an interface in that VLAN, untagged or tagged, and
