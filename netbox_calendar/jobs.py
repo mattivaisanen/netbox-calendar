@@ -3,9 +3,11 @@ The background jobs. The first: reminders, start and end notices, and the automa
 status of single events. Runs every five minutes in NetBox's background
 worker (the one that sends webhooks and runs scripts).
 
-Each notice is sent once (SentNotice). One the job missed, because the
-worker was stopped say, is still sent up to reminder_grace_minutes late,
-never later, so a restarted worker doesn't flood anyone with old news.
+Each notice is sent once (SentNotice). A reminder the job missed, because
+the worker was stopped or the host asleep say, is still sent until the
+event starts (due_reminder). A missed start or end notice is sent up to
+reminder_grace_minutes late, never later, so a restarted worker doesn't
+flood anyone with old news.
 
 The second, hourly: a full push to every connected outside calendar
 (sync/engine.py), which catches what the push after each save missed and
@@ -71,13 +73,36 @@ def _send_once(occurrence, kind, offset=0):
     return True
 
 
+def due_reminder(occurrence, now, grace):
+    """
+    The reminder (minutes before the start) due for `occurrence` right now, or None.
+
+    A reminder stays due until the occurrence starts, so one missed while
+    the worker was down or the host asleep still goes out late. Of several
+    due at once only the latest (the fewest minutes) is sent: nobody needs
+    "in a day" and "in an hour" together. A reminder whose time had passed
+    before the event was even created is skipped, past the grace, so a
+    new event doesn't send one right away; its "Event scheduled" notice
+    already says when it starts.
+    """
+    if now >= occurrence.start:
+        return None
+    created = occurrence.event.created
+    due = [
+        offset for offset in occurrence.event.effective_reminders()
+        if occurrence.start - timedelta(minutes=offset) <= now
+        and (now < occurrence.start - timedelta(minutes=offset) + grace
+             or created is None or occurrence.start - timedelta(minutes=offset) >= created)
+    ]
+    return min(due) if due else None
+
+
 def due_notices(occurrence, now, grace):
     """[(kind, offset)] due for `occurrence` right now."""
     due = []
-    for offset in occurrence.event.effective_reminders():
-        moment = occurrence.start - timedelta(minutes=offset)
-        if moment <= now < moment + grace and now < occurrence.start:
-            due.append((NoticeChoices.REMINDER, offset))
+    offset = due_reminder(occurrence, now, grace)
+    if offset is not None:
+        due.append((NoticeChoices.REMINDER, offset))
     if occurrence.start <= now < occurrence.start + grace and now < occurrence.end:
         due.append((NoticeChoices.STARTED, 0))
     if occurrence.end <= now < occurrence.end + grace:
@@ -111,6 +136,9 @@ try:
 except ImportError:  # pragma: no cover
     JobRunner = system_job = None
 
+#: The registered system jobs, for watchdog.py.
+SYSTEM_JOBS = []
+
 if system_job is not None:
     @system_job(interval=5)
     class CalendarNoticesJob(JobRunner):
@@ -134,3 +162,5 @@ if system_job is not None:
                 return
             count = engine.sync_all()
             self.logger.info(f'Synced {count} calendar connection(s).')
+
+    SYSTEM_JOBS[:] = [CalendarNoticesJob, CalendarSyncJob]

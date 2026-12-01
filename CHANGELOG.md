@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed: reminders missed while the worker was down or NetBox's host was
+  asleep were dropped after an hour. A missed reminder is now sent when the
+  worker runs again, as long as the event has not started; only the latest
+  one if several were missed. `reminder_grace_minutes` now applies only to
+  *Started* and *Ended*.
+- Fixed: reminders stopped for good when Redis lost the background job's
+  schedule; NetBox kept showing it as Scheduled and a worker restart
+  didn't help. The plugin now checks every ten minutes and queues the job
+  again (`watchdog.py`).
 - The event form has a **People** section, drawn like the objects rows:
   each row is a role and the users in it, with **Add** for another row.
   Groups and contacts are still added on the event page.
