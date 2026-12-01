@@ -2,7 +2,9 @@
 What the plugin adds to other NetBox pages:
 
 - an "Events" card on the page of any object with events (running and
-  upcoming ones), with a button to schedule a new one for it;
+  upcoming ones), with a button to schedule a new one for it; on a
+  region, site group, site or location page it also lists the events
+  happening there (see lookup.where_q());
 - a banner on that page while an event on it is running;
 - a "Change freeze" badge in the top bar on every page while a change
   freeze event runs;
@@ -18,7 +20,7 @@ from netbox.plugins import PluginTemplateExtension
 
 from . import agenda
 from .forms import linkable_types, target_field, type_label
-from .lookup import events_for_object
+from .lookup import events_at, events_for_object
 from .models import Event
 from .plugin_settings import on
 
@@ -64,7 +66,11 @@ class ObjectEvents(PluginTemplateExtension):
 
         def compute():
             now = timezone.now()
-            events = events_for_object(obj, Event.objects.restrict(request.user, 'view').exclude(status='cancelled'))
+            visible = Event.objects.restrict(request.user, 'view').exclude(status='cancelled')
+            # Events about the object, and events happening at it when it is a place.
+            pks = set(events_for_object(obj, visible).values_list('pk', flat=True))
+            pks.update(events_at(obj, visible).values_list('pk', flat=True))
+            events = visible.filter(pk__in=pks)
             return agenda.event_entries(events, now, now + timedelta(days=CARD_DAYS))
 
         return _memo(request, ('entries', obj._meta.label_lower, obj.pk), compute)

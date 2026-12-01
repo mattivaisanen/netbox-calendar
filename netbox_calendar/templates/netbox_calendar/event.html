@@ -64,6 +64,20 @@
         </tr>
       </table>
     </div>
+    <div class="card">
+      {# Only where the event happens: these add no devices or objects to it. #}
+      <h2 class="card-header">{% trans "Where" %}</h2>
+      <table class="table table-hover attr-table">
+        {% for label, places in where %}
+          <tr>
+            <th scope="row">{{ label }}</th>
+            <td>{% for place in places %}{{ place|linkify }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-secondary">{% trans "No place set." %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
     {% if object.rrule %}
       <div class="card">
         <h2 class="card-header">{% trans "Upcoming Occurrences" %}</h2>

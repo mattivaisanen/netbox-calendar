@@ -35,6 +35,8 @@ Outlook or any other calendar app.
 - An Events card and a "running now" banner on the page of every linked
   object. Events on a site, location, rack or cluster also show on the
   devices and VMs in it.
+- Place an event at regions, sites or locations without making any device
+  part of it.
 - Schedule one event for many objects at once from any object list.
 - Personal iCal feed for Outlook, Google Calendar and phones, and an `.ics`
   download per event.

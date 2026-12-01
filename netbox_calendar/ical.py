@@ -198,8 +198,9 @@ def _details(event, objects_text, attendees, organizer, note=''):
         # Outage and degraded time shows as busy.
         f'TRANSP:{"TRANSPARENT" if event.impact == "none" else "OPAQUE"}',
     ]
-    if objects_text:
-        lines.append(f'LOCATION:{escape(objects_text)}')
+    # Where the event happens when set; otherwise what it concerns, as before places existed.
+    if location := event.where_text() or objects_text:
+        lines.append(f'LOCATION:{escape(location)}')
     if link.startswith('http'):
         lines.append(f'URL:{link}')
     if organizer:

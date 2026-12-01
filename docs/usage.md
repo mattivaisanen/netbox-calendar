@@ -39,6 +39,7 @@ object's Events card, or **Schedule Event** above an object list.
 | End by | **Length** such as `30m`, `2h` or `1d 4h`, with the end it gives shown beside it, or **End date** as a time; the buttons pick which one is shown. Empty: the type's default length. |
 | Owner | Empty on a new event: you. Notified, and may always edit. |
 | Repeat | See [Repeating events](#repeating-events). |
+| Where | Regions, site groups, sites and locations where the event happens. Only a place: it adds no devices or other objects. See [Where](#where). |
 | Reminders | *Same as the event type*, *No reminders*, or *Pick for this event*: tick common times (15 minutes to 1 week before) and type any others in **Other times**, such as `3d, 45m`. |
 | Objects | What the event affects: rows of *Include* or *Exclude*, a type and its objects. **Result** says it in words. See [Objects](#objects). |
 | Objects by filter | Rarely needed; see [Events by filter](#events-by-filter). |
@@ -96,6 +97,26 @@ Editing the event changes every occurrence. If its start or recurrence
 changes so that a changed occurrence is no longer part of the series, that
 change stops applying and is marked on the event page.
 
+## Where
+
+**Where** says where an event happens: any mix of regions, site groups,
+sites and locations. It is separate from [Objects](#objects): a power
+outage at a site can be placed there without saying that any device in it
+is affected. The event's **Affected Devices** stay what its objects say.
+
+The event shows on the page of each place, and of what is around or inside
+it: an event at a region shows on its sites and their locations, and an
+event in a location shows on its site and region. The same goes for the
+**Region**, **Site group**, **Site** and **Location** filters of the event
+list and the API (`region_id`, `site_group_id`, `site_id`, `location_id`),
+and the **Site** filter of the month view and the timeline.
+
+Calendar apps and the feed get the places as the event's location. With no
+place set, they get the event's objects, as before.
+
+In the API, `regions`, `site_groups`, `sites` and `locations` are lists of
+IDs when written. In CSV import, `sites` takes site names.
+
 ## Objects
 
 Link any NetBox object: devices, interfaces, sites, racks, circuits,
@@ -142,7 +163,8 @@ the **Objects** card shows the rule in words.
 
 ### On object pages
 
-Every linked object's page has an **Events** card with its running and
+Every linked object's page, and the page of every place an event happens
+at (see [Where](#where)), has an **Events** card with its running and
 upcoming events, and a banner while one runs. **All events linked here**
 opens the event list for the object. A device or VM page shows the events
 whose rule takes it in, and not those that exclude it.

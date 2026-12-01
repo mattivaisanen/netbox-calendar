@@ -52,21 +52,27 @@ class EventTable(NetBoxTable):
                       '{% endif %}{% endfor %}{% if record.links.all|length > 3 %} …{% endif %}',
         verbose_name=_('Objects'), orderable=False,
     )
+    where = tables.Column(accessor='pk', verbose_name=_('Where'), orderable=False)
     tags = columns.TagColumn(url_name='plugins:netbox_calendar:event_list')
 
     class Meta(NetBoxTable.Meta):
         model = Event
         fields = (
             'pk', 'id', 'title', 'event_type', 'status', 'impact', 'start', 'end', 'all_day', 'event_owner',
-            'recurrence', 'objects', 'description', 'tags', 'created', 'last_updated',
+            'recurrence', 'where', 'objects', 'description', 'tags', 'created', 'last_updated',
         )
         default_columns = (
-            'pk', 'title', 'event_type', 'status', 'impact', 'start', 'end', 'event_owner', 'recurrence', 'objects',
+            'pk', 'title', 'event_type', 'status', 'impact', 'start', 'end', 'event_owner', 'recurrence', 'where',
+            'objects',
         )
 
     def render_event_owner(self, value, record):
         # Full name, not the username.
         return record.owner_name
+
+    def render_where(self, value, record):
+        # Names only; the column header says what they are.
+        return ', '.join(str(place) for place in record.where())
 
     def render_recurrence(self, value, record):
         return record.recurrence_text()

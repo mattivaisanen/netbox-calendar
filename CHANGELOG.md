@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Where:** an event can be placed at regions, site groups, sites and
+  locations, apart from its objects. A place adds no affected devices or
+  objects. It shows on the event page and in a **Where** column, the event
+  shows on the place's page (and on what is around or inside it), and the
+  event list, month view, timeline, feed and API filter by it
+  (`region_id`, `site_group_id`, `site_id`, `location_id`). Calendar apps
+  get the places as the event's location. Run `migrate`.
 - Fixed: a VLAN on an event was a separate object instead of narrowing
   the devices. A VLAN is now a criterion like a site or role: it picks
   devices and VMs with an interface in that VLAN, untagged or tagged, and

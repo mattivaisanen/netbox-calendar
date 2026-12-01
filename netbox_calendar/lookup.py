@@ -458,3 +458,48 @@ def events_for_object(obj, queryset):
     candidates = Event.objects.filter(condition).distinct().select_related('filter_object_type')
     matched = [event.pk for event in candidates if Targets(event).concerns(obj)]
     return queryset.filter(pk__in=matched)
+
+
+#
+# Where an event happens (Event.regions, site_groups, sites, locations).
+# Apart from the targeting rule above: a place never adds devices or objects.
+#
+
+def where_q(obj):
+    """
+    Filter for the events that happen at `obj` (a region, site group, site
+    or location): where it, something around it or something inside it is
+    set. So an event at a region shows on its sites, and an event at a site
+    on its region. Other objects match nothing.
+    """
+    from dcim.models import Location, Region, Site, SiteGroup  # NetBox's own app: always installed.
+
+    def at_site(site):
+        # The site itself, and the regions and site groups around it.
+        return (
+            Q(sites=site) | Q(regions__in=_with_ancestors(site.region))
+            | Q(site_groups__in=_with_ancestors(site.group))
+        )
+
+    if isinstance(obj, Region):
+        inside = _tree(obj)
+        return (
+            Q(regions__in=_with_ancestors(obj)) | Q(regions__in=inside)
+            | Q(sites__region__in=inside) | Q(locations__site__region__in=inside)
+        )
+    if isinstance(obj, SiteGroup):
+        inside = _tree(obj)
+        return (
+            Q(site_groups__in=_with_ancestors(obj)) | Q(site_groups__in=inside)
+            | Q(sites__group__in=inside) | Q(locations__site__group__in=inside)
+        )
+    if isinstance(obj, Site):
+        return at_site(obj) | Q(locations__site=obj)
+    if isinstance(obj, Location):
+        return at_site(obj.site) | Q(locations__in=_with_ancestors(obj)) | Q(locations__in=_tree(obj))
+    return Q(pk__in=[])
+
+
+def events_at(obj, queryset):
+    """The events of `queryset` that happen at `obj` (see where_q())."""
+    return queryset.filter(where_q(obj)).distinct()

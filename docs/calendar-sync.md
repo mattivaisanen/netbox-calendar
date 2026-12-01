@@ -232,7 +232,8 @@ Outlook:
 | Other status | Shown as busy |
 | Reminders | One Outlook reminder, at the earliest reminder time |
 | Event type | Category |
-| Linked objects, owner, impact, link | Location and body |
+| Where (or linked objects when no place is set) | Location |
+| Linked objects, owner, impact, link | Body |
 
 Google Calendar gets the iCal rule as it is: a series with the same
 `RRULE`, skipped occurrences as `EXDATE`s, and moved occurrences changed in

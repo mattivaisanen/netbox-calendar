@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from core.models import ObjectType
+from dcim.models import Location, Region, Site, SiteGroup
 from netbox.forms import (
     NetBoxModelBulkEditForm, NetBoxModelFilterSetForm, NetBoxModelForm, NetBoxModelImportForm,
 )
@@ -19,7 +20,8 @@ from tenancy.models import Contact
 from users.models import Group
 from utilities.forms import add_blank_choice
 from utilities.forms.fields import (
-    ColorField, CommentField, ContentTypeChoiceField, CSVChoiceField, CSVModelChoiceField, DynamicModelChoiceField,
+    ColorField, CommentField, ContentTypeChoiceField, CSVChoiceField, CSVModelChoiceField, CSVModelMultipleChoiceField,
+    DynamicModelChoiceField,
     DynamicModelMultipleChoiceField, SlugField, TagFilterField,
 )
 from utilities.forms.rendering import FieldSet
@@ -720,6 +722,20 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
         label=_('Ends'), widget=ToggleButtons(),
     )
     repeat_next = forms.CharField(required=False, label=_('Next'), widget=NextTimesWidget())
+
+    # Where the event happens. Only a place: unlike Objects, adds no devices to the event.
+    regions = DynamicModelMultipleChoiceField(queryset=Region.objects.all(), required=False, label=_('Regions'))
+    site_groups = DynamicModelMultipleChoiceField(
+        queryset=SiteGroup.objects.all(), required=False, label=_('Site groups'),
+    )
+    sites = DynamicModelMultipleChoiceField(
+        queryset=Site.objects.all(), required=False, label=_('Sites'),
+        help_text=_('Where the event happens. Adds no devices or other objects to it.'),
+    )
+    locations = DynamicModelMultipleChoiceField(
+        queryset=Location.objects.all(), required=False, label=_('Locations'),
+        query_params={'site_id': '$sites'},
+    )
     reminder_source = forms.ChoiceField(
         choices=REMINDER_SOURCE_CHOICES, required=False, initial=REMINDERS_FROM_TYPE, label=_('Reminders'),
         widget=HTMXSelect(hx_target_id='reminder_fields'),
@@ -744,6 +760,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
         FieldSet('title', 'event_type', 'status', 'impact', 'event_owner', 'description', 'tags', name=_('Event')),
         # Start, end and repeat in one section; the repeat fields in use are set in __init__().
         FieldSet('start', name=_('When'), html_id='when_fields'),
+        FieldSet('regions', 'site_groups', 'sites', 'locations', name=_('Where')),
         # The pickers in use are added to this section in __init__().
         # The template draws this section as rows (TargetFieldsMixin.target_rows).
         FieldSet(name=_('Objects'), html_id='target_fields'),
@@ -756,7 +773,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
         model = Event
         fields = (
             'title', 'event_type', 'status', 'impact', 'event_owner', 'description', 'start', 'end', 'all_day', 'rrule',
-            'filter_object_type', 'filter_query', 'comments', 'tags',
+            'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'comments', 'tags',
         )
 
     def __init__(self, *args, **kwargs):
@@ -1059,6 +1076,7 @@ class EventFilterForm(NetBoxModelFilterSetForm):
         FieldSet('q', 'filter_id', 'tag'),
         FieldSet('event_type_id', 'status', 'impact', 'recurring', name=_('Event')),
         FieldSet('past', 'after', 'before', name=_('When')),
+        FieldSet('region_id', 'site_group_id', 'site_id', 'location_id', name=_('Where')),
         FieldSet('owner_id', 'person_id', 'mine', name=_('People')),
     )
     event_type_id = DynamicModelMultipleChoiceField(
@@ -1075,6 +1093,15 @@ class EventFilterForm(NetBoxModelFilterSetForm):
     ))
     after = forms.DateTimeField(required=False, label=_('Ends after'), widget=CalendarDateTimePicker())
     before = forms.DateTimeField(required=False, label=_('Starts before'), widget=CalendarDateTimePicker())
+    # Events at these places, or around or inside them (an event at a region counts for its sites).
+    region_id = DynamicModelMultipleChoiceField(queryset=Region.objects.all(), required=False, label=_('Region'))
+    site_group_id = DynamicModelMultipleChoiceField(
+        queryset=SiteGroup.objects.all(), required=False, label=_('Site group'),
+    )
+    site_id = DynamicModelMultipleChoiceField(queryset=Site.objects.all(), required=False, label=_('Site'))
+    location_id = DynamicModelMultipleChoiceField(
+        queryset=Location.objects.all(), required=False, label=_('Location'), query_params={'site_id': '$site_id'},
+    )
     owner_id = UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Owner'))
     person_id = UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Person'))
     mine = forms.NullBooleanField(required=False, label=_('Mine'), widget=forms.Select(
@@ -1106,12 +1133,16 @@ class EventImportForm(NetBoxModelImportForm):
         queryset=User.objects.all(), to_field_name='username', required=False, label=_('Owner'),
         help_text=_('Username'),
     )
+    sites = CSVModelMultipleChoiceField(
+        queryset=Site.objects.all(), to_field_name='name', required=False, label=_('Sites'),
+        help_text=_('Where the event happens: site names, comma-separated'),
+    )
 
     class Meta:
         model = Event
         fields = (
             'title', 'event_type', 'status', 'impact', 'start', 'end', 'all_day', 'event_owner', 'description', 'rrule',
-            'comments', 'tags',
+            'sites', 'comments', 'tags',
         )
 
 
@@ -1305,6 +1336,7 @@ class CalendarFilterForm(forms.Form):
         queryset=EventType.objects.all(), required=False, label=_('Type'),
     )
     status = forms.MultipleChoiceField(choices=EventStatusChoices, required=False, label=_('Status'))
+    site_id = DynamicModelMultipleChoiceField(queryset=Site.objects.all(), required=False, label=_('Site'))
     tag = TagFilterField(Event)
     mine = forms.NullBooleanField(required=False, label=_('Whose'), widget=forms.Select(
         choices=(('', _('Everyone')), ('true', _('Owned by or including me'))),

@@ -4,10 +4,12 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from dcim.models import Location, Region, Site, SiteGroup
 from netbox.filtersets import NetBoxModelFilterSet
 from users.models import Group
 
 from .choices import EventStatusChoices, ImpactChoices
+from .lookup import where_q
 from .models import Event, EventRole, EventType, ended_ids, involving
 
 User = get_user_model()
@@ -60,6 +62,19 @@ class EventFilterSet(NetBoxModelFilterSet):
     # Read together in filter_object(): object_type=dcim.device&object_id=12.
     object_type = django_filters.CharFilter(method='filter_object', label=_('Linked object type (app.model)'))
     object_id = django_filters.NumberFilter(method='filter_object_id', label=_('Linked object ID'))
+    # Where the event happens, counting what is around and inside (see lookup.where_q()).
+    region_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Region.objects.all(), method='filter_where', label=_('At region (ID)'),
+    )
+    site_group_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=SiteGroup.objects.all(), method='filter_where', label=_('At site group (ID)'),
+    )
+    site_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Site.objects.all(), method='filter_where', label=_('At site (ID)'),
+    )
+    location_id = django_filters.ModelMultipleChoiceFilter(
+        queryset=Location.objects.all(), method='filter_where', label=_('At location (ID)'),
+    )
 
     class Meta:
         model = Event
@@ -96,6 +111,15 @@ class EventFilterSet(NetBoxModelFilterSet):
     def filter_before(self, queryset, name, value):
         return queryset.filter(start__lt=value)
 
+    def filter_where(self, queryset, name, value):
+        # Any of the picked places.
+        if not value:
+            return queryset
+        condition = Q()
+        for place in value:
+            condition |= where_q(place)
+        return queryset.filter(condition).distinct()
+
     def filter_object(self, queryset, name, value):
         object_id = self.data.get('object_id')
         if '.' not in value:
@@ -108,6 +132,11 @@ class EventFilterSet(NetBoxModelFilterSet):
         condition = Q(links__object_type=content_type, links__exclude=False)
         if object_id:
             condition &= Q(links__object_id=object_id)
+            # A region, site group, site or location: events happening there count too.
+            place = content_type.model_class().objects.filter(pk=object_id).first() \
+                if content_type.model_class() else None
+            if place is not None:
+                condition |= where_q(place)
         return queryset.filter(condition).distinct()
 
     def filter_object_id(self, queryset, name, value):

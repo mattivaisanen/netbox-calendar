@@ -45,7 +45,10 @@ def id_token_claims(id_token):
 
 
 def event_text(event):
-    """(location, description) every provider shows for an event: what it concerns, and the details."""
+    """
+    (location, description) every provider shows for an event: where it
+    happens (or what it concerns, when no place is set), and the details.
+    """
     objects_text = describe(event)
     link = absolute_url(event.get_absolute_url())
     text = '\n\n'.join(part for part in (
@@ -56,7 +59,7 @@ def event_text(event):
         event.comments,
         link,
     ) if part)
-    return objects_text, text
+    return event.where_text() or objects_text, text
 
 
 class Provider:

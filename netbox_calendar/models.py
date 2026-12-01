@@ -208,7 +208,21 @@ class Event(NetBoxModel):
         help_text=_('Filter of an object list, as in its address after "?", such as role=core&status=active.'),
     )
 
-    clone_fields = ('event_type', 'status', 'impact', 'all_day', 'event_owner', 'rrule', 'reminders')
+    # Where the event happens. Unlike linked objects these only say where:
+    # they never make devices or other objects part of the event.
+    regions = models.ManyToManyField(to='dcim.Region', verbose_name=_('regions'), related_name='+', blank=True)
+    site_groups = models.ManyToManyField(
+        to='dcim.SiteGroup', verbose_name=_('site groups'), related_name='+', blank=True,
+    )
+    sites = models.ManyToManyField(to='dcim.Site', verbose_name=_('sites'), related_name='+', blank=True)
+    locations = models.ManyToManyField(
+        to='dcim.Location', verbose_name=_('locations'), related_name='+', blank=True,
+    )
+
+    clone_fields = (
+        'event_type', 'status', 'impact', 'all_day', 'event_owner', 'rrule', 'reminders',
+        'regions', 'site_groups', 'sites', 'locations',
+    )
 
     class Meta:
         ordering = ('start', 'pk')
@@ -276,6 +290,14 @@ class Event(NetBoxModel):
     def effective_reminders(self):
         """Minutes before each start that reminders go out."""
         return self.reminders if self.reminders is not None else self.event_type.reminders
+
+    def where(self):
+        """The regions, site groups, sites and locations the event happens at, in that order."""
+        return [*self.regions.all(), *self.site_groups.all(), *self.sites.all(), *self.locations.all()]
+
+    def where_text(self):
+        """Where the event happens, as "Region: North, Site: HQ"."""
+        return ', '.join(f'{obj._meta.verbose_name.capitalize()}: {obj}' for obj in self.where())
 
     def recurrence_text(self):
         """The recurrence in words ("Every month on the 2nd Tuesday")."""

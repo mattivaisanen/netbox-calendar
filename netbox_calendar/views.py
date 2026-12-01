@@ -143,7 +143,7 @@ class EventRoleBulkDeleteView(generic.BulkDeleteView):
 #
 
 EVENT_QUERYSET = Event.objects.select_related('event_type', 'event_owner').prefetch_related(
-    'links', 'tags', 'occurrence_changes',
+    'links', 'tags', 'occurrence_changes', 'regions', 'site_groups', 'sites', 'locations',
 )
 
 
@@ -273,6 +273,13 @@ class EventView(generic.ObjectView):
         upcoming = instance.occurrences(now, now + timedelta(days=3660))[:10] if instance.rrule else []
         return {
             'target_groups': target_groups(instance),
+            # (label, places) for each kind of place set, for the Where card.
+            'where': [
+                (label, list(manager.all())) for label, manager in (
+                    (_('Regions'), instance.regions), (_('Site groups'), instance.site_groups),
+                    (_('Sites'), instance.sites), (_('Locations'), instance.locations),
+                ) if manager.all()
+            ],
             'targets_text': describe(instance, targets),
             'devices': devices.select_related('site', 'role', 'device_type').order_by('name')[:DEVICES_SHOWN],
             'devices_total': devices_total,
