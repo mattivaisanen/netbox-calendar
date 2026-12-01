@@ -190,7 +190,7 @@ def _relative(days, setpos):
 
 def _details(event):
     """What every Outlook copy of the event shows, apart from its time."""
-    objects_text, text = event_text(event)
+    location, text = event_text(event)
     if event.impact == 'none':
         show_as = 'free'
     elif event.status == 'planned':
@@ -201,7 +201,7 @@ def _details(event):
     details = {
         'subject': event.title,
         'body': {'contentType': 'text', 'content': text},
-        'location': {'displayName': objects_text[:255]},
+        'location': {'displayName': location[:255]},
         'categories': [event.event_type.name],
         'showAs': show_as,
         'isReminderOn': bool(reminders),

@@ -14,6 +14,13 @@
 - The event form has a **People** section, drawn like the objects rows:
   each row is a role and the users in it, with **Add** for another row.
   Groups and contacts are still added on the event page.
+- **Where:** an event can be placed at regions, site groups, sites and
+  locations, apart from its objects. A place adds no affected devices or
+  objects. It shows on the event page and in a **Where** column, the event
+  shows on the place's page (and on what is around or inside it), and the
+  event list, month view, timeline, feed and API filter by it
+  (`region_id`, `site_group_id`, `site_id`, `location_id`). Calendar apps
+  get the places as the event's location. Run `migrate`.
 - Fixed: all-day events showed a midnight time (00:00:00) in the events
   table, the event page (next and upcoming occurrences, changed
   occurrences, overlap warnings), the occurrence page and the `{start}`

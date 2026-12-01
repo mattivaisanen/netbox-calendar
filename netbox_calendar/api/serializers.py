@@ -2,7 +2,9 @@ from django.contrib.contenttypes.models import ContentType
 from rest_framework import serializers
 
 from core.models import ObjectType
-from netbox.api.fields import ChoiceField, ContentTypeField
+from dcim.api.serializers import LocationSerializer, RegionSerializer, SiteGroupSerializer, SiteSerializer
+from dcim.models import Location, Region, Site, SiteGroup
+from netbox.api.fields import ChoiceField, ContentTypeField, SerializedPKRelatedField
 from netbox.api.gfk_fields import GFKSerializerField
 from netbox.api.serializers import ChangeLogMessageSerializer, NetBoxModelSerializer, ValidatedModelSerializer
 from tenancy.api.serializers import ContactSerializer
@@ -52,13 +54,27 @@ class EventSerializer(NetBoxModelSerializer):
     recurrence = serializers.SerializerMethodField(read_only=True)
     links = serializers.SerializerMethodField(read_only=True)
     occurrence_changes = serializers.SerializerMethodField(read_only=True)
+    # Where the event happens: shown nested, written as lists of IDs.
+    regions = SerializedPKRelatedField(
+        queryset=Region.objects.all(), serializer=RegionSerializer, nested=True, required=False, many=True,
+    )
+    site_groups = SerializedPKRelatedField(
+        queryset=SiteGroup.objects.all(), serializer=SiteGroupSerializer, nested=True, required=False, many=True,
+    )
+    sites = SerializedPKRelatedField(
+        queryset=Site.objects.all(), serializer=SiteSerializer, nested=True, required=False, many=True,
+    )
+    locations = SerializedPKRelatedField(
+        queryset=Location.objects.all(), serializer=LocationSerializer, nested=True, required=False, many=True,
+    )
 
     class Meta:
         model = Event
         fields = (
             'id', 'url', 'display_url', 'display', 'title', 'event_type', 'status', 'impact', 'start', 'end',
             'all_day', 'event_owner', 'description', 'comments', 'rrule', 'recurrence', 'occurrence_changes',
-            'reminders', 'filter_object_type', 'filter_query', 'links', 'tags', 'custom_fields', 'created',
+            'reminders', 'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'links',
+            'tags', 'custom_fields', 'created',
             'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'title', 'start', 'end', 'status')

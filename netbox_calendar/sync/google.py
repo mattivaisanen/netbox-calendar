@@ -68,12 +68,12 @@ def payload(event):
     single event (`body`), and the moved occurrences (`moved`, {original
     start: new start and end}).
     """
-    objects_text, text = event_text(event)
+    location, text = event_text(event)
     reminders = sorted({minutes for minutes in (event.effective_reminders() or []) if minutes <= MAX_REMINDER_MINUTES})
     body = {
         'summary': event.title,
         'description': text,
-        'location': objects_text,
+        'location': location,
         'start': _when(event, event.start),
         'end': _when(event, event.end),
         'status': 'tentative' if event.status == 'planned' else 'confirmed',
