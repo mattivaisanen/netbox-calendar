@@ -1,0 +1,41 @@
+{% load i18n %}
+{% comment %}
+The event form's people (PeopleFieldsMixin): rows of "role, users" with an
+Add button, drawn like the objects rows above (the rows reuse their
+classes and CSS from inc/targets.html). Rows are added and redrawn in place
+(event_person_row); the bin button removes one.
+{% endcomment %}
+<div class="field-group mb-5" id="people_fields">
+  <div class="row">
+    <h2 class="col-9 offset-3">{% trans "People" %}</h2>
+  </div>
+  <div class="row">
+    <div class="col-sm-9 offset-sm-3">
+      <div class="calendar-targets">
+        <div class="card mb-3">
+          <div id="calendar_person_rows">
+            {% for row in form.people_rows %}
+              {% include 'netbox_calendar/inc/person_row.html' with role_pk=row.role_pk picker=row.picker roles=row.roles %}
+            {% endfor %}
+          </div>
+          <div class="card-footer d-flex align-items-center gap-3">
+            <button type="button" class="btn btn-primary"
+                    hx-get="{% url 'plugins:netbox_calendar:event_person_row' %}"
+                    hx-target="#calendar_person_rows" hx-swap="beforeend">
+              <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
+            </button>
+            <span class="form-text m-0">{% trans "Several users in one row: all get that role. Groups and contacts are added on the event page." %}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+/* A people row: the role takes the place of the objects row's mode and type, so the pickers line up. */
+.calendar-target-row.calendar-person-row { grid-template-areas: "role role remove" "picker picker picker"; }
+.calendar-person-role { grid-area: role; }
+@container (min-width: 1100px) {
+  .calendar-target-row.calendar-person-row { grid-template-areas: "role role picker remove"; }
+}
+</style>
