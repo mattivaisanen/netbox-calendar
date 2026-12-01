@@ -106,6 +106,10 @@ sites and locations. It is separate from [Objects](#objects): a power
 outage at a site can be placed there without saying that any device in it
 is affected. The event's **Affected Devices** stay what its objects say.
 
+Saved from the form with **Where** empty, the event takes the regions,
+site groups, sites and locations included in its objects as its places.
+Excluded objects don't count, and a **Where** that is filled in is kept.
+
 The event shows on the page of each place, and of what is around or inside
 it: an event at a region shows on its sites and their locations, and an
 event in a location shows on its site and region. The same goes for the
