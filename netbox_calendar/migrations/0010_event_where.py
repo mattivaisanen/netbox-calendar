@@ -6,7 +6,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('dcim', '0250_cooling_infrastructure'),
-        ('netbox_calendar', '0007_calendarconnection_server'),
+        ('netbox_calendar', '0009_feedtoken_hashed'),
     ]
 
     operations = [

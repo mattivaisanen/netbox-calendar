@@ -1,0 +1,29 @@
+{% load i18n %}
+{% comment %}
+One row of the event form's people: a role, the users in it, and a remove
+button. Changing the role redraws just this row (EventPersonRowView) and
+keeps the users picked.
+{% endcomment %}
+<div class="calendar-target-row calendar-person-row">
+  <div class="calendar-person-role">
+    <select name="person_role" class="form-select" aria-label="{% trans 'Role' %}"
+            hx-get="{% url 'plugins:netbox_calendar:event_person_row' %}" hx-trigger="change"
+            hx-include="closest .calendar-person-row" hx-target="closest .calendar-person-row" hx-swap="outerHTML">
+      <option value="">{% trans "Choose a role..." %}</option>
+      {% for role in roles %}
+        <option value="{{ role.pk }}"{% if role.pk == role_pk %} selected{% endif %}>{{ role.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="calendar-target-picker">
+    {% if picker %}
+      {{ picker }}
+      {% for error in picker.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
+    {% else %}
+      <input type="text" class="form-control" disabled placeholder="{% trans 'Choose a role first' %}">
+    {% endif %}
+  </div>
+  <button type="button" class="btn btn-outline-danger btn-icon" data-calendar-remove-row title="{% trans 'Remove row' %}">
+    <i class="mdi mdi-trash-can-outline"></i>
+  </button>
+</div>

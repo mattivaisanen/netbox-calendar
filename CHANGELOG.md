@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fixed: reminders missed while the worker was down or NetBox's host was
+  asleep were dropped after an hour. A missed reminder is now sent when the
+  worker runs again, as long as the event has not started; only the latest
+  one if several were missed. `reminder_grace_minutes` now applies only to
+  *Started* and *Ended*.
+- Fixed: reminders stopped for good when Redis lost the background job's
+  schedule; NetBox kept showing it as Scheduled and a worker restart
+  didn't help. The plugin now checks every ten minutes and queues the job
+  again (`watchdog.py`).
+- The event form has a **People** section, drawn like the objects rows:
+  each row is a role and the users in it, with **Add** for another row.
+  Groups and contacts are still added on the event page.
 - **Where:** an event can be placed at regions, site groups, sites and
   locations, apart from its objects. A place adds no affected devices or
   objects. It shows on the event page and in a **Where** column, the event
@@ -18,6 +30,38 @@
   the devices. A VLAN is now a criterion like a site or role: it picks
   devices and VMs with an interface in that VLAN, untagged or tagged, and
   can be excluded.
+- Fixed: deleting an event with a skipped or moved occurrence left a
+  journal entry pointing at the deleted event, and opening that entry
+  (for example from the event's change log) failed. Run `migrate` to
+  remove the entries already left behind.
+- Month view: an event lasting several days is one connected bar across
+  them, with its title once per week row. A bar going on into the next
+  week continues there with its title again.
+- With netbox-change-approval, a new event waiting for approval sends no
+  notices or reminders, stays out of iCal feeds and is not pushed to
+  connected calendars. People hear it was scheduled once it is approved.
+- iCal feeds, synced calendars, the event page and e-mail name only the
+  linked objects the reader may view; the rest are counted. The REST API
+  accepts the same object types as the event form, and only objects the
+  caller may view.
+- Automatic status changes (in progress, done) are saved one by one: they
+  show in the change log as `netbox-calendar`, run Event Rules and
+  webhooks, and reach connected calendars.
+- CalDAV connects only to `caldav_server` or a host in the new
+  `caldav_allowed_hosts` setting, over https, redirects included. Answers
+  are parsed with `defusedxml` only.
+- Calendar sync tokens stay readable after a `SECRET_KEY` rotation when
+  the old key is in `SECRET_KEY_FALLBACKS`.
+- Errors reading netbox-change-approval's change requests are logged
+  instead of ignored.
+- iCal feed tokens are no longer stored in clear text: a feed is found by
+  the token's hash, and the token is kept encrypted to show the address.
+  Existing feed addresses keep working. Run `migrate`.
+- Dates and times on the calendar pages use NetBox's named formats
+  (`SHORT_DATETIME_FORMAT`, `SHORT_DATE_FORMAT`, `TIME_FORMAT`), so
+  per-user date formats apply.
+- The change freeze badge loads only freeze events that can be running.
+- `pyproject.toml` declares no dependencies: NetBox brings them all.
 - **Calendar → Settings** has tabs: General, Notifications, iCal Feed,
   Outlook, Google and CalDAV. Each tab saves only its own settings, and
   shows how many of them are saved here.

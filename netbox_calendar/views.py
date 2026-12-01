@@ -27,7 +27,7 @@ from netbox.views import generic
 from utilities.htmx import htmx_partial
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
-from . import agenda, filtersets, forms, ical, plugin_settings, recurrence, tables
+from . import agenda, filtersets, forms, ical, integrations, plugin_settings, recurrence, tables
 from .lookup import DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects
 from .models import (
     CalendarConnection, Event, EventObject, EventPerson, EventRole, EventType, FeedToken, PluginSetting, ended_ids,
@@ -281,7 +281,7 @@ class EventView(generic.ObjectView):
                     (_('Sites'), instance.sites), (_('Locations'), instance.locations),
                 ) if manager.all()
             ],
-            'targets_text': describe(instance, targets),
+            'targets_text': describe(instance, targets, user=request.user),
             'devices': devices.select_related('site', 'role', 'device_type').order_by('name')[:DEVICES_SHOWN],
             'devices_total': devices_total,
             'devices_more': max(devices_total - DEVICES_SHOWN, 0),
@@ -433,6 +433,25 @@ class EventTargetRowView(ConditionalLoginRequiredMixin, View):
         form = forms.TargetRowForm(exclude=exclude, label=label, values=values)
         return render(request, 'netbox_calendar/inc/target_row.html', {
             'exclude': form.exclude, 'label': form.label, 'picker': form.picker, 'type_groups': form.type_groups,
+        })
+
+
+class EventPersonRowView(ConditionalLoginRequiredMixin, View):
+    """
+    One row of the event form's people section (HTMX): a new, empty row,
+    or a row redrawn after its role changed, keeping the users picked.
+    """
+    def get(self, request):
+        if not (request.user.has_perm('netbox_calendar.view_event') and request.user.has_perm('users.view_user')):
+            raise PermissionDenied
+        role = request.GET.get('person_role', '')
+        values = []
+        for key in request.GET:
+            if forms.parse_person_field(key):
+                values += [pk for pk in request.GET.getlist(key) if pk.isdigit()]
+        form = forms.PersonRowForm(role_pk=int(role) if role.isdigit() else None, values=values)
+        return render(request, 'netbox_calendar/inc/person_row.html', {
+            'role_pk': form.role_pk, 'picker': form.picker, 'roles': form.roles,
         })
 
 
@@ -720,15 +739,15 @@ class EventICSView(ConditionalLoginRequiredMixin, View):
 
     def get(self, request, pk):
         event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=pk)
-        text = ical.calendar([event], name=event.title, describe=_describe)
+        text = ical.calendar([event], name=event.title, describe=_describer(request.user))
         response = HttpResponse(text, content_type='text/calendar; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="event-{event.pk}.ics"'
         return response
 
 
-def _describe(event):
-    # What the event concerns, in words (the iCal LOCATION).
-    return describe(event)
+def _describer(user):
+    """What an event concerns, in words (the iCal LOCATION), naming only objects `user` may view."""
+    return lambda event: describe(event, user=user)
 
 
 #
@@ -824,11 +843,15 @@ class TimelineView(ConditionalLoginRequiredMixin, View):
 #
 
 def feed_token(user, reset=False):
-    """The user's feed token, made on first use or when reset."""
+    """
+    The user's feed token (a FeedToken), made on first use, when reset, or
+    when the stored one can't be read any more (SECRET_KEY changed).
+    """
     token = FeedToken.objects.filter(user=user).first()
-    if token is None or reset:
-        value = secrets.token_urlsafe(32)
-        token, _created = FeedToken.objects.update_or_create(user=user, defaults={'token': value})
+    if token is None or reset or not token.token:
+        token = token or FeedToken(user=user)
+        token.set_token(secrets.token_urlsafe(32))
+        token.save()
     return token
 
 
@@ -871,19 +894,20 @@ class FeedView(View):
     def get(self, request, token):
         if not plugin_settings.on('ical_feeds'):
             raise Http404
-        found = FeedToken.objects.filter(token=token).select_related('user').first()
+        found = FeedToken.find(token)
         if found is None or not found.user.is_active:
             raise Http404
         user = found.user
         request.user = user
-        queryset = Event.objects.restrict(user, 'view')
+        # Events waiting for approval in netbox-change-approval are left out until approved.
+        queryset = Event.objects.restrict(user, 'view').exclude(pk__in=integrations.all_awaiting_approval())
         queryset = filtersets.EventFilterSet(request.GET, queryset, request=request).qs
         # Single events from the last 90 days on; repeating series whole.
         since = timezone.now() - timedelta(days=90)
         queryset = queryset.filter(Q(end__gte=since) | ~Q(rrule='')).select_related(
             'event_type', 'event_owner',
         ).prefetch_related('occurrence_changes')
-        text = ical.calendar(queryset, name=_('NetBox events'), describe=_describe, refresh='PT1H')
+        text = ical.calendar(queryset, name=_('NetBox events'), describe=_describer(user), refresh='PT1H')
         response = HttpResponse(text, content_type='text/calendar; charset=utf-8')
         # Shown inline, never cached by proxies: the feed is personal.
         response['Content-Disposition'] = 'inline; filename="netbox-events.ics"'

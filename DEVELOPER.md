@@ -27,6 +27,7 @@ events repeat, how notices are sent or who may edit.
 | `permissions.py` | The edit rule: owner, editing role, superuser or the `manage` action. `editable()` narrows a queryset, `can_edit()` checks one event. |
 | `signals.py` | Edit notices (scheduled, changed, cancelled), collected per transaction and sent on commit. |
 | `jobs.py` | The five-minute system job: automatic status, reminders, start and end notices, each sent once (`SentNotice`). |
+| `watchdog.py` | Middleware that queues the system jobs again when Redis lost their schedule. |
 | `event_types.py` | The plugin's NetBox event types, registered on import (before NetBox builds the Event Rule form). |
 | `notifications.py` | Recipients, the event data, and the three channels: bell, Event Rules, direct e-mail. |
 | `message_template.py` | The Jinja2 templates of the webhook message and the e-mail subject and body, rendered in a sandbox. |
@@ -95,12 +96,22 @@ commit would.
 1. `update_statuses()` moves single events to *In progress* and *Done*
    with `QuerySet.update()`: no signals, so no *Changed* notice, and
    netbox-change-approval does not hold it up.
-2. For each occurrence in the window, `due_notices()` lists the reminders,
-   start and end that fall between their time and that time plus the grace
-   (`reminder_grace_minutes`).
+2. For each occurrence in the window, `due_notices()` lists what is due:
+   the latest reminder whose time has passed while the occurrence has not
+   started (`due_reminder()`), and the start and end within the grace
+   (`reminder_grace_minutes`) after their time. A reminder whose time was
+   already past when the event was created is skipped.
 3. `_send_once()` inserts a `SentNotice` row first; the unique constraint
    makes a second run (or a second worker) skip it. Rows older than 35 days
    are deleted.
+
+Each run queues the next one. If Redis loses a queued run, NetBox's Job
+row stays *Scheduled* and the chain stops; a worker restart doesn't help,
+since `enqueue_once()` trusts that row. `watchdog.ensure_scheduled()`
+deletes rows whose Redis entry is gone (older than a minute, so a row
+still being queued is left alone) and calls `enqueue_once()` again. The
+middleware runs it after a web request, at most every ten minutes across
+all processes (`cache.add()`).
 
 ## Notices
 

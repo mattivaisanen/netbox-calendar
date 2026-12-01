@@ -17,19 +17,24 @@ Deleting an event sends nothing: cancel it instead so people hear.
 Any change to an event, its links, people or occurrences also queues a
 push to connected outside calendars (sync/), once per transaction, after
 the commit.
+
+A new event waiting for approval in netbox-change-approval is held back:
+no notices and no push until its create request is approved
+(integrations.py), when it is told as "scheduled".
 """
 import logging
 import threading
 from functools import partial
 
 from django.db import transaction
+from django.db.models import QuerySet
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
 from extras.choices import JournalEntryKindChoices
 from extras.models import JournalEntry
 
-from . import notifications
+from . import integrations, notifications
 from .choices import EventStatusChoices, NoticeChoices
 from .models import Event, EventObject, EventPerson, OccurrenceChange
 
@@ -74,11 +79,12 @@ def _registered(pk):
     return any(getattr(item[1], 'calendar_event', None) == pk for item in connection.run_on_commit)
 
 
-def queue(pk, kind, occurrence=None):
+def queue(pk, kind, occurrence=None, actor=None):
     """
     Send notice `kind` about event `pk` when the transaction commits.
     `occurrence` (notifications.occurrence_info()) names one occurrence
-    that changed; the last one in a transaction is told.
+    that changed; the last one in a transaction is told. `actor`, who
+    made the change, defaults to the signed-in user.
     """
     pending = _pending()
     registered = _registered(pk)
@@ -92,7 +98,7 @@ def queue(pk, kind, occurrence=None):
         return
     pending[pk] = kind
     if not registered:
-        callback = partial(_send, pk, _actor())
+        callback = partial(_send, pk, actor or _actor())
         callback.calendar_event = pk
         transaction.on_commit(callback)
 
@@ -103,7 +109,8 @@ def _send(pk, actor):
     if kind is None:
         return
     event = Event.objects.filter(pk=pk).select_related('event_type', 'event_owner').first()
-    if event is None:
+    if event is None or integrations.awaiting_approval([pk]):
+        # Deleted since, or waiting for approval: told once approved, if ever.
         return
     try:
         notifications.notify(
@@ -138,14 +145,29 @@ def event_saved(sender, instance, created, raw=False, **kwargs):
         queue(instance.pk, NoticeChoices.CHANGED)
 
 
+def _deleting_event(origin):
+    """
+    Whether a delete was started on an event (or a queryset of events).
+
+    Django deletes an event's links, people and occurrence changes before
+    the event row itself, so their post_delete handlers still find the
+    event in the database. The delete's `origin` tells the two apart.
+    """
+    if isinstance(origin, QuerySet):
+        return origin.model is Event
+    return isinstance(origin, Event)
+
+
 @receiver(post_save, sender=EventObject)
 @receiver(post_save, sender=EventPerson)
 @receiver(post_delete, sender=EventObject)
 @receiver(post_delete, sender=EventPerson)
-def part_changed(sender, instance, raw=False, **kwargs):
+def part_changed(sender, instance, raw=False, origin=None, **kwargs):
     if raw:
         return
     # A link removed because its event is being deleted: nothing to say.
+    if _deleting_event(origin):
+        return
     if Event.objects.filter(pk=instance.event_id).exists():
         queue(instance.event_id, NoticeChoices.CHANGED)
 
@@ -171,8 +193,11 @@ def occurrence_saved(sender, instance, raw=False, **kwargs):
 
 
 @receiver(post_delete, sender=OccurrenceChange)
-def occurrence_restored(sender, instance, **kwargs):
-    # Deleted along with its event: nothing to say.
+def occurrence_restored(sender, instance, origin=None, **kwargs):
+    # Deleted along with its event: nothing to say. Writing a journal entry
+    # here would leave it pointing at the deleted event, which breaks its page.
+    if _deleting_event(origin):
+        return
     event = Event.objects.filter(pk=instance.event_id).first()
     if event is None:
         return
@@ -218,7 +243,8 @@ def queue_sync(pk):
 
 def _send_sync():
     pending = _sync_pending()
-    event_ids = sorted(pending)
+    # Events waiting for approval are pushed once approved.
+    event_ids = sorted(set(pending) - integrations.awaiting_approval(pending))
     pending.clear()
     if not event_ids:
         return
