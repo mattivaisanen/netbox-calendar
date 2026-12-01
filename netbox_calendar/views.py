@@ -274,7 +274,15 @@ class EventView(generic.ObjectView):
         vms_total = vms.count()
         now = timezone.now()
         upcoming = instance.occurrences(now, now + timedelta(days=3660))[:10] if instance.rrule else []
+        # The When card shows this occurrence: for a series the running or
+        # next one (or the last once it has ended), not when it began.
+        shown = instance.shown_occurrence()
         return {
+            'shown': shown,
+            'shown_last_day': timezone.localtime(shown.end - timedelta(seconds=1)).date(),
+            'shown_state': (
+                'running' if shown.is_running(now) else 'ended' if shown.end <= now else 'next'
+            ) if instance.rrule else '',
             'target_groups': target_groups(instance),
             # (label, places) for each kind of place set, for the Where card;
             # only places the reader may view.
@@ -294,7 +302,6 @@ class EventView(generic.ObjectView):
             'filter_count': (filtered_objects(instance).count() if instance.filter_object_type_id else None),
             'people': instance.people.select_related('role', 'user', 'group', 'contact'),
             'upcoming': upcoming,
-            'next_occurrence': instance.next_occurrence(now),
             'occurrence_changes': [
                 (change, recurrence.is_occurrence(instance, change.original_start))
                 for change in instance.occurrence_changes.all()
@@ -303,7 +310,6 @@ class EventView(generic.ObjectView):
             'reminders_own': instance.reminders is not None,
             'conflicts': conflicts(instance, request.user),
             'can_edit': can_edit(request.user, instance),
-            'last_day': instance.last_day,
             **journal_context(request, instance),
         }
 

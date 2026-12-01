@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 import django_tables2 as tables
 from django.utils.formats import date_format
-from django.utils.timezone import localtime
+from django.utils.html import format_html
+from django.utils.timezone import localtime, now
 from django.utils.translation import gettext_lazy as _
 
 from netbox.tables import NetBoxTable, columns
@@ -78,17 +81,45 @@ class EventTable(NetBoxTable):
         request = getattr(self, 'request', None)
         return ', '.join(str(place) for place in record.where(request.user if request else None))
 
-    def render_start(self, value, record):
-        # All-day events: the first day only, not "00:00:00".
+    # Start and End show the occurrence that matters now (Event.shown_occurrence):
+    # for a series that is the one running or next, not when the series began.
+
+    @staticmethod
+    def _moment(record, start):
+        """The shown occurrence's start or end as text; date only for all-day events."""
+        occurrence = record.shown_occurrence()
         if record.all_day:
-            return date_format(localtime(value), 'SHORT_DATE_FORMAT')
-        return date_format(localtime(value), 'SHORT_DATETIME_FORMAT')
+            # All-day occurrences end at the midnight after their last day; show that day.
+            day = localtime(occurrence.start if start else occurrence.end - timedelta(seconds=1)).date()
+            return date_format(day, 'SHORT_DATE_FORMAT')
+        return date_format(localtime(occurrence.start if start else occurrence.end), 'SHORT_DATETIME_FORMAT')
+
+    @staticmethod
+    def _series_mark(record):
+        """A repeat icon after a series' times, saying which occurrence they are."""
+        if not record.rrule:
+            return ''
+        occurrence = record.shown_occurrence()
+        if occurrence.end <= now():
+            hint = _('Last occurrence; the series has ended')
+        elif record.is_endless:
+            hint = _('Next occurrence; repeats with no end')
+        else:
+            hint = _('Next occurrence of a repeating event')
+        return format_html(' <i class="mdi mdi-repeat text-secondary" title="{}"></i>', hint)
+
+    def render_start(self, value, record):
+        return format_html('{}{}', self._moment(record, start=True), self._series_mark(record))
 
     def render_end(self, value, record):
-        # All-day events end at the midnight after the last day; show that last day.
-        if record.all_day:
-            return date_format(record.last_day, 'SHORT_DATE_FORMAT')
-        return date_format(localtime(value), 'SHORT_DATETIME_FORMAT')
+        return self._moment(record, start=False)
+
+    # Exports get the same times as plain text, without the icon.
+    def value_start(self, value, record):
+        return self._moment(record, start=True)
+
+    def value_end(self, value, record):
+        return self._moment(record, start=False)
 
     def render_recurrence(self, value, record):
         return record.recurrence_text()
