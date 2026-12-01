@@ -4,8 +4,8 @@ Which objects an event is about, and which events are about an object.
 An event's links (EventObject) are read as targeting rules:
 
 - Links to a site, location, region, site group, rack, cluster, device
-  role, device type, manufacturer, platform, tenant or tag are *criteria* that
-  pick devices and VMs. Different kinds AND together, several of one kind
+  role, device type, manufacturer, platform, tenant, tag or VLAN are *criteria*
+  that pick devices and VMs. Different kinds AND together, several of one kind
   OR together: role "access" or "core", and location "Floor 2".
 - Devices, VMs and any other object (circuit, interface, ...) linked one by
   one are always included, whatever the criteria say.
@@ -101,6 +101,17 @@ def _site_scopes(site):
     return [site] + _with_ancestors(site.region) + _with_ancestors(site.group)
 
 
+def _vlan_scopes(obj):
+    """The VLANs on the interfaces of device or VM `obj`, untagged or tagged."""
+    from ipam.models import VLAN  # NetBox's own app: always installed.
+
+    # Device and VM interfaces both hang off `interfaces`.
+    interfaces = obj.interfaces.all()
+    return list(VLAN.objects.filter(
+        Q(pk__in=interfaces.values('untagged_vlan')) | Q(pk__in=interfaces.values('tagged_vlans'))
+    ))
+
+
 def _kind_scopes(obj):
     """What kind of device or VM `obj` is: role, platform (with their parents) and tenant."""
     return _with_ancestors(obj.role) + _with_ancestors(obj.platform) + [obj.tenant]
@@ -110,8 +121,8 @@ def scopes(obj):
     """
     `obj` and, with the scope_rollup setting, where it sits (site, region,
     site group, location, rack, cluster, host device) and what it is (role,
-    type, manufacturer, platform, tenant, tags). Components (interfaces, ports)
-    take their device's.
+    type, manufacturer, platform, tenant, tags, VLANs). Components
+    (interfaces, ports) take their device's.
     """
     if not get_setting('scope_rollup', True):
         return [obj]
@@ -120,9 +131,13 @@ def scopes(obj):
         around = (
             _site_scopes(obj.site) + _with_ancestors(obj.location) + [obj.rack, obj.cluster]
             + _kind_scopes(obj) + [obj.device_type, obj.device_type.manufacturer] + list(obj.tags.all())
+            + _vlan_scopes(obj)
         )
     elif label == 'virtualization.virtualmachine':
-        around = _site_scopes(obj.site) + [obj.cluster, obj.device] + _kind_scopes(obj) + list(obj.tags.all())
+        around = (
+            _site_scopes(obj.site) + [obj.cluster, obj.device] + _kind_scopes(obj) + list(obj.tags.all())
+            + _vlan_scopes(obj)
+        )
     elif label == 'dcim.rack':
         around = _site_scopes(obj.site) + _with_ancestors(obj.location)
     elif label == 'dcim.location':
@@ -161,6 +176,8 @@ DEVICE_MATCHES = {
     'virtualization.cluster': lambda obj: Q(cluster=obj),
     'tenancy.tenant': lambda obj: Q(tenant=obj),
     'extras.tag': lambda obj: Q(tags=obj),
+    # A device is in a VLAN when one of its interfaces carries it, untagged or tagged.
+    'ipam.vlan': lambda obj: Q(interfaces__untagged_vlan=obj) | Q(interfaces__tagged_vlans=obj),
 }
 
 #: Types whose links can be excluded.
@@ -292,6 +309,7 @@ VM_MATCHES = {
     'virtualization.cluster': lambda obj: Q(cluster=obj),
     'tenancy.tenant': lambda obj: Q(tenant=obj),
     'extras.tag': lambda obj: Q(tags=obj),
+    'ipam.vlan': lambda obj: Q(interfaces__untagged_vlan=obj) | Q(interfaces__tagged_vlans=obj),
 }
 
 
