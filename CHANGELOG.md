@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: an event's places (regions, site groups, sites, locations) were
+  named in full in the iCal feed, the .ics download, synced calendars,
+  e-mail invites, the event page and the **Where** column. Each reader now
+  sees only the places they may view, like the event's objects.
 - Fixed: reminders missed while the worker was down or NetBox's host was
   asleep were dropped after an hour. A missed reminder is now sent when the
   worker runs again, as long as the event has not started; only the latest

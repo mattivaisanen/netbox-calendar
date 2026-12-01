@@ -179,7 +179,7 @@ def _date_or_time_line(event, name, value):
     return _time_line(name, value)
 
 
-def _details(event, objects_text, attendees, organizer, note=''):
+def _details(event, objects_text, where_text, attendees, organizer, note=''):
     """The lines a series and its moved occurrences share: title, text, status, people."""
     link = absolute_url(event.get_absolute_url())
     description = '\n\n'.join(part for part in (
@@ -199,7 +199,7 @@ def _details(event, objects_text, attendees, organizer, note=''):
         f'TRANSP:{"TRANSPARENT" if event.impact == "none" else "OPAQUE"}',
     ]
     # Where the event happens when set; otherwise what it concerns, as before places existed.
-    if location := event.where_text() or objects_text:
+    if location := where_text or objects_text:
         lines.append(f'LOCATION:{escape(location)}')
     if link.startswith('http'):
         lines.append(f'URL:{link}')
@@ -210,11 +210,14 @@ def _details(event, objects_text, attendees, organizer, note=''):
     return lines
 
 
-def event_lines(event, objects_text='', attendees=(), organizer=None):
+def event_lines(event, objects_text='', attendees=(), organizer=None, where_text=None):
     """
     The VEVENT lines of one event: a whole series for a repeating one,
-    followed by one VEVENT per moved occurrence.
+    followed by one VEVENT per moved occurrence. `where_text` is the
+    LOCATION; None names every place of the event.
     """
+    if where_text is None:
+        where_text = event.where_text()
     head = [f'UID:{_uid(event)}', f'DTSTAMP:{_utc(timezone.now())}', f'SEQUENCE:{_sequence(event)}']
     lines = [
         'BEGIN:VEVENT', *head,
@@ -232,7 +235,7 @@ def event_lines(event, objects_text='', attendees=(), organizer=None):
                 moved.append(change)
             else:
                 lines.append(_date_or_time_line(event, 'EXDATE', original))
-    lines += _details(event, objects_text, attendees, organizer)
+    lines += _details(event, objects_text, where_text, attendees, organizer)
     lines.append('END:VEVENT')
 
     for change in moved:
@@ -245,16 +248,18 @@ def event_lines(event, objects_text='', attendees=(), organizer=None):
             _date_or_time_line(event, 'RECURRENCE-ID', change.original_start),
             _date_or_time_line(event, 'DTSTART', change.start),
             _date_or_time_line(event, 'DTEND', change.end),
-            *_details(event, objects_text, attendees, organizer, note),
+            *_details(event, objects_text, where_text, attendees, organizer, note),
             'END:VEVENT',
         ]
     return lines
 
 
-def calendar(events, name='NetBox', method='PUBLISH', describe=None, attendees=(), organizer=None, refresh=None):
+def calendar(events, name='NetBox', method='PUBLISH', describe=None, where=None, attendees=(), organizer=None,
+             refresh=None):
     """
     A whole .ics file. `describe(event)` gives the "Concerns:" text of an
-    event; `attendees` and `organizer` are (name, e-mail) for invites;
+    event and `where(event)` its place text (the LOCATION); feeds pass
+    both so they name only what the reader may view; `attendees` and `organizer` are (name, e-mail) for invites;
     `refresh` is an iCal duration such as PT1H, for subscription feeds.
     `method` and `name` None leave them out, as a CalDAV server wants.
     """
@@ -272,6 +277,7 @@ def calendar(events, name='NetBox', method='PUBLISH', describe=None, attendees=(
         lines += vtimezone(_zone_name(), timezone.localtime().year)
     for event in events:
         objects_text = describe(event) if describe else ''
-        lines += event_lines(event, objects_text, attendees, organizer)
+        where_text = where(event) if where else None
+        lines += event_lines(event, objects_text, attendees, organizer, where_text)
     lines.append('END:VCALENDAR')
     return '\r\n'.join(fold(line) for line in lines) + '\r\n'

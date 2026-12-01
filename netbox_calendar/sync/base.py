@@ -46,13 +46,18 @@ def id_token_claims(id_token):
 
 
 #: The user whose calendar is being synced (set by engine._sync()). Calendar
-#: entries name only the objects that user may view.
+#: entries name only the objects and places that user may view.
 viewer = contextvars.ContextVar('netbox_calendar_sync_viewer', default=None)
 
 
 def concerns_text(event):
     """What the event concerns, in words, as the user being synced may see it."""
     return describe(event, user=viewer.get())
+
+
+def places_text(event):
+    """Where the event happens, naming only places the user being synced may view."""
+    return event.where_text(viewer.get())
 
 
 def event_text(event):
@@ -70,7 +75,7 @@ def event_text(event):
         event.comments,
         link,
     ) if part)
-    return event.where_text() or objects_text, text
+    return places_text(event) or objects_text, text
 
 
 class Provider:

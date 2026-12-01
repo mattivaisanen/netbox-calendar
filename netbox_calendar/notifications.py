@@ -328,9 +328,10 @@ def send_email(event, data, context, users, contacts):
     Outlook as a meeting. Subject and body come from their own templates
     (email_subject, email_body), not the webhook message.
 
-    What the event concerns is written per reader: a NetBox user's e-mail
-    names only objects they may view (lookup.describe()). Readers who see
-    the same text share one message. Contacts have no NetBox account; they
+    What the event concerns and where it happens are written per reader: a
+    NetBox user's e-mail names only objects and places they may view
+    (lookup.describe(), Event.where_text()). Readers who see the same texts
+    share one message. Contacts have no NetBox account; they
     get the text as it is in the webhook data, as they were put on the event
     or on one of its objects on purpose.
     """
@@ -343,20 +344,21 @@ def send_email(event, data, context, users, contacts):
     if event.event_owner is not None and event.event_owner.email:
         organizer = (display_name(event.event_owner), event.event_owner.email)
 
-    # {objects text: [(name, e-mail)]}, in the order of `addresses`.
+    # {(objects text, places text): [(name, e-mail)]}, in the order of `addresses`.
     groups = {}
     targets = Targets(event)
     for user in users:
         if user.email:
-            groups.setdefault(describe(event, targets, user=user), []).append((display_name(user), user.email))
+            texts = (describe(event, targets, user=user), event.where_text(user))
+            groups.setdefault(texts, []).append((display_name(user), user.email))
     for name, email in contacts:
-        groups.setdefault(data['objects_text'], []).append((name, email))
+        groups.setdefault((data['objects_text'], event.where_text()), []).append((name, email))
 
-    for objects_text, to in groups.items():
+    for (objects_text, where_text), to in groups.items():
         reader_context = {**context, 'objects': objects_text}
         invite = ical.calendar(
             [event], name=event.title, method=method, attendees=addresses, organizer=organizer,
-            describe=lambda _event, text=objects_text: text,
+            describe=lambda _event, text=objects_text: text, where=lambda _event, text=where_text: text,
         )
         subject = message_template.render(get_setting('email_subject'), reader_context, message_template.EMAIL_SUBJECT)
         # A header must be one line.
