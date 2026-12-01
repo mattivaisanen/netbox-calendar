@@ -11,6 +11,16 @@
 {% endblock %}
 
 {% block content %}
+<style>
+  /*
+   * Affected objects tables: every column but Description stays as narrow as
+   * its content. The Description cell takes the rest of the width
+   * (width: 100% + max-width: 0) and cuts long text with an ellipsis on one
+   * line; the full text is in the cell's tooltip.
+   */
+  .nbcal-objects td, .nbcal-objects th { white-space: nowrap; }
+  .nbcal-objects .nbcal-description { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+</style>
 {% for other, occurrence in conflicts %}
   <div class="alert alert-warning" role="alert">
     <i class="mdi mdi-alert"></i>
@@ -225,10 +235,10 @@
       <h2 class="card-header">
         {% trans "Affected Devices" %} <span class="badge text-bg-secondary">{{ devices_total }}</span>
       </h2>
-      <table class="table table-hover">
+      <table class="table table-hover nbcal-objects">
         {% if devices %}
           <thead>
-            <tr><th>{% trans "Device" %}</th><th>{% trans "Site" %}</th><th>{% trans "Role" %}</th><th>{% trans "Status" %}</th></tr>
+            <tr><th>{% trans "Device" %}</th><th>{% trans "Site" %}</th><th>{% trans "Role" %}</th><th>{% trans "Description" %}</th></tr>
           </thead>
         {% endif %}
         {% for device in devices %}
@@ -236,7 +246,7 @@
             <td>{{ device|linkify }}</td>
             <td>{{ device.site|linkify }}</td>
             <td>{% badge device.role hex_color=device.role.color %}</td>
-            <td>{% badge device.get_status_display bg_color=device.get_status_color %}</td>
+            <td class="nbcal-description" title="{{ device.description }}">{{ device.description|placeholder }}</td>
           </tr>
         {% empty %}
           <tr><td class="text-secondary">{% trans "No devices." %}</td></tr>
@@ -252,9 +262,9 @@
         <h2 class="card-header">
           {% trans "Affected Virtual Machines" %} <span class="badge text-bg-secondary">{{ vms_total }}</span>
         </h2>
-        <table class="table table-hover">
+        <table class="table table-hover nbcal-objects">
           <thead>
-            <tr><th>{% trans "Virtual machine" %}</th><th>{% trans "Site" %}</th><th>{% trans "Cluster" %}</th><th>{% trans "Role" %}</th><th>{% trans "Status" %}</th></tr>
+            <tr><th>{% trans "Virtual machine" %}</th><th>{% trans "Site" %}</th><th>{% trans "Cluster" %}</th><th>{% trans "Role" %}</th><th>{% trans "Description" %}</th></tr>
           </thead>
           {% for vm in vms %}
             <tr>
@@ -262,7 +272,7 @@
               <td>{{ vm.site|linkify|placeholder }}</td>
               <td>{{ vm.cluster|linkify|placeholder }}</td>
               <td>{% if vm.role %}{% badge vm.role hex_color=vm.role.color %}{% else %}{{ ''|placeholder }}{% endif %}</td>
-              <td>{% badge vm.get_status_display bg_color=vm.get_status_color %}</td>
+              <td class="nbcal-description" title="{{ vm.description }}">{{ vm.description|placeholder }}</td>
             </tr>
           {% endfor %}
           {% if vms_more %}
