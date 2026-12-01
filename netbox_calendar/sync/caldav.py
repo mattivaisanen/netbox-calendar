@@ -72,13 +72,19 @@ def ics(event):
     """The event as the .ics resource stored on the server."""
     # No METHOD (not allowed in a stored resource) and no attendees, so the
     # server sends nobody an invitation.
-    return ical.calendar([event], name=None, method=None, describe=ical_describe)
+    return ical.calendar([event], name=None, method=None, describe=ical_describe, where=ical_where)
 
 
 def ical_describe(event):
     from .base import concerns_text
 
     return concerns_text(event)
+
+
+def ical_where(event):
+    from .base import places_text
+
+    return places_text(event)
 
 
 def _without_stamp(text):

@@ -73,8 +73,10 @@ class EventTable(NetBoxTable):
         return record.owner_name
 
     def render_where(self, value, record):
-        # Names only; the column header says what they are.
-        return ', '.join(str(place) for place in record.where())
+        # Names only; the column header says what they are. Only places the
+        # reader may view (the request is set when the table is configured).
+        request = getattr(self, 'request', None)
+        return ', '.join(str(place) for place in record.where(request.user if request else None))
 
     def render_start(self, value, record):
         # All-day events: the first day only, not "00:00:00".

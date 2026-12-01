@@ -292,13 +292,23 @@ class Event(NetBoxModel):
         """Minutes before each start that reminders go out."""
         return self.reminders if self.reminders is not None else self.event_type.reminders
 
-    def where(self):
-        """The regions, site groups, sites and locations the event happens at, in that order."""
-        return [*self.regions.all(), *self.site_groups.all(), *self.sites.all(), *self.locations.all()]
+    def where(self, user=None):
+        """
+        The regions, site groups, sites and locations the event happens at,
+        in that order. With `user`, only the places that user may view.
+        """
+        places = [*self.regions.all(), *self.site_groups.all(), *self.sites.all(), *self.locations.all()]
+        if user is None:
+            return places
+        from .lookup import visible  # lookup imports this module.
+        return visible(places, user)
 
-    def where_text(self):
-        """Where the event happens, as "Region: North, Site: HQ"."""
-        return ', '.join(f'{obj._meta.verbose_name.capitalize()}: {obj}' for obj in self.where())
+    def where_text(self, user=None):
+        """
+        Where the event happens, as "Region: North, Site: HQ". With `user`,
+        places that user may not view are left out, not even counted.
+        """
+        return ', '.join(f'{obj._meta.verbose_name.capitalize()}: {obj}' for obj in self.where(user))
 
     def recurrence_text(self):
         """The recurrence in words ("Every month on the 2nd Tuesday")."""

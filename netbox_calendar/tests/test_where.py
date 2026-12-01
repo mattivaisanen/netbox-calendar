@@ -2,10 +2,12 @@ from django.test import TestCase
 
 from dcim.models import Location, Region, Site
 
+from .. import ical
 from ..filtersets import EventFilterSet
 from ..lookup import affected_devices, events_at
 from ..models import Event
-from .utils import make_device, make_event
+from ..sync import base as sync_base
+from .utils import grant, make_device, make_event, make_user
 
 
 class WhereTests(TestCase):
@@ -37,3 +39,22 @@ class WhereTests(TestCase):
         self.assertIn(self.event, events_at(self.region, everything))
         self.assertIn(self.event, EventFilterSet({'site_id': [self.site.pk]}, everything).qs)
         self.assertNotIn(self.event, EventFilterSet({'site_id': [self.other.pk]}, everything).qs)
+
+    def test_hidden_places(self):
+        # A reader sees only the places they may view: in feeds, synced calendars and invites alike.
+        self.event.regions.add(self.region)
+        self.event.sites.add(self.site, self.other)
+        reader = make_user('reader')
+        # May view Site A only: not Site B, nor the region.
+        permission = grant(reader, ['view'], Site)
+        permission.constraints = {'slug': 'site-a'}
+        permission.save()
+        self.assertEqual(self.event.where_text(reader), 'Site: Site A')
+        self.assertEqual(self.event.where_text(), 'Region: North, Site: Site A, Site: Site B')
+        feed = ical.calendar([self.event], where=lambda event: event.where_text(reader))
+        self.assertIn('LOCATION:Site: Site A\r\n', feed)
+        token = sync_base.viewer.set(reader)
+        try:
+            self.assertEqual(sync_base.event_text(self.event)[0], 'Site: Site A')
+        finally:
+            sync_base.viewer.reset(token)

@@ -28,7 +28,9 @@ from utilities.htmx import htmx_partial
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
 from . import agenda, filtersets, forms, ical, integrations, plugin_settings, recurrence, tables
-from .lookup import DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects
+from .lookup import (
+    DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, visible,
+)
 from .models import (
     CalendarConnection, Event, EventObject, EventPerson, EventRole, EventType, FeedToken, PluginSetting, ended_ids,
     moment_text,
@@ -274,12 +276,13 @@ class EventView(generic.ObjectView):
         upcoming = instance.occurrences(now, now + timedelta(days=3660))[:10] if instance.rrule else []
         return {
             'target_groups': target_groups(instance),
-            # (label, places) for each kind of place set, for the Where card.
+            # (label, places) for each kind of place set, for the Where card;
+            # only places the reader may view.
             'where': [
-                (label, list(manager.all())) for label, manager in (
+                (label, places) for label, manager in (
                     (_('Regions'), instance.regions), (_('Site groups'), instance.site_groups),
                     (_('Sites'), instance.sites), (_('Locations'), instance.locations),
-                ) if manager.all()
+                ) if (places := visible(list(manager.all()), request.user))
             ],
             'targets_text': describe(instance, targets, user=request.user),
             'devices': devices.select_related('site', 'role', 'device_type').order_by('name')[:DEVICES_SHOWN],
@@ -739,7 +742,8 @@ class EventICSView(ConditionalLoginRequiredMixin, View):
 
     def get(self, request, pk):
         event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=pk)
-        text = ical.calendar([event], name=event.title, describe=_describer(request.user))
+        text = ical.calendar([event], name=event.title, describe=_describer(request.user),
+                             where=_placer(request.user))
         response = HttpResponse(text, content_type='text/calendar; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="event-{event.pk}.ics"'
         return response
@@ -748,6 +752,11 @@ class EventICSView(ConditionalLoginRequiredMixin, View):
 def _describer(user):
     """What an event concerns, in words (the iCal LOCATION), naming only objects `user` may view."""
     return lambda event: describe(event, user=user)
+
+
+def _placer(user):
+    """Where an event happens, in words (the iCal LOCATION), naming only places `user` may view."""
+    return lambda event: event.where_text(user)
 
 
 #
@@ -907,7 +916,8 @@ class FeedView(View):
         queryset = queryset.filter(Q(end__gte=since) | ~Q(rrule='')).select_related(
             'event_type', 'event_owner',
         ).prefetch_related('occurrence_changes')
-        text = ical.calendar(queryset, name=_('NetBox events'), describe=_describer(user), refresh='PT1H')
+        text = ical.calendar(queryset, name=_('NetBox events'), describe=_describer(user), where=_placer(user),
+                             refresh='PT1H')
         response = HttpResponse(text, content_type='text/calendar; charset=utf-8')
         # Shown inline, never cached by proxies: the feed is personal.
         response['Content-Disposition'] = 'inline; filename="netbox-events.ics"'
