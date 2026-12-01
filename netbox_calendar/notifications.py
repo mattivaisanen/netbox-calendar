@@ -132,6 +132,29 @@ def recipients(event, actor=None):
     return unique_users, unique_contacts
 
 
+#: Django format characters that start the time part of a date-time format.
+_TIME_CHARS = set('aABfgGhHiPsu')
+
+
+def time_part(fmt):
+    """
+    The time part of a date-time format string: "H:i" from "d.m.Y H:i".
+
+    A same-day end time is shown with this, so it reads like the start
+    ("12:00 - 13:00") rather than in Django's TIME_FORMAT ("1 p.m."). Falls
+    back to TIME_FORMAT when the format has no time part.
+    """
+    escaped = False
+    for index, char in enumerate(fmt):
+        if escaped:
+            escaped = False
+        elif char == '\\':
+            escaped = True
+        elif char in _TIME_CHARS:
+            return fmt[index:]
+    return formats.get_format('TIME_FORMAT')
+
+
 def when_text(event, start, end):
     """"4 Nov 2026 22:00 - 23:30", or dates only for all-day events."""
     start, end = timezone.localtime(start), timezone.localtime(end)
@@ -142,7 +165,9 @@ def when_text(event, start, end):
             return formats.date_format(first)
         return f'{formats.date_format(first)} - {formats.date_format(last)}'
     if start.date() == end.date():
-        return f'{formats.date_format(start, "DATETIME_FORMAT")} - {formats.time_format(end)}'
+        # Same day: the end as just a time, in the same format as the start.
+        end_format = time_part(formats.get_format('DATETIME_FORMAT'))
+        return f'{formats.date_format(start, "DATETIME_FORMAT")} - {formats.date_format(end, end_format)}'
     return f'{formats.date_format(start, "DATETIME_FORMAT")} - {formats.date_format(end, "DATETIME_FORMAT")}'
 
 

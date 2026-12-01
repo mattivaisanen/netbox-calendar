@@ -4,7 +4,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.core import mail
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from core.models import ObjectChange, ObjectType
 from extras.models import EventRule, Notification, Webhook
@@ -15,6 +15,13 @@ from .. import jobs, notifications, plugin_settings
 from ..choices import EventStatusChoices, NoticeChoices
 from ..models import EventObject, EventPerson, EventRole, OccurrenceChange, SentNotice, display_name
 from .utils import commit, make_device, make_event, make_user
+
+
+class TimePartTests(SimpleTestCase):
+    def test_time_part_of_a_datetime_format(self):
+        self.assertEqual(notifications.time_part('d.m.Y H:i'), 'H:i')
+        self.assertEqual(notifications.time_part('N j, Y, P'), 'P')
+        self.assertEqual(notifications.time_part(r'j \a\t H:i'), 'H:i')
 
 
 class EditNoticeTests(TestCase):
