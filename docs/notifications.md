@@ -33,6 +33,13 @@ only the latest goes out. A *Started* or *Ended* notice more than an hour
 late is dropped; `reminder_grace_minutes` changes the hour. Each is sent
 once per occurrence.
 
+If Redis loses the job's schedule (Redis restarted without persistence,
+or evicted keys), the plugin notices within ten minutes of the next page
+load and queues the job again; the NetBox log shows a warning when it
+does. To keep the schedule safe in the first place, run Redis with
+`appendonly yes` and `maxmemory-policy noeviction`. In Admin → Jobs,
+*Calendar reminders and notices* should complete every five minutes.
+
 ## Who gets them
 
 Each event type (Calendar → Event Types) decides:

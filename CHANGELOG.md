@@ -7,6 +7,10 @@
   worker runs again, as long as the event has not started; only the latest
   one if several were missed. `reminder_grace_minutes` now applies only to
   *Started* and *Ended*.
+- Fixed: reminders stopped for good when Redis lost the background job's
+  schedule; NetBox kept showing it as Scheduled and a worker restart
+  didn't help. The plugin now checks every ten minutes and queues the job
+  again (`watchdog.py`).
 - Fixed: a VLAN on an event was a separate object instead of narrowing
   the devices. A VLAN is now a criterion like a site or role: it picks
   devices and VMs with an interface in that VLAN, untagged or tagged, and

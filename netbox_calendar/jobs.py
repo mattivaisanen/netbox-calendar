@@ -136,6 +136,9 @@ try:
 except ImportError:  # pragma: no cover
     JobRunner = system_job = None
 
+#: The registered system jobs, for watchdog.py.
+SYSTEM_JOBS = []
+
 if system_job is not None:
     @system_job(interval=5)
     class CalendarNoticesJob(JobRunner):
@@ -159,3 +162,5 @@ if system_job is not None:
                 return
             count = engine.sync_all()
             self.logger.info(f'Synced {count} calendar connection(s).')
+
+    SYSTEM_JOBS[:] = [CalendarNoticesJob, CalendarSyncJob]
