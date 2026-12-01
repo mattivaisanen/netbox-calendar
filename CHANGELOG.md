@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Fixed: reminders missed while the worker was down or NetBox's host was
+  asleep were dropped after an hour. A missed reminder is now sent when the
+  worker runs again, as long as the event has not started; only the latest
+  one if several were missed. `reminder_grace_minutes` now applies only to
+  *Started* and *Ended*.
+- Fixed: reminders stopped for good when Redis lost the background job's
+  schedule; NetBox kept showing it as Scheduled and a worker restart
+  didn't help. The plugin now checks every ten minutes and queues the job
+  again (`watchdog.py`).
+- The event form has a **People** section, drawn like the objects rows:
+  each row is a role and the users in it, with **Add** for another row.
+  Groups and contacts are still added on the event page.
+- Fixed: all-day events showed a midnight time (00:00:00) in the events
+  table, the event page (next and upcoming occurrences, changed
+  occurrences, overlap warnings), the occurrence page and the `{start}`
+  and `{end}` message variables. They now show the date only, and the end
+  is the last day.
+- Fixed: a VLAN on an event was a separate object instead of narrowing
+  the devices. A VLAN is now a criterion like a site or role: it picks
+  devices and VMs with an interface in that VLAN, untagged or tagged, and
+  can be excluded.
+- Fixed: deleting an event with a skipped or moved occurrence left a
+  journal entry pointing at the deleted event, and opening that entry
+  (for example from the event's change log) failed. Run `migrate` to
+  remove the entries already left behind.
 - Month view: an event lasting several days is one connected bar across
   them, with its title once per week row. A bar going on into the next
   week continues there with its title again.

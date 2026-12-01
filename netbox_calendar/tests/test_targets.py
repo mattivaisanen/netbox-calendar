@@ -2,7 +2,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from dcim.models import DeviceRole, Location, Platform
+from dcim.models import DeviceRole, Interface, Location, Platform
+from ipam.models import VLAN
 from virtualization.models import VirtualMachine
 
 from ..lookup import affected_devices, affected_vms, concerns, describe, events_for_object
@@ -64,6 +65,19 @@ class TargetRuleTests(TestCase):
         self.link(self.acc_away)  # In, though not in Here.
         self.link(self.lab, exclude=True)
         self.assertAffected(self.acc_here, self.router_here, self.acc_away)
+
+    def test_vlan_narrows_devices(self):
+        vlan = VLAN.objects.create(vid=30, name='Servers')
+        # NetBox drops VLANs from an interface without an 802.1Q mode.
+        Interface.objects.create(
+            device=self.acc_here, name='eth0', type='1000base-t', mode='access', untagged_vlan=vlan,
+        )
+        trunk = Interface.objects.create(device=self.acc_lab, name='eth0', type='1000base-t', mode='tagged')
+        trunk.tagged_vlans.add(vlan)
+        self.link(self.access)
+        self.link(vlan)
+        # Access devices with an interface in the VLAN, untagged or tagged.
+        self.assertAffected(self.acc_here, self.acc_lab)
 
     def test_events_on_object_pages(self):
         self.link(self.access)

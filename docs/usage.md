@@ -117,10 +117,11 @@ location *Floor 2 / Lab*, plus the device *edge-1*: every access or core
 device on floor 2 outside the lab, and edge-1 wherever it is.
 
 The kinds that match devices are sites, locations, regions, site groups,
-racks, clusters, device roles, device types, manufacturers, platforms, tags and
-tenants. Each covers what is under it, including devices added later: a
+racks, clusters, device roles, device types, manufacturers, platforms, tags,
+tenants and VLANs. Each covers what is under it, including devices added later: a
 region covers the devices of its sites, a location those of its child
-locations. VMs match the same way, except on kinds they don't have
+locations, a VLAN the devices and VMs with an interface in it (untagged or
+tagged). VMs match the same way, except on kinds they don't have
 (device type, manufacturer, location, rack). The event page lists the
 result under **Affected Devices** and **Affected Virtual Machines**, and
 the **Objects** card shows the rule in words.
@@ -152,9 +153,9 @@ With *Scope roll-up* on (the default), events higher up also show:
 
 | On the page of | Also shows events on |
 |---|---|
-| Device | its site, the site's region and site group (and their parents), its location (and parents), rack and cluster; its role (and parents), device type, manufacturer, platform and tenant |
+| Device | its site, the site's region and site group (and their parents), its location (and parents), rack and cluster; its role (and parents), device type, manufacturer, platform, tenant and the VLANs on its interfaces |
 | Interface, port, other device component | its device, and everything the device shows |
-| Virtual machine | its site (and region, site group), cluster and host device; its role, platform and tenant |
+| Virtual machine | its site (and region, site group), cluster and host device; its role, platform, tenant and the VLANs on its interfaces |
 | Rack | its site (and region, site group) and location (and parents) |
 | Location | its site (and region, site group) and parent locations |
 | Site | its region and site group (and their parents) |
@@ -195,11 +196,15 @@ Roles (Calendar → Event Roles) decide:
 - **Can edit:** people in the role may change the event.
 - **Notify:** people in the role get the event's notices.
 
-People are added on the event page, not in the event form. **Add People**
-on the People card takes a role and any mix of users, groups and contacts
-for it. **Add and pick another role** saves them and opens the form again
-for the next role. **Change role** and **Remove** change one person;
-**Remove** asks for confirmation first. The owner is set in the event form.
+The event form's **People** section has a row per role: pick the role,
+then any number of users for it, and **Add** for another row. Saving adds
+and removes users to match the rows.
+
+Groups and contacts are added on the event page. **Add People** on the
+People card takes a role and any mix of users, groups and contacts for it.
+**Add and pick another role** saves them and opens the form again for the
+next role. **Change role** and **Remove** change one person; **Remove**
+asks for confirmation first. The owner is set in the event form.
 
 ### Who can edit an event
 

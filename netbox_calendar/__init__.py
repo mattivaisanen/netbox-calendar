@@ -95,6 +95,8 @@ class NetBoxCalendarConfig(PluginConfig):
     }
 
     template_extensions = 'template_content.template_extensions'
+    # Queues the background jobs again if Redis lost their schedule (watchdog.py).
+    middleware = ['netbox_calendar.watchdog.ScheduleWatchdogMiddleware']
     menu = 'navigation.menu'
 
     def ready(self):
