@@ -14,7 +14,11 @@
 {% for other, occurrence in conflicts %}
   <div class="alert alert-warning" role="alert">
     <i class="mdi mdi-alert"></i>
-    {% blocktrans with link=other|linkify start=occurrence.start|date:"SHORT_DATETIME_FORMAT" %}Overlaps with {{ link }} ({{ start }}) on a shared object.{% endblocktrans %}
+    {% if other.all_day %}
+      {% blocktrans with link=other|linkify start=occurrence.start|date:"SHORT_DATE_FORMAT" %}Overlaps with {{ link }} ({{ start }}) on a shared object.{% endblocktrans %}
+    {% else %}
+      {% blocktrans with link=other|linkify start=occurrence.start|date:"SHORT_DATETIME_FORMAT" %}Overlaps with {{ link }} ({{ start }}) on a shared object.{% endblocktrans %}
+    {% endif %}
   </div>
 {% endfor %}
 <div class="row mb-3">
@@ -55,7 +59,7 @@
         {% if object.rrule %}
           <tr>
             <th scope="row">{% trans "Next" %}</th>
-            <td>{% if next_occurrence %}{{ next_occurrence.start|date:"DATETIME_FORMAT" }}{% else %}<span class="text-secondary">{% trans "None, the series has ended" %}</span>{% endif %}</td>
+            <td>{% if next_occurrence %}{% if object.all_day %}{{ next_occurrence.start|date:"DATE_FORMAT" }}{% else %}{{ next_occurrence.start|date:"DATETIME_FORMAT" }}{% endif %}{% else %}<span class="text-secondary">{% trans "None, the series has ended" %}</span>{% endif %}</td>
           </tr>
         {% endif %}
         <tr>
@@ -85,11 +89,15 @@
           {% for occurrence in upcoming %}
             <tr>
               <td>
-                {{ occurrence.start|date:"D j M Y H:i" }}
+                {% if object.all_day %}{{ occurrence.start|date:"D j M Y" }}{% else %}{{ occurrence.start|date:"D j M Y H:i" }}{% endif %}
                 {% if occurrence.is_moved %}
                   <span class="badge text-bg-warning">{% trans "moved" %}</span>
                   <div class="small text-secondary">
-                    {% blocktrans with original=occurrence.original_start|date:"D j M Y H:i" %}From {{ original }}{% endblocktrans %}:
+                    {% if object.all_day %}
+                      {% blocktrans with original=occurrence.original_start|date:"D j M Y" %}From {{ original }}{% endblocktrans %}:
+                    {% else %}
+                      {% blocktrans with original=occurrence.original_start|date:"D j M Y H:i" %}From {{ original }}{% endblocktrans %}:
+                    {% endif %}
                     {{ occurrence.change.reason }}
                   </div>
                 {% endif %}
@@ -116,7 +124,9 @@
             {% for change, active in occurrence_changes %}
               <tr{% if not active %} class="text-secondary"{% endif %}>
                 <td class="text-nowrap">
-                  {% if change.is_skipped %}<s>{{ change.original_start|date:"D j M Y H:i" }}</s>{% else %}{{ change.original_start|date:"D j M Y H:i" }}{% endif %}
+                  {# All-day events: the date only. #}
+                  {% if object.all_day %}{% with when=change.original_start|date:"D j M Y" %}{% if change.is_skipped %}<s>{{ when }}</s>{% else %}{{ when }}{% endif %}{% endwith %}
+                  {% else %}{% with when=change.original_start|date:"D j M Y H:i" %}{% if change.is_skipped %}<s>{{ when }}</s>{% else %}{{ when }}{% endif %}{% endwith %}{% endif %}
                 </td>
                 <td>
                   {% if change.is_skipped %}

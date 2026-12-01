@@ -9,6 +9,11 @@
   event list, month view, timeline, feed and API filter by it
   (`region_id`, `site_group_id`, `site_id`, `location_id`). Calendar apps
   get the places as the event's location. Run `migrate`.
+- Fixed: all-day events showed a midnight time (00:00:00) in the events
+  table, the event page (next and upcoming occurrences, changed
+  occurrences, overlap warnings), the occurrence page and the `{start}`
+  and `{end}` message variables. They now show the date only, and the end
+  is the last day.
 - Fixed: a VLAN on an event was a separate object instead of narrowing
   the devices. A VLAN is now a criterion like a site or role: it picks
   devices and VMs with an interface in that VLAN, untagged or tagged, and

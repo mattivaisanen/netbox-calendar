@@ -328,6 +328,11 @@ def ended_ids(queryset, now=None):
     return ended
 
 
+def moment_text(value, all_day=False):
+    """"2026-12-01 09:00" in local time, or only the date for all-day events."""
+    return timezone.localtime(value).strftime('%Y-%m-%d' if all_day else '%Y-%m-%d %H:%M')
+
+
 def all_day_bounds(start, end):
     """
     (start, end) of an all-day event: local midnight of the first day, and
@@ -494,7 +499,7 @@ class OccurrenceChange(ChangeLoggedModel):
         )
 
     def __str__(self):
-        when = timezone.localtime(self.original_start).strftime('%Y-%m-%d %H:%M')
+        when = moment_text(self.original_start, self.event.all_day)
         return f'{self.event}: {when} {"skipped" if self.is_skipped else "moved"}'
 
     @property

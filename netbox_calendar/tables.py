@@ -1,4 +1,6 @@
 import django_tables2 as tables
+from django.utils.formats import date_format
+from django.utils.timezone import localtime
 from django.utils.translation import gettext_lazy as _
 
 from netbox.tables import NetBoxTable, columns
@@ -73,6 +75,18 @@ class EventTable(NetBoxTable):
     def render_where(self, value, record):
         # Names only; the column header says what they are.
         return ', '.join(str(place) for place in record.where())
+
+    def render_start(self, value, record):
+        # All-day events: the first day only, not "00:00:00".
+        if record.all_day:
+            return date_format(localtime(value), 'SHORT_DATE_FORMAT')
+        return date_format(localtime(value), 'SHORT_DATETIME_FORMAT')
+
+    def render_end(self, value, record):
+        # All-day events end at the midnight after the last day; show that last day.
+        if record.all_day:
+            return date_format(record.last_day, 'SHORT_DATE_FORMAT')
+        return date_format(localtime(value), 'SHORT_DATETIME_FORMAT')
 
     def render_recurrence(self, value, record):
         return record.recurrence_text()
