@@ -1172,7 +1172,32 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBo
             self.instance.reminders = None if source == REMINDERS_FROM_TYPE else []
 
         self.clean_targets()
+        self.fill_where_from_targets()
         return data
+
+    #: Where field filled from the included objects of each place type.
+    WHERE_FROM_TARGETS = {
+        'dcim.region': 'regions',
+        'dcim.sitegroup': 'site_groups',
+        'dcim.site': 'sites',
+        'dcim.location': 'locations',
+    }
+
+    def fill_where_from_targets(self):
+        """
+        Left without a Where, the event happens at the regions, site groups,
+        sites and locations picked in its objects section. Only included
+        objects count, and a Where the user set is never changed.
+        """
+        data = self.cleaned_data
+        if any(data.get(field) for field in self.WHERE_FROM_TARGETS.values()):
+            return
+        for name in self.target_names:
+            label, exclude = parse_target_field(name)
+            field = self.WHERE_FROM_TARGETS.get(label)
+            if field and not exclude and data.get(name):
+                # Saved with the form's other many-to-many fields (NetBoxModelForm._save_m2m).
+                data[field] = list(data[name])
 
     def save(self, *args, **kwargs):
         event = super().save(*args, **kwargs)
