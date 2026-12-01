@@ -31,6 +31,7 @@ from . import agenda, filtersets, forms, ical, plugin_settings, recurrence, tabl
 from .lookup import DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects
 from .models import (
     CalendarConnection, Event, EventObject, EventPerson, EventRole, EventType, FeedToken, PluginSetting, ended_ids,
+    moment_text,
 )
 from .permissions import can_edit, editable
 
@@ -684,7 +685,7 @@ class EventOccurrenceView(EventChangeMixin, View):
             form.MOVE: _('Moved the occurrence of {when}.'),
             form.RESTORE: _('Brought back the occurrence of {when}.'),
         }[action]
-        messages.success(request, message.format(when=timezone.localtime(original_start).strftime('%Y-%m-%d %H:%M')))
+        messages.success(request, message.format(when=moment_text(original_start, event.all_day)))
         return redirect(event.get_absolute_url())
 
 
