@@ -10,7 +10,7 @@ or after, where it is drawn again with its title.
    title="{{ entry.type_name }}: {{ entry.title }}{% if entry.status_label %} ({{ entry.status_label }}){% endif %}">
   {% if bar.continues_before %}<i class="mdi mdi-chevron-left"></i>{% endif %}
   {% if entry.icon %}<i class="mdi mdi-{{ entry.icon }}"></i>{% endif %}
-  {% if bar.starts_here and not entry.all_day %}<span class="fw-bold">{{ entry.start|date:"H:i" }}</span>{% endif %}
+  {% if bar.starts_here and not entry.all_day %}<span class="fw-bold">{{ entry.start|time:"TIME_FORMAT" }}</span>{% endif %}
   {{ entry.title }}
 </a>
 {% endwith %}

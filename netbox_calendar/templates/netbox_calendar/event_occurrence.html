@@ -4,9 +4,9 @@
 
 {% block title %}
   {% if object.all_day %}
-    {% blocktrans with event=object when=original_start|date:"D j M Y" %}{{ event }}: occurrence of {{ when }}{% endblocktrans %}
+    {% blocktrans with event=object when=original_start|date:"SHORT_DATE_FORMAT" %}{{ event }}: occurrence of {{ when }}{% endblocktrans %}
   {% else %}
-    {% blocktrans with event=object when=original_start|date:"D j M Y H:i" %}{{ event }}: occurrence of {{ when }}{% endblocktrans %}
+    {% blocktrans with event=object when=original_start|date:"SHORT_DATETIME_FORMAT" %}{{ event }}: occurrence of {{ when }}{% endblocktrans %}
   {% endif %}
 {% endblock %}
 
