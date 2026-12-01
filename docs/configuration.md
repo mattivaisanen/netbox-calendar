@@ -35,7 +35,7 @@ setting except `reminder_grace_minutes`, `outlook_client_secret`,
 | `caldav_allowed_hosts` | `''` | Host names users may connect to when `caldav_server` is empty, comma separated. `.example.org` allows every host under it. https only. With both empty, CalDAV can't be used. |
 | `sync_calendar_name` | `'NetBox'` | Name of the calendar NetBox creates in each connected account. |
 | `outlook_login_url`, `outlook_graph_url` | Microsoft's global cloud | For national clouds only. Only in `configuration.py`. |
-| `reminder_grace_minutes` | `60` | How late a reminder, start or end notice may still be sent, for example after the worker was down. Older ones are dropped. Only in `configuration.py`. |
+| `reminder_grace_minutes` | `60` | How late a start or end notice may still be sent, for example after the worker was down. Older ones are dropped. Missed reminders are sent until the event starts. Only in `configuration.py`. |
 
 Example:
 

@@ -236,7 +236,8 @@ def event_lines(event, objects_text='', attendees=(), organizer=None):
 
     for change in moved:
         note = 'Moved from {when}. Reason: {reason}'.format(
-            when=timezone.localtime(change.original_start).strftime('%Y-%m-%d %H:%M'), reason=change.reason,
+            when=timezone.localtime(change.original_start).strftime('%Y-%m-%d' if event.all_day else '%Y-%m-%d %H:%M'),
+            reason=change.reason,
         )
         lines += [
             'BEGIN:VEVENT', *head,

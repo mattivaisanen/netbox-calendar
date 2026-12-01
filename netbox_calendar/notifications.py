@@ -213,8 +213,9 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
         'event_type': event.event_type.name,
         'status': str(event.get_status_display()),
         'impact': str(event.get_impact_display()) if event.impact != 'none' else '',
-        'start': formats.date_format(timezone.localtime(start), 'DATETIME_FORMAT'),
-        'end': formats.date_format(timezone.localtime(end), 'DATETIME_FORMAT'),
+        # All-day events: dates only, and {end} is the last day, not the midnight after it.
+        'start': _moment_text(event, start),
+        'end': _moment_text(event, end - timedelta(seconds=1) if event.all_day else end),
         'when': when_text(event, start, end),
         'objects': objects_text,
         'owner': (person(event.event_owner) or {}).get('name', ''),

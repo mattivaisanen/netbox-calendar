@@ -1,4 +1,5 @@
 import json
+import uuid
 from datetime import timedelta
 from unittest import mock
 
@@ -218,10 +219,39 @@ class ReminderJobTests(TestCase):
         change = ObjectChange.objects.get(changed_object_id=event.pk, user_name=jobs.SYSTEM_NAME)
         self.assertEqual(change.postchange_data['status'], EventStatusChoices.IN_PROGRESS)
 
-    def test_reminder_missed_by_more_than_the_grace_is_dropped(self):
-        event = make_event(owner=make_user('owner'), hours_from_now=5, reminders=[240])
-        # Two hours after the reminder was due; the grace is one hour.
-        late = event.start - timedelta(hours=2)
+    def test_missed_reminder_is_sent_late_until_the_start(self):
+        event = make_event(owner=make_user('owner'), hours_from_now=30, reminders=[1440, 60])
+        # The worker was down through both reminder times: only the latest goes out.
+        late = event.start - timedelta(minutes=10)
         with mock.patch.object(notifications, 'notify') as notify:
-            jobs.send_notices(late)
+            self.assertEqual(jobs.send_notices(late), 1)
+            self.assertEqual(jobs.send_notices(event.start + timedelta(minutes=1)), 1)
+        self.assertEqual(notify.call_args_list[0].kwargs['offset'], 60)
+        self.assertEqual(notify.call_args_list[1].args[1], NoticeChoices.STARTED)
+
+    def test_reminder_due_before_the_event_existed_is_skipped(self):
+        event = make_event(owner=make_user('owner'), hours_from_now=5, reminders=[1440])
+        with mock.patch.object(notifications, 'notify') as notify:
+            jobs.send_notices(event.start - timedelta(hours=4))
         notify.assert_not_called()
+
+
+class WatchdogTests(TestCase):
+    def test_orphaned_schedule_is_queued_again(self):
+        from core.choices import JobStatusChoices
+        from core.models import Job
+
+        from .. import watchdog
+
+        runner = jobs.CalendarNoticesJob
+        row = Job.objects.create(
+            name=runner.name, status=JobStatusChoices.STATUS_SCHEDULED, interval=5, job_id=uuid.uuid4(),
+        )
+        Job.objects.filter(pk=row.pk).update(created=row.created - timedelta(minutes=10))
+        # Redis no longer has the queued run; Redis itself isn't needed here.
+        with mock.patch.object(watchdog, '_in_redis', return_value=False), \
+                mock.patch.object(jobs.CalendarSyncJob, 'enqueue_once'), \
+                mock.patch.object(runner, 'enqueue_once') as enqueue_once:
+            self.assertIn(runner.name, watchdog.ensure_scheduled())
+        self.assertFalse(Job.objects.filter(pk=row.pk).exists())
+        enqueue_once.assert_called_once_with(interval=5)

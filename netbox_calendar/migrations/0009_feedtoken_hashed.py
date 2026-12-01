@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
     """iCal feed tokens: stored as a hash and an encrypted copy, no longer in clear text."""
 
     dependencies = [
-        ('netbox_calendar', '0007_calendarconnection_server'),
+        ('netbox_calendar', '0008_remove_orphan_journal_entries'),
     ]
 
     operations = [

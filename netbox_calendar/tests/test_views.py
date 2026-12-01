@@ -233,6 +233,24 @@ class PageTests(TestCase):
         self.assertEqual(self.client.get(url('event_unlink', self.event.pk, link.pk)).status_code, 200)
         self.assertTrue(self.event.links.exists())
 
+    def test_edit_sets_users_per_role(self):
+        # The form opens with a row per role the event's users are in.
+        role, other = EventRole.objects.all()[:2]
+        old, new = make_user('old'), make_user('new')
+        EventPerson.objects.create(event=self.event, role=role, user=old)
+        form = self.client.get(url('event_edit', self.event.pk)).context['form']
+        self.assertEqual(list(form.initial[f'people__{role.pk}']), [old.pk])
+        self.assertEqual(self.client.get(url('event_person_row'), {'person_role': role.pk}).status_code, 200)
+
+        # Saving swaps the old user for the new one in another role.
+        response = self.client.post(url('event_edit', self.event.pk), {
+            'title': self.event.title, 'event_type': self.event.event_type.pk, 'status': 'planned',
+            'impact': 'none', 'start': timezone.localtime(self.event.start).strftime('%Y-%m-%d %H:%M:%S'),
+            'repeat': 'weekly', 'repeat_interval': 1, 'people_shown': '1', f'people__{other.pk}': [new.pk],
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(self.event.people.values_list('role', 'user')), [(other.pk, new.pk)])
+
     def test_reminders_from_tick_boxes_and_text(self):
         event_type = EventType.objects.get(slug='upgrade')
         response = self.client.post(url('eventtype_edit', event_type.pk), {
@@ -305,6 +323,13 @@ class PageTests(TestCase):
                 .values_list('message', flat=True)),
             {'Holiday', 'Vendor late', 'Back on'},
         )
+
+    def test_delete_event_with_a_skipped_occurrence(self):
+        # Its skipped occurrence goes with it, and leaves no journal entry behind.
+        value = self.event.next_occurrence().start.isoformat()
+        self.client.post(url('event_occurrence', self.event.pk), {'occurrence': value, 'action': 'skip', 'reason': 'Holiday'})
+        self.event.delete()
+        self.assertFalse(JournalEntry.objects.exists())
 
     def test_journal_on_the_event_page(self):
         page = url('event', self.event.pk)
