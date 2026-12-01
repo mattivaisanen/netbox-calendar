@@ -429,6 +429,25 @@ class EventTargetRowView(ConditionalLoginRequiredMixin, View):
         })
 
 
+class EventPersonRowView(ConditionalLoginRequiredMixin, View):
+    """
+    One row of the event form's people section (HTMX): a new, empty row,
+    or a row redrawn after its role changed, keeping the users picked.
+    """
+    def get(self, request):
+        if not (request.user.has_perm('netbox_calendar.view_event') and request.user.has_perm('users.view_user')):
+            raise PermissionDenied
+        role = request.GET.get('person_role', '')
+        values = []
+        for key in request.GET:
+            if forms.parse_person_field(key):
+                values += [pk for pk in request.GET.getlist(key) if pk.isdigit()]
+        form = forms.PersonRowForm(role_pk=int(role) if role.isdigit() else None, values=values)
+        return render(request, 'netbox_calendar/inc/person_row.html', {
+            'role_pk': form.role_pk, 'picker': form.picker, 'roles': form.roles,
+        })
+
+
 class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
     """
     The event form's Result (HTMX): reads the objects rows and the filter

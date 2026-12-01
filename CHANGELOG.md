@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The event form has a **People** section, drawn like the objects rows:
+  each row is a role and the users in it, with **Add** for another row.
+  Groups and contacts are still added on the event page.
 - Fixed: all-day events showed a midnight time (00:00:00) in the events
   table, the event page (next and upcoming occurrences, changed
   occurrences, overlap warnings), the occurrence page and the `{start}`
