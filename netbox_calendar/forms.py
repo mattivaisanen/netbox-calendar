@@ -499,6 +499,116 @@ class TargetFieldsMixin:
             )
 
 
+#: Sent with the event form when its people section was shown, so saving
+#: knows an empty section means "no users" (and not "left out").
+PEOPLE_SHOWN = 'people_shown'
+PERSON_PREFIX = 'people'
+
+
+def person_field(role_pk):
+    """The event form's user picker for role `role_pk` (5 -> "people__5")."""
+    return f'{PERSON_PREFIX}__{role_pk}'
+
+
+def parse_person_field(name):
+    """The role pk of a field name made by person_field(), or None for any other name."""
+    prefix, _sep, pk = name.partition('__')
+    return int(pk) if prefix == PERSON_PREFIX and pk.isdigit() else None
+
+
+def person_picker():
+    """The users picker of one people row."""
+    return UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Users'))
+
+
+class PersonRowForm(forms.Form):
+    """
+    One row of the event form's people section on its own: a role and the
+    users in it. Drawn by the row view when a row is added or its role
+    changes (inc/person_row.html).
+    """
+    def __init__(self, role_pk=None, values=(), *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.roles = EventRole.objects.all()
+        self.role_pk = role_pk if role_pk and self.roles.filter(pk=role_pk).exists() else None
+        self.picker = None
+        if self.role_pk:
+            name = person_field(self.role_pk)
+            self.fields[name] = person_picker()
+            self.initial[name] = list(values)
+            self.picker = self[name]
+
+
+class PeopleFieldsMixin:
+    """
+    The event form's people: rows of "role, users in it", drawn like the
+    objects rows. One users picker per role in use (named by
+    person_field()); rows are added and changed without redrawing the form
+    (EventPersonRowView). Only users are set here: groups and contacts on
+    the event are left as they are (they are added on the event page).
+    """
+    def setup_people_fields(self):
+        self.people_names = []
+        editor = getattr(self.instance, '_calendar_editor', None)
+        if editor is not None and not editor.has_perm('users.view_user'):
+            # Picking users needs permission to view them: no section, and saving leaves people be.
+            self.fields.pop(PEOPLE_SHOWN, None)
+            self.people_shown = False
+            return
+        self.people_shown = True
+
+        # What each picker shows: the values sent with the form, or the
+        # event's users when the form is first opened.
+        source = self.data if self.is_bound else self.initial
+        values = {}
+        if self.instance.pk and not self.is_bound and PEOPLE_SHOWN not in source:
+            for person in self.instance.people.filter(user__isnull=False):
+                values.setdefault(person_field(person.role_id), []).append(person.user_id)
+        for key in source:
+            if parse_person_field(key):
+                values[key] = source.getlist(key) if hasattr(source, 'getlist') else _as_list(source[key])
+
+        # One row per role, in the roles' own order.
+        for role in EventRole.objects.filter(pk__in=[parse_person_field(name) for name in values]):
+            name = person_field(role.pk)
+            self.fields[name] = person_picker()
+            if not self.is_bound:
+                self.initial[name] = values[name]
+            self.people_names.append(name)
+
+    @property
+    def people_rows(self):
+        """The rows for the template: role pk and picker (a bound field) of each."""
+        roles = EventRole.objects.all()
+        return [
+            {'role_pk': parse_person_field(name), 'picker': self[name], 'roles': roles}
+            for name in self.people_names
+        ]
+
+    def save_people(self, event):
+        """
+        Make the event's users match the rows: add who was picked, remove
+        users taken out. Groups and contacts are not touched.
+        """
+        if not self.people_shown or PEOPLE_SHOWN not in self.data:
+            # Sent without the people section (by a script, say): leave the people be.
+            return
+        wanted = {
+            (parse_person_field(name), user.pk)
+            for name in self.people_names
+            for user in self.cleaned_data.get(name) or ()
+        }
+        for person in event.people.filter(user__isnull=False):
+            key = (person.role_id, person.user_id)
+            if key in wanted:
+                wanted.discard(key)
+            else:
+                person.snapshot()
+                person.delete()
+        for role_pk, user_pk in wanted:
+            EventPerson.objects.create(event=event, role_id=role_pk, user_id=user_pk)
+
+
 class LinkFieldsMixin:
     """
     Two fields to link objects of any other type: the type, and the
@@ -662,12 +772,12 @@ LENGTH, END = 'length', 'end'
 NEVER, UNTIL, COUNT = 'never', 'until', 'count'
 
 
-class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
+class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBoxModelForm):
     """
     Add or edit an event. Besides the event's own fields it has the objects
     section (TargetFieldsMixin): saving links what was added and unlinks
-    what was taken out. People are added on the event page. Repeat fields
-    build the iCal rule (recurrence.build()).
+    what was taken out. The people section (PeopleFieldsMixin) sets the
+    users in each role. Repeat fields build the iCal rule (recurrence.build()).
     """
     event_type = DynamicModelChoiceField(queryset=EventType.objects.all(), label=_('Type'))
     event_owner = UserChoiceField(
@@ -745,6 +855,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
 
     # Marks that the objects section was sent; its rows' pickers are added in __init__().
     objects_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
+    # Marks that the people section was sent; its rows' pickers are added in __init__().
+    people_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
     filter_object_type = ContentTypeChoiceField(
         queryset=ContentType.objects.none(), required=False, label=_('Object type'),
     )
@@ -765,6 +877,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
         # The template draws this section as rows (TargetFieldsMixin.target_rows).
         FieldSet(name=_('Objects'), html_id='target_fields'),
         FieldSet('filter_object_type', 'filter_query', name=_('Objects by filter')),
+        # Drawn as rows of role and users (PeopleFieldsMixin.people_rows).
+        FieldSet(name=_('People'), html_id='people_fields'),
         FieldSet('reminder_source', 'reminder_presets', 'reminder_other', name=_('Notifications'),
                  html_id='reminder_fields'),
     )
@@ -785,6 +899,14 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
             FieldSet(*self.target_names, name=_('Objects'), html_id='target_fields')
             if getattr(fieldset, 'html_id', None) == 'target_fields' else fieldset
             for fieldset in self.fieldsets
+        )
+        self.setup_people_fields()
+        self.fieldsets = tuple(
+            FieldSet(*self.people_names, name=_('People'), html_id='people_fields')
+            if getattr(fieldset, 'html_id', None) == 'people_fields' else fieldset
+            for fieldset in self.fieldsets
+            # No people section for those who may not view users.
+            if self.people_shown or getattr(fieldset, 'html_id', None) != 'people_fields'
         )
 
         if instance.pk and not self.is_bound:
@@ -1067,6 +1189,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, NetBoxModelForm):
     def save(self, *args, **kwargs):
         event = super().save(*args, **kwargs)
         self.save_targets(event)
+        self.save_people(event)
         return event
 
 

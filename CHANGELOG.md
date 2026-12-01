@@ -9,6 +9,9 @@
   event list, month view, timeline, feed and API filter by it
   (`region_id`, `site_group_id`, `site_id`, `location_id`). Calendar apps
   get the places as the event's location. Run `migrate`.
+- The event form has a **People** section, drawn like the objects rows:
+  each row is a role and the users in it, with **Add** for another row.
+  Groups and contacts are still added on the event page.
 - Fixed: all-day events showed a midnight time (00:00:00) in the events
   table, the event page (next and upcoming occurrences, changed
   occurrences, overlap warnings), the occurrence page and the `{start}`

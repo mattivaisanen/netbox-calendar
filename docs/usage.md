@@ -216,11 +216,15 @@ Roles (Calendar → Event Roles) decide:
 - **Can edit:** people in the role may change the event.
 - **Notify:** people in the role get the event's notices.
 
-People are added on the event page, not in the event form. **Add People**
-on the People card takes a role and any mix of users, groups and contacts
-for it. **Add and pick another role** saves them and opens the form again
-for the next role. **Change role** and **Remove** change one person;
-**Remove** asks for confirmation first. The owner is set in the event form.
+The event form's **People** section has a row per role: pick the role,
+then any number of users for it, and **Add** for another row. Saving adds
+and removes users to match the rows.
+
+Groups and contacts are added on the event page. **Add People** on the
+People card takes a role and any mix of users, groups and contacts for it.
+**Add and pick another role** saves them and opens the form again for the
+next role. **Change role** and **Remove** change one person; **Remove**
+asks for confirmation first. The owner is set in the event form.
 
 ### Who can edit an event
 
