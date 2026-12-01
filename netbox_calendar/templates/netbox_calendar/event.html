@@ -40,26 +40,38 @@
     <div class="card">
       <h2 class="card-header">{% trans "When" %}</h2>
       <table class="table table-hover attr-table">
+        {# For a series: the occurrence running now or next (or the last one), not when the series began. #}
+        {% if shown_state %}
+          <tr>
+            <th scope="row">{% trans "Occurrence" %}</th>
+            <td>
+              {% if shown_state == 'running' %}<span class="badge text-bg-orange">{% trans "Running now" %}</span>
+              {% elif shown_state == 'next' %}<span class="badge text-bg-blue">{% trans "Next" %}</span>
+              {% else %}<span class="text-secondary">{% trans "Last one, the series has ended" %}</span>{% endif %}
+            </td>
+          </tr>
+        {% endif %}
         {% if object.all_day %}
-          <tr><th scope="row">{% trans "First day" %}</th><td>{{ object.start|date:"DATE_FORMAT" }}</td></tr>
-          <tr><th scope="row">{% trans "Last day" %}</th><td>{{ last_day|date:"DATE_FORMAT" }}</td></tr>
+          <tr><th scope="row">{% trans "First day" %}</th><td>{{ shown.start|date:"DATE_FORMAT" }}</td></tr>
+          <tr><th scope="row">{% trans "Last day" %}</th><td>{{ shown_last_day|date:"DATE_FORMAT" }}</td></tr>
         {% else %}
-          <tr><th scope="row">{% trans "Start" %}</th><td>{{ object.start|date:"DATETIME_FORMAT" }}</td></tr>
-          <tr><th scope="row">{% trans "End" %}</th><td>{{ object.end|date:"DATETIME_FORMAT" }}</td></tr>
+          <tr><th scope="row">{% trans "Start" %}</th><td>{{ shown.start|date:"DATETIME_FORMAT" }}</td></tr>
+          <tr><th scope="row">{% trans "End" %}</th><td>{{ shown.end|date:"DATETIME_FORMAT" }}</td></tr>
           <tr><th scope="row">{% trans "Duration" %}</th><td>{{ object.duration_text }}</td></tr>
         {% endif %}
         <tr>
           <th scope="row">{% trans "Repeats" %}</th>
           <td>
             {% if object.rrule %}
-              {{ object.recurrence_text }}<div class="small text-secondary font-monospace">{{ object.rrule }}</div>
+              {{ object.recurrence_text }}{% if object.is_endless %} <span class="badge text-bg-secondary">{% trans "No end" %}</span>{% endif %}
+              <div class="small text-secondary font-monospace">{{ object.rrule }}</div>
             {% else %}<span class="text-secondary">{% trans "Once" %}</span>{% endif %}
           </td>
         </tr>
         {% if object.rrule %}
           <tr>
-            <th scope="row">{% trans "Next" %}</th>
-            <td>{% if next_occurrence %}{% if object.all_day %}{{ next_occurrence.start|date:"DATE_FORMAT" }}{% else %}{{ next_occurrence.start|date:"DATETIME_FORMAT" }}{% endif %}{% else %}<span class="text-secondary">{% trans "None, the series has ended" %}</span>{% endif %}</td>
+            <th scope="row">{% trans "Series began" %}</th>
+            <td>{% if object.all_day %}{{ object.start|date:"DATE_FORMAT" }}{% else %}{{ object.start|date:"DATETIME_FORMAT" }}{% endif %}</td>
           </tr>
         {% endif %}
         <tr>

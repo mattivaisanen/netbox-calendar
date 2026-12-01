@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Repeating events show the occurrence that matters now instead of when the
+  series began: the events list's **Start** and **End** and the event
+  page's **When** card show the occurrence running now or next (the last
+  one once a series has ended). A repeat icon marks these times, and a
+  series with no end gets a **No end** badge.
 - Fixed: an event's places (regions, site groups, sites, locations) were
   named in full in the iCal feed, the .ics download, synced calendars,
   e-mail invites, the event page and the **Where** column. Each reader now

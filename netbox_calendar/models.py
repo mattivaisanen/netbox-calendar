@@ -324,6 +324,35 @@ class Event(NetBoxModel):
         found = recurrence.occurrences(self, now, now + timedelta(days=3660), limit=1)
         return found[0] if found else None
 
+    @property
+    def is_endless(self):
+        """Whether this is a series that repeats with no end (no UNTIL or COUNT)."""
+        return bool(self.rrule) and recurrence.latest_end(self) is None
+
+    def shown_occurrence(self, now=None):
+        """
+        The occurrence that lists and the event page show as this event's
+        start and end: the event itself when it happens once; for a series,
+        the occurrence running now or next, or its last one when the series
+        is over. A series' own start is only when it began, which says
+        little about an event that repeats for years.
+
+        Kept on the instance, as a table row asks for it once per column.
+        """
+        if not self.rrule:
+            return recurrence.Occurrence(self, self.start, self.end)
+        cached = getattr(self, '_shown_occurrence', None)
+        if cached is not None and now is None:
+            return cached
+        found = self.next_occurrence(now)
+        if found is None:
+            # Over: the last occurrence the rule gives (moves of it are not looked up).
+            end = recurrence.latest_end(self) or self.end
+            found = recurrence.Occurrence(self, end - self.duration, end)
+        if now is None:
+            self._shown_occurrence = found
+        return found
+
 
 def ended_ids(queryset, now=None):
     """

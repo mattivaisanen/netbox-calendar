@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from .. import recurrence
-from ..models import Event, EventType, OccurrenceChange, all_day_bounds
+from ..models import Event, EventType, OccurrenceChange, all_day_bounds, ended_ids
 
 ZONE = ZoneInfo('Europe/Helsinki')
 
@@ -116,6 +116,20 @@ class OccurrenceTests(TestCase):
         event = self._event(local(2026, 1, 5, 9, 0), '')
         self.assertEqual(len(event.occurrences(local(2026, 1, 5, 10, 0), local(2026, 1, 6))), 1)
         self.assertEqual(event.occurrences(local(2026, 1, 6), local(2026, 1, 7)), [])
+
+    def test_shown_occurrence(self):
+        # A series with no end shows its next occurrence, and is never over.
+        endless = self._event(local(2026, 1, 5, 9, 0), 'FREQ=WEEKLY')
+        endless.save()
+        now = local(2026, 3, 1, 12, 0)
+        self.assertTrue(endless.is_endless)
+        self.assertEqual(endless.shown_occurrence(now).start, local(2026, 3, 2, 9, 0))
+        # A series that has ended shows its last occurrence.
+        ended = self._event(local(2026, 1, 5, 9, 0), 'FREQ=DAILY;COUNT=3')
+        ended.save()
+        self.assertFalse(ended.is_endless)
+        self.assertEqual(ended.shown_occurrence(now).start, local(2026, 1, 7, 9, 0))
+        self.assertEqual(ended_ids(Event.objects.all(), now), {ended.pk})
 
     def test_all_day_bounds(self):
         start, end = all_day_bounds(local(2026, 3, 10, 14, 0), local(2026, 3, 11, 12, 0))
