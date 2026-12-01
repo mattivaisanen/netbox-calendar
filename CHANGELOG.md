@@ -11,6 +11,11 @@
   schedule; NetBox kept showing it as Scheduled and a worker restart
   didn't help. The plugin now checks every ten minutes and queues the job
   again (`watchdog.py`).
+- Fixed: all-day events showed a midnight time (00:00:00) in the events
+  table, the event page (next and upcoming occurrences, changed
+  occurrences, overlap warnings), the occurrence page and the `{start}`
+  and `{end}` message variables. They now show the date only, and the end
+  is the last day.
 - Fixed: a VLAN on an event was a separate object instead of narrowing
   the devices. A VLAN is now a criterion like a site or role: it picks
   devices and VMs with an interface in that VLAN, untagged or tagged, and
