@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Tasks:** an event can have a checklist, agenda or runbook. The event
+  form's **Tasks** section has rows of title, optional time (`09:30`, or
+  from the start such as `-30m` or `1d 2h`) and optional assignee, in the
+  order listed. The event page's **Tasks** card ticks them off, keeping
+  who and when. Repeating events have their own ticks per occurrence.
+  REST API: `event-tasks/` and `task-completions/`. Run `migrate`.
 - Repeating events show the occurrence that matters now instead of when the
   series began: the events list's **Start** and **End** and the event
   page's **When** card show the occurrence running now or next (the last

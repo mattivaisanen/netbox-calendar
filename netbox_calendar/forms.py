@@ -30,7 +30,9 @@ from utilities.forms.widgets import DatePicker, DateTimePicker, HTMXSelect
 from . import plugin_settings, recurrence
 from .choices import EventStatusChoices, ImpactChoices, NoticeChoices
 from .lookup import DEVICE_MATCHES, EXCLUDABLE, linkable_types  # noqa: F401 (linkable_types used by others too)
-from .models import Event, EventObject, EventPerson, EventRole, EventType, OccurrenceChange, display_name
+from .models import (
+    Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, display_name,
+)
 
 User = get_user_model()
 
@@ -597,6 +599,191 @@ class PeopleFieldsMixin:
             EventPerson.objects.create(event=event, role_id=role_pk, user_id=user_pk)
 
 
+#: Sent with the event form when its tasks section was shown, so saving
+#: knows an empty section means "no tasks" (and not "left out").
+TASKS_SHOWN = 'tasks_shown'
+TASK_PREFIX = 'task'
+#: The parts of one task row, each its own form field.
+TASK_PARTS = ('title', 'at', 'assignee')
+
+
+def task_field(key, part):
+    """
+    The event form's field for one part of a task row: ("12", "title") ->
+    "task__12__title". `key` is the task's pk, or "n" and a number for a
+    row added in the form.
+    """
+    return f'{TASK_PREFIX}__{key}__{part}'
+
+
+def parse_task_field(name):
+    """(key, part) of a field name made by task_field(), or None for any other name."""
+    pieces = name.split('__')
+    if len(pieces) == 3 and pieces[0] == TASK_PREFIX and pieces[2] in TASK_PARTS \
+            and re.fullmatch(r'n?\d+', pieces[1]):
+        return pieces[1], pieces[2]
+    return None
+
+
+def parse_task_time(text, start):
+    """
+    A task's time as minutes from the event start (`start`, a datetime),
+    or None when empty. Takes a clock time on the start day ("09:30"), on
+    a later or earlier day ("1d 08:00", "-1d 16:00"), or a time from the
+    start ("30m", "+1h 30m", "-15m"; a bare number is minutes).
+    """
+    text = (text or '').strip().lower()
+    if not text:
+        return None
+    clock = re.fullmatch(r'(?:([+-]?\d+)\s*d\s+)?(\d{1,2})[:.](\d{2})', text)
+    if clock:
+        days, hours, minutes = int(clock.group(1) or 0), int(clock.group(2)), int(clock.group(3))
+        if hours > 23 or minutes > 59:
+            raise ValidationError(_('"{text}" is not a time of day.').format(text=text))
+        if start is None:
+            return None
+        local = timezone.localtime(start)
+        due = timezone.make_aware(
+            datetime.combine(local.date() + timedelta(days=days), time(hours, minutes)),
+            timezone.get_current_timezone(),
+        )
+        return int((due - start).total_seconds() // 60)
+    relative = re.fullmatch(r'([+-])?\s*((?:\d+\s*[wdhm]?\s*)+)', text)
+    if not relative:
+        raise ValidationError(
+            _('"{text}" is not a time; use 09:30, or a time from the start such as 30m, -1h or 1d 2h.').format(
+                text=text,
+            )
+        )
+    parts = re.findall(r'(\d+)\s*([wdhm]?)', relative.group(2))
+    minutes = sum(int(count) * UNITS[unit or 'm'] for count, unit in parts)
+    return -minutes if relative.group(1) == '-' else minutes
+
+
+def task_fields(key, with_assignee=True):
+    """The form fields of one task row, by name."""
+    fields = {
+        task_field(key, 'title'): forms.CharField(
+            required=False, max_length=200, label=_('Task'),
+            widget=forms.TextInput(attrs={'placeholder': _('Task')}),
+        ),
+        task_field(key, 'at'): forms.CharField(
+            required=False, max_length=30, label=_('Time'),
+            widget=forms.TextInput(attrs={'placeholder': _('Time')}),
+        ),
+    }
+    if with_assignee:
+        fields[task_field(key, 'assignee')] = UserChoiceField(
+            queryset=User.objects.all(), required=False, label=_('Assignee'),
+        )
+    return fields
+
+
+class TaskRowForm(forms.Form):
+    """
+    One new, empty row of the event form's tasks section on its own, drawn
+    by the row view when a row is added (inc/task_row.html).
+    """
+    def __init__(self, key, with_assignee=True, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields.update(task_fields(key, with_assignee))
+        self.row = {
+            'key': key,
+            **{part: self[name] for name in self.fields if (part := parse_task_field(name)[1])},
+        }
+
+
+class TaskFieldsMixin:
+    """
+    The event form's tasks: a checklist, agenda or runbook for the event.
+    Each row is a title, an optional time and an optional assignee; rows
+    are kept in the order they are listed, and can be moved up and down.
+    Rows are added without redrawing the form (EventTaskRowView). Whether a
+    task is done is not set here but ticked on the event page.
+    """
+    def setup_task_fields(self):
+        editor = getattr(self.instance, '_calendar_editor', None)
+        # Picking an assignee needs permission to view users; without it, assignees stay as they are.
+        self.task_assignees = editor is None or editor.has_perm('users.view_user')
+        self.task_keys = []
+        if self.is_bound:
+            # The rows sent, in the order they were listed.
+            for name in self.data:
+                parsed = parse_task_field(name)
+                if parsed and parsed[0] not in self.task_keys:
+                    self.task_keys.append(parsed[0])
+        elif self.instance.pk:
+            for task in self.instance.tasks.all():
+                key = str(task.pk)
+                self.task_keys.append(key)
+                self.initial[task_field(key, 'title')] = task.title
+                self.initial[task_field(key, 'at')] = task.offset_text
+                self.initial[task_field(key, 'assignee')] = task.assignee_id
+        for key in self.task_keys:
+            self.fields.update(task_fields(key, self.task_assignees))
+
+    @property
+    def task_rows(self):
+        """The rows for the template: key and bound fields of each, and when the task falls."""
+        start = self.start_value()
+        rows = []
+        for key in self.task_keys:
+            row = {'key': key, **{part: self[task_field(key, part)] for part in TASK_PARTS
+                                  if task_field(key, part) in self.fields}}
+            # The time it gives on the start entered, as a hint beside "+30m".
+            try:
+                offset = parse_task_time(row['at'].value(), start)
+            except ValidationError:
+                offset = None
+            if offset is not None and start is not None:
+                row['due'] = start + timedelta(minutes=offset)
+            rows.append(row)
+        return rows
+
+    def clean_tasks(self, start):
+        """Check each row and work out its time; the tasks to save go in self.tasks_wanted."""
+        self.tasks_wanted = []
+        for key in self.task_keys:
+            title = (self.cleaned_data.get(task_field(key, 'title')) or '').strip()
+            at = self.cleaned_data.get(task_field(key, 'at'))
+            assignee = self.cleaned_data.get(task_field(key, 'assignee'))
+            if not title:
+                if at or assignee:
+                    self.add_error(task_field(key, 'title'), _('Give the task a title, or remove the row.'))
+                continue  # An empty row is left out.
+            try:
+                offset = parse_task_time(at, start)
+            except ValidationError as error:
+                self.add_error(task_field(key, 'at'), error)
+                continue
+            self.tasks_wanted.append({'key': key, 'title': title, 'offset': offset, 'assignee': assignee})
+
+    def save_tasks(self, event):
+        """
+        Make the event's tasks match the rows: change those kept, add new
+        ones, delete those taken out (with whatever was ticked on them).
+        """
+        if TASKS_SHOWN not in self.data:
+            # Sent without the tasks section (by a script, say): leave the tasks be.
+            return
+        existing = {str(task.pk): task for task in event.tasks.all()}
+        for position, wanted in enumerate(getattr(self, 'tasks_wanted', ()), start=1):
+            values = {'position': position, 'title': wanted['title'], 'offset': wanted['offset']}
+            if self.task_assignees:
+                values['assignee'] = wanted['assignee']
+            task = existing.pop(wanted['key'], None)
+            if task is None:
+                EventTask.objects.create(event=event, **values)
+            elif any(getattr(task, name) != value for name, value in values.items()):
+                task.snapshot()
+                for name, value in values.items():
+                    setattr(task, name, value)
+                task.save()
+        for task in existing.values():
+            task.snapshot()
+            task.delete()
+
+
 class LinkFieldsMixin:
     """
     Two fields to link objects of any other type: the type, and the
@@ -760,12 +947,13 @@ LENGTH, END = 'length', 'end'
 NEVER, UNTIL, COUNT = 'never', 'until', 'count'
 
 
-class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBoxModelForm):
+class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskFieldsMixin, NetBoxModelForm):
     """
     Add or edit an event. Besides the event's own fields it has the objects
     section (TargetFieldsMixin): saving links what was added and unlinks
     what was taken out. The people section (PeopleFieldsMixin) sets the
-    users in each role. Repeat fields build the iCal rule (recurrence.build()).
+    users in each role, and the tasks section (TaskFieldsMixin) the event's
+    checklist. Repeat fields build the iCal rule (recurrence.build()).
     """
     event_type = DynamicModelChoiceField(queryset=EventType.objects.all(), label=_('Type'))
     event_owner = UserChoiceField(
@@ -845,6 +1033,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBo
     objects_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
     # Marks that the people section was sent; its rows' pickers are added in __init__().
     people_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
+    # Marks that the tasks section was sent; its rows' fields are added in __init__().
+    tasks_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
     filter_object_type = ContentTypeChoiceField(
         queryset=ContentType.objects.none(), required=False, label=_('Object type'),
     )
@@ -867,6 +1057,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBo
         FieldSet('filter_object_type', 'filter_query', name=_('Objects by filter')),
         # Drawn as rows of role and users (PeopleFieldsMixin.people_rows).
         FieldSet(name=_('People'), html_id='people_fields'),
+        # Drawn as rows of task, time and assignee (TaskFieldsMixin.task_rows).
+        FieldSet(name=_('Tasks'), html_id='task_fields'),
         FieldSet('reminder_source', 'reminder_presets', 'reminder_other', name=_('Notifications'),
                  html_id='reminder_fields'),
     )
@@ -896,6 +1088,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBo
             # No people section for those who may not view users.
             if self.people_shown or getattr(fieldset, 'html_id', None) != 'people_fields'
         )
+        self.setup_task_fields()
 
         if instance.pk and not self.is_bound:
             # Show the repeat fields for the stored rule, unless the form is re-rendered with new values.
@@ -1173,6 +1366,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBo
 
         self.clean_targets()
         self.fill_where_from_targets()
+        self.clean_tasks(start)
         return data
 
     #: Where field filled from the included objects of each place type.
@@ -1203,6 +1397,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, NetBo
         event = super().save(*args, **kwargs)
         self.save_targets(event)
         self.save_people(event)
+        self.save_tasks(event)
         return event
 
 

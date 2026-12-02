@@ -1,0 +1,35 @@
+{% load i18n %}
+{% load helpers %}
+{% comment %}
+One row of the event form's tasks: arrows to move it, the task, its time
+(with the time it falls at for the start entered), its assignee, and a
+remove button. Fields are named task__<key>__<part> (forms.task_field()).
+{% endcomment %}
+<div class="calendar-target-row calendar-task-row">
+  <div class="calendar-task-move">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-calendar-move-row="up" title="{% trans 'Move up' %}">
+      <i class="mdi mdi-chevron-up"></i>
+    </button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-calendar-move-row="down" title="{% trans 'Move down' %}">
+      <i class="mdi mdi-chevron-down"></i>
+    </button>
+  </div>
+  <div class="calendar-task-title">
+    {{ row.title }}
+    {% for error in row.title.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
+  </div>
+  <div class="calendar-task-at">
+    {{ row.at }}
+    {% for error in row.at.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
+    {% if row.due %}<div class="form-text">{{ row.due|date:"SHORT_DATETIME_FORMAT" }}</div>{% endif %}
+  </div>
+  <div class="calendar-task-assignee">
+    {% if row.assignee %}
+      {{ row.assignee }}
+      {% for error in row.assignee.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
+    {% endif %}
+  </div>
+  <button type="button" class="btn btn-outline-danger btn-icon" data-calendar-remove-row title="{% trans 'Remove row' %}">
+    <i class="mdi mdi-trash-can-outline"></i>
+  </button>
+</div>

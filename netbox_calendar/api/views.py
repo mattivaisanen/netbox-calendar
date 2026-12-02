@@ -1,13 +1,16 @@
 """
-REST API: /api/plugins/calendar/. Changing events, their links and their
-people follows the same rule as the web pages (permissions.py).
+REST API: /api/plugins/calendar/. Changing events, their links, people
+and tasks follows the same rule as the web pages (permissions.py).
 """
+from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from netbox.api.viewsets import NetBoxModelViewSet
 
 from .. import filtersets
-from ..models import Event, EventObject, EventPerson, EventRole, EventType, OccurrenceChange
+from ..models import (
+    Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+)
 from ..permissions import can_edit, editable
 from . import serializers
 
@@ -91,3 +94,45 @@ class OccurrenceChangeViewSet(EventPartViewSet):
         if not (instance._changelog_message or '').strip():
             raise ValidationError({'changelog_message': 'Give the reason for bringing the occurrence back.'})
         super().perform_destroy(instance)
+
+
+class EventTaskViewSet(EventPartViewSet):
+    queryset = EventTask.objects.select_related('event', 'assignee')
+    serializer_class = serializers.EventTaskSerializer
+    filterset_fields = ('event', 'assignee')
+
+
+class TaskCompletionViewSet(NetBoxModelViewSet):
+    """
+    Ticking tasks off. As on the event page: those who may edit the event
+    tick any of its tasks, others only the tasks assigned to them.
+    """
+    queryset = TaskCompletion.objects.select_related('task__event', 'done_by')
+    serializer_class = serializers.TaskCompletionSerializer
+    filterset_fields = ('task', 'task__event', 'occurrence')
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        # Only ticks of events the caller may view.
+        queryset = queryset.filter(task__event__in=Event.objects.restrict(user, 'view'))
+        if self.request.method not in SAFE_METHODS:
+            queryset = queryset.filter(
+                Q(task__event__in=editable(Event.objects.all(), user)) | Q(task__assignee=user.pk)
+            )
+        return queryset
+
+    def _check(self, serializer):
+        task = serializer.validated_data.get('task') or serializer.instance.task
+        user = self.request.user
+        if not (can_edit(user, task.event) or task.assignee_id == user.pk):
+            raise PermissionDenied('You may not tick off this task.')
+
+    def perform_create(self, serializer):
+        self._check(serializer)
+        serializer.validated_data['done_by'] = self.request.user
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        self._check(serializer)
+        super().perform_update(serializer)
