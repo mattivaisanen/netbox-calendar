@@ -352,7 +352,9 @@ def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrenc
     # webhook that posts every event to a team channel.
     _fire_event(event, kind, data, actor)
     if email and (users or contacts) and on('direct_email') and event.event_type.send_email:
-        send_email(event, data, context, users, contacts)
+        # An ongoing event has no end to put in a calendar: its e-mails (the resolve one too) carry no invite.
+        invite = not event.ongoing and 'resolved' not in changes
+        send_email(event, data, context, users, contacts, invite=invite)
     return len(users) + len(contacts)
 
 
@@ -383,12 +385,13 @@ def _fire_event(event, kind, data, actor):
         logger.exception('Event rules for event #%s failed', event.pk)
 
 
-def send_email(event, data, context, users, contacts):
+def send_email(event, data, context, users, contacts, invite=True):
     """
     E-mail the notice through NetBox's EMAIL settings, with the event as a
     calendar invite (a cancelled event as a cancellation), so it lands in
-    Outlook as a meeting. Subject and body come from their own templates
-    (email_subject, email_body), not the webhook message.
+    Outlook as a meeting; `invite` False leaves the invite out. Subject and
+    body come from their own templates (email_subject, email_body), not
+    the webhook message.
 
     What the event concerns and where it happens are written per reader: a
     NetBox user's e-mail names only objects and places they may view
@@ -418,10 +421,6 @@ def send_email(event, data, context, users, contacts):
 
     for (objects_text, where_text), to in groups.items():
         reader_context = {**context, 'objects': objects_text}
-        invite = ical.calendar(
-            [event], name=event.title, method=method, attendees=addresses, organizer=organizer,
-            describe=lambda _event, text=objects_text: text, where=lambda _event, text=where_text: text,
-        )
         subject = message_template.render(get_setting('email_subject'), reader_context, message_template.EMAIL_SUBJECT)
         # A header must be one line.
         subject = ' '.join(subject.split())[:250]
@@ -429,7 +428,12 @@ def send_email(event, data, context, users, contacts):
         message = EmailMultiAlternatives(
             subject=subject, body=body, from_email=settings.SERVER_EMAIL, to=[email for _name, email in to],
         )
-        message.attach('event.ics', invite, f'text/calendar; method={method}; charset=UTF-8')
+        if invite:
+            text = ical.calendar(
+                [event], name=event.title, method=method, attendees=addresses, organizer=organizer,
+                describe=lambda _event, text=objects_text: text, where=lambda _event, text=where_text: text,
+            )
+            message.attach('event.ics', text, f'text/calendar; method={method}; charset=UTF-8')
         try:
             message.send()
         except Exception:

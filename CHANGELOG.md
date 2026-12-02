@@ -8,7 +8,8 @@
   every day as *Day N*), never repeating, no *Ended* notice. **Resolve**
   on the event page sets the end (now or when it was fixed), adds an
   optional note to the journal and tells people like an invite change.
-  Feeds and synced calendars get an end of today, moved on each day.
+  Ongoing events stay out of feeds, synced calendars and e-mail invites
+  until resolved.
   REST API: `ongoing` on events, `allows_ongoing` on event types. Run
   `migrate`.
 

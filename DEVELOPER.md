@@ -89,6 +89,9 @@ handle), its `end` is always the midnight after today
   as an invite change.
 - Resolving (`forms.ResolveForm`) sets a real end, clears `ongoing` and
   records the *Ended* notice as sent, so none follows the resolve notice.
+- Ongoing events are left out of feeds and calendar sync, and their
+  e-mails carry no invite (`notify()` passes `invite=False`); a day-long
+  block that grows each day is not something people want in Outlook.
 
 ## Edit notices on commit
 

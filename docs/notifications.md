@@ -17,7 +17,7 @@ The calendar tells people about events in three ways:
 | Cancelled | its status becomes *Cancelled* | Event cancelled |
 | Reminder | at each reminder time before each occurrence | Event reminder |
 | Started | an occurrence starts | Event started |
-| Ended | an occurrence ends (never for an [ongoing event](usage.md#ongoing-events); resolving it is a *Changed* notice) | Event ended |
+| Ended | an occurrence ends (never for an [ongoing event](usage.md#ongoing-events); resolving it is a *Changed* notice, e-mailed without an invite) | Event ended |
 
 Saving an event together with its objects sends one notice, not one per
 change, and so does adding several people at once. People added after an

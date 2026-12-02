@@ -329,8 +329,11 @@ optional note, which goes to the event's journal. The event gets that end,
 its status becomes *Done*, and people on it are told, by e-mail too when
 the type sends e-mail. Anyone who may edit the event can resolve it.
 
-Calendar apps need an end, so feeds, `.ics` downloads and synced calendars
-get the end of today, which moves on a day each day.
+Ongoing events stay out of calendar apps: they are left out of feeds and
+synced calendars, and their e-mails (the resolve one too) carry no
+invite, so nobody gets a block of days in their calendar. Once resolved,
+the event is in feeds and synced calendars like any other. The event's own
+**Add to Calendar** download still works, ending with today.
 
 ## Status
 

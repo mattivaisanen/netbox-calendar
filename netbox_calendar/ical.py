@@ -11,9 +11,9 @@ A skipped occurrence is an EXDATE of its series. A moved one is a VEVENT
 of its own with the series' UID and a RECURRENCE-ID naming the occurrence
 it replaces, as RFC 5545 describes.
 
-iCal has no event without an end, so an ongoing event is written as
-ending with today; feeds and synced calendars get the next day's end on
-their next fetch or push.
+Ongoing events (no end yet) are left out of feeds, synced calendars and
+e-mail invites. The one place they are written is an event's own .ics
+download, ending with today, as iCal has no event without an end.
 """
 from calendar import monthrange
 from datetime import datetime, timedelta, timezone as dt_timezone

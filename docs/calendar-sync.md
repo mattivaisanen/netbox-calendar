@@ -226,7 +226,7 @@ Outlook:
 | Skipped occurrence | Deleted from the series |
 | Moved occurrence | Moved within the series |
 | Rule Outlook can't express (hourly, or "1st Monday and 3rd Friday") | Single events from 30 days ago to a year ahead, extended every hour |
-| Ongoing event | An event ending with today, moved on each day |
+| Ongoing event | Left out until resolved |
 | Cancelled event | Removed |
 | Event that ended more than 30 days ago | Removed |
 | All-day event | All-day event |

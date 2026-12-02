@@ -50,6 +50,14 @@ class OngoingEventTests(TestCase):
         with self.assertRaises(ValidationError):
             make_event(ongoing=True, rrule='FREQ=DAILY')
 
+    def test_kept_out_of_calendars(self):
+        from ..sync import engine
+        from ..models import CalendarConnection
+
+        event = self.make_ongoing()
+        connection = CalendarConnection(user=self.owner, scope=CalendarConnection.SCOPE_ALL)
+        self.assertNotIn(event, engine.events_for(connection))
+
     def test_never_ended_by_the_job(self):
         event = self.make_ongoing()
         with mock.patch.object(notifications, 'notify') as notify:

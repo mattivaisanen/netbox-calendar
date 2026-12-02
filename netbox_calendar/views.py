@@ -34,7 +34,7 @@ from .lookup import (
 )
 from .models import (
     CalendarConnection, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
-    TaskCompletion, end_q, ended_ids, moment_text, occurrence_key,
+    TaskCompletion, ended_ids, moment_text, occurrence_key,
 )
 from .permissions import can_edit, editable
 
@@ -1078,9 +1078,10 @@ class FeedView(View):
         # Events waiting for approval in netbox-change-approval are left out until approved.
         queryset = Event.objects.restrict(user, 'view').exclude(pk__in=integrations.all_awaiting_approval())
         queryset = filtersets.EventFilterSet(request.GET, queryset, request=request).qs
-        # Single events from the last 90 days on; repeating series whole.
+        # Single events from the last 90 days on; repeating series whole. Ongoing
+        # events have no end to show in a calendar: left out until resolved.
         since = timezone.now() - timedelta(days=90)
-        queryset = queryset.filter(end_q('gte', since) | ~Q(rrule='')).select_related(
+        queryset = queryset.filter(ongoing=False).filter(Q(end__gte=since) | ~Q(rrule='')).select_related(
             'event_type', 'event_owner',
         ).prefetch_related('occurrence_changes')
         text = ical.calendar(queryset, name=_('NetBox events'), describe=_describer(user), where=_placer(user),
