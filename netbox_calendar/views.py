@@ -12,6 +12,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
@@ -315,11 +316,18 @@ class EventView(generic.ObjectView):
         }
 
 
+def short_moment(value):
+    """A date and a 24-hour time, as "2026-03-02 09:30" in the short date format, in local time."""
+    local = timezone.localtime(value)
+    return f"{date_format(local, 'SHORT_DATE_FORMAT')} {local.strftime('%H:%M')}"
+
+
 def task_context(request, event, occurrence, editor=None):
     """
     The event's checklist for `occurrence` (the one the event page shows):
-    each task with when it is due, whether it is done and by whom, and
-    whether the user may tick it.
+    each task with when it is due, whether that is outside the event,
+    whether it is done and by whom, and whether the user may tick it.
+    Times are 24-hour, whatever NetBox's TIME_FORMAT says.
     """
     editor = can_edit(request.user, event) if editor is None else editor
     tasks = list(event.tasks.select_related('assignee'))
@@ -333,22 +341,31 @@ def task_context(request, event, occurrence, editor=None):
     rows = []
     for task in tasks:
         due = task.time_for(occurrence)
+        completion = done.get(task.pk)
         rows.append({
             'task': task,
             'due': due,
+            'due_text': short_moment(due) if due else '',
             # How much of the due time to show: the time alone on the first day,
             # the date alone for whole days of an all-day event, else both.
             'due_shown': None if due is None else (
                 'date' if event.all_day and task.offset % 1440 == 0
                 else 'time' if timezone.localtime(due).date() == first_day else 'datetime'
             ),
-            'done': done.get(task.pk),
+            'outside': due is not None and not (occurrence.start <= due <= occurrence.end),
+            'done': completion,
+            'done_text': short_moment(completion.created) if completion else '',
             'can_tick': editor or (task.assignee_id is not None and task.assignee_id == request.user.pk),
         })
     return {
         'tasks': rows,
         'tasks_done': len(done),
+        'tasks_outside': sum(1 for row in rows if row['outside']),
         'task_occurrence': occurrence,
+        'task_occurrence_text': (
+            date_format(timezone.localtime(occurrence.start), 'SHORT_DATE_FORMAT') if event.all_day
+            else short_moment(occurrence.start)
+        ),
     }
 
 
@@ -503,15 +520,20 @@ class EventPersonRowView(ConditionalLoginRequiredMixin, View):
 
 
 class EventTaskRowView(ConditionalLoginRequiredMixin, View):
-    """One new, empty row of the event form's tasks section (HTMX)."""
+    """
+    One new, empty row of the event form's tasks section (HTMX). The
+    assignee menu lists the users on the event (?event=<pk>) first.
+    """
 
     def get(self, request):
         if not request.user.has_perm('netbox_calendar.view_event'):
             raise PermissionDenied
+        event_pk = request.GET.get('event', '')
+        event = Event.objects.restrict(request.user, 'view').filter(pk=event_pk).first() if event_pk.isdigit() \
+            else None
+        assignees = forms.assignee_choices(event, request.user) if request.user.has_perm('users.view_user') else None
         # A key no saved task has: "n" and a random number.
-        form = forms.TaskRowForm(
-            key=f'n{secrets.randbelow(10 ** 9)}', with_assignee=request.user.has_perm('users.view_user'),
-        )
+        form = forms.TaskRowForm(key=f'n{secrets.randbelow(10 ** 9)}', assignees=assignees)
         return render(request, 'netbox_calendar/inc/task_row.html', {'row': form.row})
 
 

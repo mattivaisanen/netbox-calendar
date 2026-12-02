@@ -5,6 +5,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from .. import forms
 from ..forms import parse_task_time
 from ..models import EventTask, TaskCompletion
 from .utils import grant, make_event, make_user
@@ -19,6 +20,7 @@ class TaskTimeTests(SimpleTestCase):
         start = timezone.make_aware(datetime(2026, 3, 2, 9, 0))
         self.assertIsNone(parse_task_time('', start))
         self.assertEqual(parse_task_time('09:30', start), 30)
+        self.assertEqual(parse_task_time('2026-03-02 10:15:00', start), 75)
         self.assertEqual(parse_task_time('08:00', start), -60)
         self.assertEqual(parse_task_time('1d 08:00', start), 23 * 60)
         self.assertEqual(parse_task_time('-1h 30m', start), -90)
@@ -39,7 +41,7 @@ class TaskTests(TestCase):
         data = {
             'title': self.event.title, 'event_type': self.event.event_type.pk, 'status': 'planned',
             'impact': 'none', 'start': timezone.localtime(self.event.start).strftime('%Y-%m-%d %H:%M:%S'),
-            'repeat': 'weekly', 'repeat_interval': 1, 'tasks_shown': '1',
+            'repeat': 'weekly', 'repeat_interval': 1, 'tasks_shown': '1', 'event_owner': self.admin.pk,
         }
         for key, title, at, assignee in rows:
             data.update({f'task__{key}__title': title, f'task__{key}__at': at, f'task__{key}__assignee': assignee})
@@ -58,7 +60,12 @@ class TaskTests(TestCase):
 
         # The form opens with the saved rows; moving a row and dropping another saves that order.
         form = self.client.get(url('event_edit', self.event.pk)).context['form']
-        self.assertEqual(form.initial[f'task__{first.pk}__at'], '-30m')
+        self.assertEqual(form.initial[f'task__{first.pk}__at'], forms.task_moment_text(self.event.start, -30))
+        self.assertTrue(form.task_rows[0]['outside'])  # Before the start: flagged.
+        # The owner (on the event) comes before other users in the assignee menu.
+        choices = form.fields[f'task__{first.pk}__assignee'].choices
+        self.assertEqual([pk for pk, _label in choices[1][1]], [self.admin.pk])
+        self.assertIn(helper.pk, [pk for pk, _label in choices[2][1]])
         response = self.post_form([(second.pk, 'Upgrade firmware', '1h', helper.pk), ('n9', 'Check', '', '')])
         self.assertEqual(response.status_code, 302)
         self.assertEqual(list(self.event.tasks.values_list('pk', 'title', 'offset')),

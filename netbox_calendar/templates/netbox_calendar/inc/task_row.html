@@ -2,7 +2,7 @@
 {% load helpers %}
 {% comment %}
 One row of the event form's tasks: arrows to move it, the task, its time
-(with the time it falls at for the start entered), its assignee, and a
+(a date and time picker, flagged when outside the event), its assignee, and a
 remove button. Fields are named task__<key>__<part> (forms.task_field()).
 {% endcomment %}
 <div class="calendar-target-row calendar-task-row">
@@ -21,10 +21,11 @@ remove button. Fields are named task__<key>__<part> (forms.task_field()).
   <div class="calendar-task-at">
     {{ row.at }}
     {% for error in row.at.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
-    {% if row.due %}<div class="form-text">{{ row.due|date:"SHORT_DATETIME_FORMAT" }}</div>{% endif %}
+    {% if row.outside %}<div class="form-text text-warning"><i class="mdi mdi-alert"></i> {% trans "Outside the event's time" %}</div>{% endif %}
   </div>
   <div class="calendar-task-assignee">
     {% if row.assignee %}
+      {# The users on the event come first in the menu (forms.assignee_choices()). #}
       {{ row.assignee }}
       {% for error in row.assignee.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
     {% endif %}

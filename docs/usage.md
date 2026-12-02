@@ -257,20 +257,18 @@ Tasks turn an event into a checklist, agenda or runbook: "Announce the
 downtime", "Back up the config", "Upgrade", "Check the monitoring".
 
 The event form's **Tasks** section has a row per task: a title, an
-optional time and an optional assignee. **Add** gives another row, the
-arrows move a row up or down, and the bin removes it. Tasks are listed in
-the order of the rows. A time can be typed as:
-
-| Typed | Means |
-|---|---|
-| `09:30` | 09:30 on the day the event starts |
-| `1d 08:00`, `-1d 16:00` | 08:00 the day after, 16:00 the day before |
-| `30m`, `+1h 30m`, `2d` | that long after the start |
-| `-30m`, `-1d` | that long before the start |
+optional time (a date and time picker, opening at the event's start) and
+an optional assignee. The assignee menu lists the people on the event
+first, then everyone else. **Add** gives another row, the arrows move a
+row up or down, and the bin removes it. Tasks are listed in the order of
+the rows.
 
 Times are kept relative to the start, so they move with the event and fit
-every occurrence of a repeating event. The form shows them as `+30m`,
-`-1h` and so on, with the time they fall at beside them.
+every occurrence of a repeating event. A time before the start or after
+the end is allowed (preparation, checks afterwards) but flagged in the
+form and on the event page. Times are always shown in 24-hour format.
+Assigning a task notifies the assignee (see
+[Notifications](notifications.md)).
 
 The **Tasks** card on the event page lists the tasks with their time and
 assignee, and a tick box for each. Ticking keeps who did it and when, and

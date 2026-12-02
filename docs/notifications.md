@@ -13,7 +13,7 @@ The calendar tells people about events in three ways:
 | Notice | Sent when | NetBox event type |
 |---|---|---|
 | Scheduled | an event is created | Event scheduled |
-| Changed | its time, title, type, status, impact, recurrence, objects or people change, or one occurrence is skipped, moved or brought back | Event changed |
+| Changed | its time, title, type, status, impact, recurrence, objects or people change, one occurrence is skipped, moved or brought back, a journal entry is added, or a task is assigned | Event changed |
 | Cancelled | its status becomes *Cancelled* | Event cancelled |
 | Reminder | at each reminder time before each occurrence | Event reminder |
 | Started | an occurrence starts | Event started |
@@ -55,8 +55,11 @@ Each event type (Calendar → Event Types) decides:
 | Notify contacts | Contacts assigned to a linked object (Organization → Contacts), by e-mail only. |
 | Send e-mail | Also e-mail them, with direct e-mail turned on. |
 
-The user who made a change is not told about it. Inactive users are
-skipped, and each person is told once.
+The user who made a change is not told about it, except for *Scheduled*:
+whoever adds an event gets it too, so it reaches their own calendar. A
+task's new assignee is told about the assignment even when not on the
+event otherwise. Inactive users are skipped, and each person is told
+once.
 
 Contacts, and people on the event added as contacts, have no NetBox
 account. They get direct e-mail, and they are in the Event Rule data for
@@ -137,6 +140,7 @@ Available in body templates as `{{ data.<field> }}` and in conditions:
 | `vms` | affected virtual machines (at most 50), each like `objects` |
 | `owner`, `by` | `{"id": 3, "username": "...", "name": "...", "email": "..."}`; `by` is who made the change, `null` for notices from the worker |
 | `people` | `[{"role": "Technical contact", "name": "...", "email": "..."}]` |
+| `changes` | for *Changed*: what changed, such as `["time", "objects"]` (`title`, `time`, `recurrence`, `one occurrence`, `status`, `type or impact`, `objects`, `people`, `journal entry`, `task assigned`); empty otherwise |
 | `recipients` | users to tell, each like `owner` |
 | `contacts` | contacts to tell: `[{"name": "...", "email": "..."}]` |
 | `recipient_emails` | every recipient's e-mail address, separated by `;` |
@@ -185,6 +189,13 @@ E-mail goes out through NetBox's own `EMAIL` setting in
 3. Turn on **Send e-mail** on each event type that should e-mail
    (Calendar → Event types → edit). It is off by default, and without it
    no e-mail is sent for that type, even with direct e-mail on.
+
+Not every notice is e-mailed. *Scheduled* and *Cancelled* are, and so
+is *Changed* when the calendar invite changes: the title, the time or
+length, the recurrence, or one occurrence. Other changes (objects,
+people, type, impact, status, journal entries, task assignments) go to
+the bell and Event Rules only. Reminders, *Started* and *Ended* are
+e-mailed as before.
 
 Recipients are the same people as for the bell, plus contacts. A user or
 contact without an e-mail address is skipped. A failed send is logged as

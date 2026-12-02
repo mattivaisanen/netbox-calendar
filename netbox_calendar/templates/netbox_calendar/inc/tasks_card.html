@@ -16,12 +16,19 @@ place. For a repeating event each occurrence has its own ticks.
       </a>
     {% endif %}
   </h2>
+  {% if tasks_outside %}
+    {# Not an error: prep before and checks after are fine, but often a typo. #}
+    <div class="card-body py-2 small text-warning border-bottom">
+      <i class="mdi mdi-alert"></i>
+      {% blocktrans count count=tasks_outside %}{{ count }} task falls outside the event's time.{% plural %}{{ count }} tasks fall outside the event's time.{% endblocktrans %}
+    </div>
+  {% endif %}
   {% if object.rrule and tasks %}
     <div class="card-body py-2 small text-secondary border-bottom">
       {% if object.all_day %}
         {% blocktrans with when=task_occurrence.start|date:"SHORT_DATE_FORMAT" %}For the occurrence of {{ when }}. Each occurrence has its own ticks.{% endblocktrans %}
       {% else %}
-        {% blocktrans with when=task_occurrence.start|date:"SHORT_DATETIME_FORMAT" %}For the occurrence of {{ when }}. Each occurrence has its own ticks.{% endblocktrans %}
+        {% blocktrans with when=task_occurrence_text %}For the occurrence of {{ when }}. Each occurrence has its own ticks.{% endblocktrans %}
       {% endif %}
     </div>
   {% endif %}
@@ -44,18 +51,20 @@ place. For a repeating event each occurrence has its own ticks.
           {% endif %}
         </td>
         <td class="text-nowrap" title="{{ row.task.offset_text }}">
-          {% if row.due_shown == 'time' %}{{ row.due|time:"TIME_FORMAT" }}
+          {# Always 24-hour times. #}
+          {% if row.due_shown == 'time' %}{{ row.due|time:"H:i" }}
           {% elif row.due_shown == 'date' %}{{ row.due|date:"SHORT_DATE_FORMAT" }}
-          {% elif row.due_shown == 'datetime' %}{{ row.due|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
+          {% elif row.due_shown == 'datetime' %}{{ row.due_text }}{% endif %}
+          {% if row.outside %}<i class="mdi mdi-alert text-warning" title="{% trans 'Outside the event' %}"></i>{% endif %}
         </td>
         <td class="w-100">
           {% if row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
           {% if row.done %}
             <div class="small">
               {% if row.done.done_by %}
-                {% blocktrans with who=row.done.done_by.get_full_name|default:row.done.done_by.username when=row.done.created|date:"SHORT_DATETIME_FORMAT" %}Done by {{ who }}, {{ when }}{% endblocktrans %}
+                {% blocktrans with who=row.done.done_by.get_full_name|default:row.done.done_by.username when=row.done_text %}Done by {{ who }}, {{ when }}{% endblocktrans %}
               {% else %}
-                {% blocktrans with when=row.done.created|date:"SHORT_DATETIME_FORMAT" %}Done {{ when }}{% endblocktrans %}
+                {% blocktrans with when=row.done_text %}Done {{ when }}{% endblocktrans %}
               {% endif %}
             </div>
           {% endif %}

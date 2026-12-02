@@ -132,6 +132,24 @@ def recipients(event, actor=None):
     return unique_users, unique_contacts
 
 
+#: What a Changed notice says changed, by the names signals.py collects.
+CHANGE_LABELS = {
+    'title': _('title'),
+    'time': _('time'),
+    'recurrence': _('recurrence'),
+    'occurrence': _('one occurrence'),
+    'status': _('status'),
+    'details': _('type or impact'),
+    'objects': _('objects'),
+    'people': _('people'),
+    'journal': _('journal entry'),
+    'task_assigned': _('task assigned'),
+}
+
+#: Changes that change the calendar invite: only these are e-mailed.
+INVITE_CHANGES = ('title', 'time', 'recurrence', 'occurrence')
+
+
 #: Django format characters that start the time part of a date-time format.
 _TIME_CHARS = set('aABfgGhHiPsu')
 
@@ -294,12 +312,19 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
     return data, context
 
 
-def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrence=None):
+def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrence=None,
+           changes=(), email=True, tell_actor=False, also=()):
     """
     Send notice `kind` (a NoticeChoices value) about `event`, or about one
     occurrence of it (`start`, `end`), if its event type asks for it.
     `occurrence` is occurrence_info() when one occurrence was skipped,
     moved or brought back. Returns the number of people told.
+
+    `changes` names what changed for a Changed notice (CHANGE_LABELS).
+    `email` False leaves the e-mail out (the bell and Event Rules still
+    run): e-mail is for what changes the calendar invite. `tell_actor`
+    tells whoever made the change too, and `also` are more users to tell,
+    such as a task's new assignee.
     """
     if kind not in (event.event_type.notify_on or ()):
         return 0
@@ -307,14 +332,20 @@ def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrenc
         start, end = occurrence_times(event, occurrence)
     start = start or event.start
     end = end or event.end
-    users, contacts = recipients(event, actor)
+    users, contacts = recipients(event, None if tell_actor else actor)
+    known = {user.pk for user in users}
+    for user in also:
+        if user.pk not in known and user.is_active and (tell_actor or actor is None or user.pk != actor.pk):
+            known.add(user.pk)
+            users.append(user)
     data, context = _data_and_context(event, kind, users, contacts, start, end, actor, offset, occurrence)
+    data['changes'] = [str(CHANGE_LABELS.get(name, name)) for name in changes]
     if users and on('notifications'):
         _bell(event, kind, users)
     # Event Rules run even when nobody is told directly, such as for a
     # webhook that posts every event to a team channel.
     _fire_event(event, kind, data, actor)
-    if (users or contacts) and on('direct_email') and event.event_type.send_email:
+    if email and (users or contacts) and on('direct_email') and event.event_type.send_email:
         send_email(event, data, context, users, contacts)
     return len(users) + len(contacts)
 

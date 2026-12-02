@@ -20,11 +20,11 @@ they are saved in; the arrows move a row, the bin button removes it.
           </div>
           <div class="card-footer d-flex align-items-center gap-3">
             <button type="button" class="btn btn-primary"
-                    hx-get="{% url 'plugins:netbox_calendar:event_task_row' %}"
+                    hx-get="{% url 'plugins:netbox_calendar:event_task_row' %}{% if form.instance.pk %}?event={{ form.instance.pk }}{% endif %}"
                     hx-target="#calendar_task_rows" hx-swap="beforeend">
               <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
             </button>
-            <span class="form-text m-0">{% trans "Time is optional: 09:30 on the start day, or from the start such as 30m, -1h or 1d 2h. Tasks move with the event." %}</span>
+            <span class="form-text m-0">{% trans "Time is optional. Tasks move with the event; times outside it are flagged." %}</span>
           </div>
         </div>
       </div>
