@@ -75,6 +75,11 @@ class EventType(NetBoxModel):
         verbose_name=_('change freeze'), default=False,
         help_text=_('While an event of this type runs, every NetBox page shows a change freeze banner.'),
     )
+    allows_ongoing = models.BooleanField(
+        verbose_name=_('allows ongoing'), default=False,
+        help_text=_('Events of this type can be left without an end (Ongoing), such as unplanned downtime, '
+                    'until someone resolves them.'),
+    )
 
     # Notifications. See notifications.py.
     notify_on = ArrayField(
@@ -112,8 +117,8 @@ class EventType(NetBoxModel):
     )
 
     clone_fields = (
-        'color', 'icon', 'default_duration', 'change_freeze', 'notify_on', 'reminders', 'notify_owner',
-        'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts', 'send_email',
+        'color', 'icon', 'default_duration', 'change_freeze', 'allows_ongoing', 'notify_on', 'reminders',
+        'notify_owner', 'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts', 'send_email',
     )
 
     class Meta:
@@ -169,6 +174,13 @@ class Event(NetBoxModel):
     All-day events start at local midnight and end at the midnight after
     their last day (exclusive), so overlaps and the iCal feed need no
     special cases.
+
+    An ongoing event (`ongoing`, only for types that allow it) has no end
+    yet: its `end` is always the midnight after today (ongoing_end()), set
+    when the event is loaded or saved, so it reaches up to today and grows
+    by a day each day. The stored `end` is only as fresh as the last save,
+    so database filters on the end add `ongoing=True` (end_q()). Resolving
+    the event sets a real end and clears `ongoing`.
     """
     title = models.CharField(verbose_name=_('title'), max_length=200)
     event_type = models.ForeignKey(
@@ -183,6 +195,10 @@ class Event(NetBoxModel):
     start = models.DateTimeField(verbose_name=_('start'))
     end = models.DateTimeField(verbose_name=_('end'))
     all_day = models.BooleanField(verbose_name=_('all day'), default=False)
+    ongoing = models.BooleanField(
+        verbose_name=_('ongoing'), default=False,
+        help_text=_('No end yet: shown up to today until resolved.'),
+    )
     event_owner = models.ForeignKey(
         to=settings.AUTH_USER_MODEL, verbose_name=_('event_owner'), on_delete=models.SET_NULL,
         related_name='+', blank=True, null=True,
@@ -235,6 +251,21 @@ class Event(NetBoxModel):
     def __str__(self):
         return self.title
 
+    @classmethod
+    def from_db(cls, db, field_names, values, *args, **kwargs):
+        # Newer Django versions pass more arguments (fetch_mode); handed on as they come.
+        instance = super().from_db(db, field_names, values, *args, **kwargs)
+        # An ongoing event reaches up to today, whatever end was stored on its last save.
+        fields = instance.__dict__
+        if fields.get('ongoing') and fields.get('start') is not None and 'end' in fields:
+            instance.end = ongoing_end(instance.start)
+        return instance
+
+    def save(self, *args, **kwargs):
+        if self.ongoing and self.start is not None:
+            self.end = ongoing_end(self.start)
+        super().save(*args, **kwargs)
+
     @property
     def owner_name(self):
         """The owner's full name, or username when no name is set."""
@@ -251,6 +282,8 @@ class Event(NetBoxModel):
 
     def clean(self):
         super().clean()
+        if self.ongoing:
+            self.clean_ongoing()
         if self.start and self.all_day:
             self.start, self.end = all_day_bounds(self.start, self.end or self.start)
         if self.start and self.end and self.end <= self.start:
@@ -266,6 +299,25 @@ class Event(NetBoxModel):
             from .lookup import filter_error  # Not at the top: lookup imports this module.
             if error := filter_error(self.filter_object_type.model_class(), self.filter_query):
                 raise ValidationError({'filter_query': error})
+
+    def clean_ongoing(self):
+        """An ongoing event: its type must allow it, it can't repeat, and its end is today's."""
+        if self.event_type_id and not self.event_type.allows_ongoing and not self._was_ongoing():
+            raise ValidationError({'ongoing': _('Events of this type always have an end. Allow ongoing events '
+                                                'on the event type first.')})
+        if self.rrule:
+            raise ValidationError({'rrule': _('An ongoing event cannot repeat.')})
+        if self.start:
+            self.end = ongoing_end(self.start)
+
+    def _was_ongoing(self):
+        """Whether the stored event is ongoing already (it may stay so after its type stops allowing it)."""
+        return bool(self.pk) and Event.objects.filter(pk=self.pk, ongoing=True).exists()
+
+    @property
+    def ongoing_days(self):
+        """Which day an ongoing event is on: 1 on the day it started, 2 the day after, ..."""
+        return max((timezone.localdate() - timezone.localtime(self.start).date()).days + 1, 1)
 
     @property
     def duration(self):
@@ -355,13 +407,34 @@ class Event(NetBoxModel):
         return found
 
 
+def ongoing_end(start, now=None):
+    """
+    The end an ongoing event has today: the local midnight after today (or
+    after its start day, for one that starts later), so it covers every day
+    from its start up to and including today.
+    """
+    zone = timezone.get_current_timezone()
+    last = max(timezone.localdate(now), timezone.localtime(start, zone).date())
+    return timezone.make_aware(datetime.combine(last + timedelta(days=1), time(0)), zone)
+
+
+def end_q(lookup, value):
+    """
+    Filter on events' end, as Q(end__<lookup>=value), that treats ongoing
+    events as ending after any time: their stored end may be days old.
+    """
+    return models.Q(**{f'end__{lookup}': value}) | models.Q(ongoing=True)
+
+
 def ended_ids(queryset, now=None):
     """
     Primary keys of the events in `queryset` that are over: nothing left
     running or to come. A one-off event is over at its end; a series when
-    it has no occurrence (moved ones included) at or after `now`.
+    it has no occurrence (moved ones included) at or after `now`. An
+    ongoing event is never over until resolved.
     """
     now = now or timezone.now()
+    queryset = queryset.filter(ongoing=False)
     ended = set(queryset.filter(rrule='', end__lte=now).values_list('pk', flat=True))
     # Only series whose first occurrence is over can be; check their rule.
     series = queryset.exclude(rrule='').filter(end__lte=now).prefetch_related('occurrence_changes')

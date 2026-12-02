@@ -10,6 +10,10 @@ changes. All-day events are dates.
 A skipped occurrence is an EXDATE of its series. A moved one is a VEVENT
 of its own with the series' UID and a RECURRENCE-ID naming the occurrence
 it replaces, as RFC 5545 describes.
+
+Ongoing events (no end yet) are left out of feeds, synced calendars and
+e-mail invites. The one place they are written is an event's own .ics
+download, ending with today, as iCal has no event without an end.
 """
 from calendar import monthrange
 from datetime import datetime, timedelta, timezone as dt_timezone
@@ -235,7 +239,9 @@ def event_lines(event, objects_text='', attendees=(), organizer=None, where_text
                 moved.append(change)
             else:
                 lines.append(_date_or_time_line(event, 'EXDATE', original))
-    lines += _details(event, objects_text, where_text, attendees, organizer)
+    # An ongoing event ends with today, and a day later tomorrow: say so.
+    note = 'Ongoing: no end yet. Shown up to today until resolved.' if event.ongoing else ''
+    lines += _details(event, objects_text, where_text, attendees, organizer, note)
     lines.append('END:VEVENT')
 
     for change in moved:

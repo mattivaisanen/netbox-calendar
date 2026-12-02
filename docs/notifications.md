@@ -13,11 +13,11 @@ The calendar tells people about events in three ways:
 | Notice | Sent when | NetBox event type |
 |---|---|---|
 | Scheduled | an event is created | Event scheduled |
-| Changed | its time, title, type, status, impact, recurrence, objects or people change, one occurrence is skipped, moved or brought back, a journal entry is added, or a task is assigned | Event changed |
+| Changed | its time, title, type, status, impact, recurrence, objects or people change, one occurrence is skipped, moved or brought back, it is marked ongoing or resolved, a journal entry is added, or a task is assigned | Event changed |
 | Cancelled | its status becomes *Cancelled* | Event cancelled |
 | Reminder | at each reminder time before each occurrence | Event reminder |
 | Started | an occurrence starts | Event started |
-| Ended | an occurrence ends | Event ended |
+| Ended | an occurrence ends (never for an [ongoing event](usage.md#ongoing-events); resolving it is a *Changed* notice, e-mailed without an invite) | Event ended |
 
 Saving an event together with its objects sends one notice, not one per
 change, and so does adding several people at once. People added after an

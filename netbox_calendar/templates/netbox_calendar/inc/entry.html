@@ -1,16 +1,19 @@
 {% load helpers %}
+{% load i18n %}
 {% comment %}
 One bar on the month grid: an entry's piece in one week row. It spans the
 days it covers in that week; flat ends show it continues in the week before
-or after, where it is drawn again with its title.
+or after, where it is drawn again with its title. An ongoing event's bar
+reaches today and ends in a dotted edge: it goes on until resolved.
 {% endcomment %}
 {% with entry=bar.entry %}
-<a href="{{ entry.url }}" class="nbcal-entry text-truncate{% if bar.continues_before %} nbcal-cont-before{% endif %}{% if bar.continues_after %} nbcal-cont-after{% endif %}{% if entry.is_cancelled %} text-decoration-line-through opacity-50{% endif %}{% if entry.is_past %} nbcal-past{% endif %}"
+<a href="{{ entry.url }}" class="nbcal-entry text-truncate{% if bar.continues_before %} nbcal-cont-before{% endif %}{% if bar.continues_after %} nbcal-cont-after{% endif %}{% if entry.is_cancelled %} text-decoration-line-through opacity-50{% endif %}{% if entry.is_past %} nbcal-past{% endif %}{% if entry.ongoing %} nbcal-ongoing{% endif %}"
    style="grid-column: {{ bar.column }} / span {{ bar.span }}; grid-row: {{ bar.lane|add:1 }}; background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};"
-   title="{{ entry.type_name }}: {{ entry.title }}{% if entry.status_label %} ({{ entry.status_label }}){% endif %}">
+   title="{{ entry.type_name }}: {{ entry.title }}{% if entry.status_label %} ({{ entry.status_label }}){% endif %}{% if entry.ongoing %} · {% blocktrans with day=entry.ongoing_day %}ongoing, day {{ day }}{% endblocktrans %}{% endif %}">
   {% if bar.continues_before %}<i class="mdi mdi-chevron-left"></i>{% endif %}
   {% if entry.icon %}<i class="mdi mdi-{{ entry.icon }}"></i>{% endif %}
   {% if bar.starts_here and not entry.all_day %}<span class="fw-bold">{{ entry.start|time:"TIME_FORMAT" }}</span>{% endif %}
   {{ entry.title }}
+  {% if entry.ongoing and not bar.continues_after %}<i class="mdi mdi-progress-clock float-end" title="{% trans 'Ongoing' %}"></i>{% endif %}
 </a>
 {% endwith %}

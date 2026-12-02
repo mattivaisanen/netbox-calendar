@@ -32,6 +32,7 @@ urlpatterns = [
     path('events/<int:pk>/tasks/<int:task_pk>/done/', views.EventTaskDoneView.as_view(), name='event_task_done'),
     path('events/<int:pk>/occurrence/', views.EventOccurrenceView.as_view(), name='event_occurrence'),
     path('events/<int:pk>/journal/add/', views.EventJournalView.as_view(), name='event_journal_add'),
+    path('events/<int:pk>/resolve/', views.EventResolveView.as_view(), name='event_resolve'),
     path('events/<int:pk>/ics/', views.EventICSView.as_view(), name='event_ics'),
 
     path('event-types/', include(get_model_urls('netbox_calendar', 'eventtype', detail=False))),

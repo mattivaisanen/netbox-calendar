@@ -31,7 +31,7 @@ class EventTypeSerializer(NetBoxModelSerializer):
         model = EventType
         fields = (
             'id', 'url', 'display_url', 'display', 'name', 'slug', 'color', 'icon', 'description',
-            'default_duration', 'change_freeze', 'notify_on', 'reminders', 'notify_owner', 'notify_people',
+            'default_duration', 'change_freeze', 'allows_ongoing', 'notify_on', 'reminders', 'notify_owner', 'notify_people',
             'notify_group', 'notify_subscribers', 'notify_contacts', 'send_email', 'tags', 'custom_fields',
             'created', 'last_updated',
         )
@@ -75,12 +75,12 @@ class EventSerializer(NetBoxModelSerializer):
         model = Event
         fields = (
             'id', 'url', 'display_url', 'display', 'title', 'event_type', 'status', 'impact', 'start', 'end',
-            'all_day', 'event_owner', 'description', 'comments', 'rrule', 'recurrence', 'occurrence_changes',
+            'all_day', 'ongoing', 'event_owner', 'description', 'comments', 'rrule', 'recurrence', 'occurrence_changes',
             'reminders', 'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'links',
             'tags', 'custom_fields', 'created',
             'last_updated',
         )
-        brief_fields = ('id', 'url', 'display', 'title', 'start', 'end', 'status')
+        brief_fields = ('id', 'url', 'display', 'title', 'start', 'end', 'ongoing', 'status')
 
     def get_recurrence(self, obj):
         return obj.recurrence_text()

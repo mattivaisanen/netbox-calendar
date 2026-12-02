@@ -32,7 +32,8 @@ from . import plugin_settings, recurrence
 from .choices import EventStatusChoices, ImpactChoices, NoticeChoices
 from .lookup import DEVICE_MATCHES, EXCLUDABLE, linkable_types  # noqa: F401 (linkable_types used by others too)
 from .models import (
-    Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, display_name,
+    Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, SentNotice, display_name,
+    ongoing_end,
 )
 
 User = get_user_model()
@@ -915,8 +916,8 @@ class EventTypeForm(ReminderFieldsMixin, NetBoxModelForm):
     notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Notify group'))
 
     fieldsets = (
-        FieldSet('name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze', 'tags',
-                 name=_('Event type')),
+        FieldSet('name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze',
+                 'allows_ongoing', 'tags', name=_('Event type')),
         FieldSet('notify_on', name=_('When')),
         FieldSet('reminder_presets', 'reminder_other', name=_('Reminders')),
         FieldSet('notify_owner', 'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts',
@@ -926,8 +927,8 @@ class EventTypeForm(ReminderFieldsMixin, NetBoxModelForm):
     class Meta:
         model = EventType
         fields = (
-            'name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze', 'notify_on',
-            'notify_owner', 'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts',
+            'name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze', 'allows_ongoing',
+            'notify_on', 'notify_owner', 'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts',
             'send_email', 'tags',
         )
 
@@ -944,8 +945,11 @@ class EventTypeForm(ReminderFieldsMixin, NetBoxModelForm):
 
 class EventTypeFilterForm(NetBoxModelFilterSetForm):
     model = EventType
-    fieldsets = (FieldSet('q', 'filter_id', 'tag', 'change_freeze'),)
+    fieldsets = (FieldSet('q', 'filter_id', 'tag', 'change_freeze', 'allows_ongoing'),)
     change_freeze = forms.NullBooleanField(required=False, label=_('Change freeze'), widget=forms.Select(
+        choices=(('', '---------'), ('true', _('Yes')), ('false', _('No'))),
+    ))
+    allows_ongoing = forms.NullBooleanField(required=False, label=_('Allows ongoing'), widget=forms.Select(
         choices=(('', '---------'), ('true', _('Yes')), ('false', _('No'))),
     ))
     tag = TagFilterField(model)
@@ -956,11 +960,14 @@ class EventTypeBulkEditForm(NetBoxModelBulkEditForm):
     color = ColorField(required=False, label=_('Color'))
     default_duration = forms.IntegerField(required=False, min_value=1, label=_('Default duration'))
     change_freeze = forms.NullBooleanField(required=False, label=_('Change freeze'))
+    allows_ongoing = forms.NullBooleanField(required=False, label=_('Allows ongoing'))
     send_email = forms.NullBooleanField(required=False, label=_('Send e-mail'))
     notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Notify group'))
     description = forms.CharField(required=False, max_length=200, label=_('Description'))
 
-    fieldsets = (FieldSet('color', 'default_duration', 'change_freeze', 'send_email', 'notify_group', 'description'),)
+    fieldsets = (FieldSet(
+        'color', 'default_duration', 'change_freeze', 'allows_ongoing', 'send_email', 'notify_group', 'description',
+    ),)
     nullable_fields = ('notify_group', 'description')
 
 
@@ -969,8 +976,8 @@ class EventTypeImportForm(NetBoxModelImportForm):
 
     class Meta:
         model = EventType
-        fields = ('name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze', 'send_email',
-                  'tags')
+        fields = ('name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze',
+                  'allows_ongoing', 'send_email', 'tags')
 
 
 class EventRoleForm(NetBoxModelForm):
@@ -1022,7 +1029,7 @@ INTERVAL_HELP = {
 }
 
 #: Values of EventForm's hidden tab fields: which tab of "When" and "Repeat" is open.
-LENGTH, END = 'length', 'end'
+LENGTH, END, ONGOING = 'length', 'end', 'ongoing'
 NEVER, UNTIL, COUNT = 'never', 'until', 'count'
 
 
@@ -1033,6 +1040,9 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     what was taken out. The people section (PeopleFieldsMixin) sets the
     users in each role, and the tasks section (TaskFieldsMixin) the event's
     checklist. Repeat fields build the iCal rule (recurrence.build()).
+
+    For event types that allow it, End by has a third choice, Ongoing: no
+    end and no repeat; the event is shown up to today until resolved.
     """
     event_type = DynamicModelChoiceField(queryset=EventType.objects.all(), label=_('Type'))
     event_owner = UserChoiceField(
@@ -1050,8 +1060,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         help_text=_("Empty: the type's default duration. All-day events: the last day."),
     )
     end_by = forms.ChoiceField(
-        choices=((LENGTH, _('Length')), (END, _('End date'))), required=False, label=_('End by'),
-        widget=ToggleButtons(),
+        choices=((LENGTH, _('Length')), (END, _('End date')), (ONGOING, _('Ongoing'))), required=False,
+        label=_('End by'), widget=ToggleButtons(),
     )
     # Ticking All day redraws the When section, with dates instead of dates and times.
     all_day = forms.BooleanField(
@@ -1168,6 +1178,11 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
             if self.people_shown or getattr(fieldset, 'html_id', None) != 'people_fields'
         )
         self.setup_task_fields()
+        # Another type may allow or not allow ongoing events: redraw the When section.
+        self.fields['event_type'].widget.attrs.update({
+            'hx-get': '.', 'hx-include': '#form_fields', 'hx-target': '#when_fields', 'hx-select': '#when_fields',
+            'hx-swap': 'outerHTML', 'hx-trigger': 'change',
+        })
 
         if instance.pk and not self.is_bound:
             # Show the repeat fields for the stored rule, unless the form is re-rendered with new values.
@@ -1195,14 +1210,21 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         # All day sends nothing, so it is off rather than the stored value.
         if not self.is_bound and 'end_by' in self.initial and 'all_day' not in self.initial:
             self.initial['all_day'] = False
+        # A stored ongoing event opens on Ongoing.
+        if not self.is_bound and instance.ongoing:
+            self.initial.setdefault('end_by', ONGOING)
         # An end given in the address (and no length) is used as it is.
         if not self.is_bound and self.initial.get('end') and not self.initial.get('length'):
             self.initial.setdefault('end_by', END)
         if not self.is_bound:
             self.initial.setdefault('end_by', LENGTH)
 
-        if self.all_day_value():
-            # All day: dates, no End by; the end is the last day (empty: the start day only).
+        # Ongoing is a choice only for types that allow it (or an event that is ongoing already).
+        allows_ongoing = self.allows_ongoing()
+        ongoing = allows_ongoing and self.end_by_value() == ONGOING
+        all_day = self.all_day_value()
+        if all_day:
+            # All day: dates; the end is the last day (empty: the start day only).
             for name in ('start', 'end'):
                 self.fields[name].widget = CalendarDatePicker()
                 value = self.initial.get(name)
@@ -1210,9 +1232,23 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
                     self.initial[name] = value[:10]
             self.fields['end'].label = _('Last day')
             self.fields['end'].help_text = _('For events over several days. Empty: the start day only.')
-            self.fields.pop('end_by')
             self.fields.pop('length')
-        else:
+            if allows_ongoing:
+                # End by: a last day, or ongoing.
+                self.fields['end_by'].choices = ((END, _('Last day')), (ONGOING, _('Ongoing')))
+                if not self.is_bound and not ongoing:
+                    self.initial['end_by'] = END
+            else:
+                self.fields.pop('end_by')
+        elif not allows_ongoing:
+            self.fields['end_by'].choices = [choice for choice in self.fields['end_by'].choices if choice[0] != ONGOING]
+
+        if ongoing:
+            # No end to give: shown up to today until resolved.
+            self.fields.pop('end')
+            self.fields.pop('length', None)
+            self.fields['end_by'].help_text = _('No end yet. Shown up to today, until someone resolves it.')
+        elif not all_day:
             # Only the field End by uses: a length (with the end it gives beside it) or an end date.
             if self.end_by_value() == LENGTH:
                 self.fields.pop('end')
@@ -1255,7 +1291,12 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
                     self.fields.pop(name)
         else:
             self.fields.pop('repeat_end_by')
-        if repeat == recurrence.NONE:
+        if ongoing:
+            # An ongoing event happens once.
+            for name in ('repeat', 'repeat_interval', 'repeat_weekdays', 'rrule', 'repeat_end_by', 'repeat_until',
+                         'repeat_count', 'repeat_next'):
+                self.fields.pop(name, None)
+        elif repeat == recurrence.NONE:
             self.fields.pop('repeat_next')
         else:
             self.fields['repeat_next'].widget.text = self.next_times_text(repeat)
@@ -1295,6 +1336,15 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         if self.is_bound:
             return self.data.get('end_by') or (LENGTH if self.data.get('length') else END)
         return get_field_value(self, 'end_by') or LENGTH
+
+    def allows_ongoing(self):
+        """Whether End by offers Ongoing: the chosen type allows it, or the event is ongoing already."""
+        if self.instance.ongoing:
+            return True
+        try:
+            return EventType.objects.filter(pk=get_field_value(self, 'event_type'), allows_ongoing=True).exists()
+        except (ValueError, TypeError):
+            return False
 
     def repeat_end_value(self):
         """How the repeat ends: NEVER, UNTIL or COUNT. Without a choice (API-like posts), the value given."""
@@ -1383,8 +1433,15 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         event_type = data.get('event_type')
         length = data.get('length')
         # End by decides; without it (API-like posts) a length wins over an end. All day: the last day.
-        end_by = END if all_day else data.get('end_by') or (LENGTH if length else END)
-        if end_by == LENGTH:
+        end_by = data.get('end_by')
+        self.instance.ongoing = end_by == ONGOING
+        if end_by != ONGOING:
+            end_by = END if all_day else end_by or (LENGTH if length else END)
+        if end_by == ONGOING:
+            # The model works out the end (models.ongoing_end()); an ongoing event never repeats.
+            end = ongoing_end(start) if start else None
+            data['repeat'] = recurrence.NONE
+        elif end_by == LENGTH:
             end = None
             if start and length:
                 end = start + timedelta(minutes=length)
@@ -1392,7 +1449,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
             end = start + timedelta(minutes=event_type.default_duration if event_type else 60)
             if all_day:
                 end = start
-        if start and end and all_day:
+        if start and end and all_day and end_by != ONGOING:
             # Any time within the last day; the model rounds to the midnight after it.
             local = timezone.localtime(end)
             end = timezone.make_aware(datetime.combine(local.date(), time(12)), timezone.get_current_timezone())
@@ -1406,7 +1463,9 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
             data['event_owner'] = editor
 
         repeat = data.get('repeat') or recurrence.NONE
-        if repeat == recurrence.CUSTOM:
+        if self.instance.ongoing:
+            data['rrule'] = self.instance.rrule = ''
+        elif repeat == recurrence.CUSTOM:
             if not data.get('rrule'):
                 self.add_error('rrule', _('Type the rule, or pick another kind of repeat.'))
         elif start:
@@ -1738,6 +1797,79 @@ class OccurrenceForm(forms.Form):
         change._changelog_message = reason
         change.save()
         return action
+
+
+class ResolveForm(forms.Form):
+    """
+    Resolve an ongoing event: it gets a real end (now, or when the issue
+    was really fixed) and stops being ongoing. The note, if any, goes to
+    the event's journal. For an all-day event the end is a last day.
+    """
+    resolved = forms.DateTimeField(
+        label=_('Resolved'), widget=CalendarDateTimePicker(),
+        help_text=_('When it was fixed. Becomes the end of the event.'),
+    )
+    note = forms.CharField(
+        label=_('Note'), required=False, widget=forms.Textarea(attrs={'rows': 3}),
+        help_text=_("What fixed it, if worth telling. Added to the event's journal."),
+    )
+
+    #: A resolve time a few minutes ahead (a slow clock, a slow form) is still taken as now.
+    SLACK = timedelta(minutes=5)
+
+    def __init__(self, event, *args, **kwargs):
+        self.event = event
+        super().__init__(*args, **kwargs)
+        if event.all_day:
+            self.fields['resolved'] = forms.DateField(
+                label=_('Last day'), widget=CalendarDatePicker(), help_text=_('The last day of the event.'),
+            )
+        if not self.is_bound:
+            now = timezone.localtime()
+            self.initial.setdefault('resolved', now.date() if event.all_day else now.replace(second=0, microsecond=0))
+
+    def clean_resolved(self):
+        value = self.cleaned_data['resolved']
+        event = self.event
+        if event.all_day:
+            if value < timezone.localtime(event.start).date():
+                raise ValidationError(_('The last day cannot be before the first day.'))
+            if value > timezone.localdate():
+                raise ValidationError(_('The last day cannot be in the future.'))
+            # Any time within the last day; the model rounds to the midnight after it.
+            return timezone.make_aware(datetime.combine(value, time(12)), timezone.get_current_timezone())
+        if value <= event.start:
+            raise ValidationError(_('Must be after the start.'))
+        if value > timezone.now() + self.SLACK:
+            raise ValidationError(_('Cannot be in the future.'))
+        return value
+
+    def save(self, user):
+        """End the event at the resolve time, and journal the note. Call in a transaction."""
+        from extras.choices import JournalEntryKindChoices
+        from extras.models import JournalEntry
+
+        event = self.event
+        # For the change log: the event as it was.
+        event.snapshot()
+        event.ongoing = False
+        event.end = self.cleaned_data['resolved']
+        if event.status in EventStatusChoices.ACTIVE:
+            event.status = EventStatusChoices.DONE
+        event.full_clean()
+        event._changelog_message = _('Resolved')
+        event.save()
+        note = self.cleaned_data['note'].strip()
+        if note:
+            JournalEntry.objects.create(
+                assigned_object=event, created_by=user, kind=JournalEntryKindChoices.KIND_SUCCESS,
+                comments=_('Resolved: {note}').format(note=note),
+            )
+        # Resolving tells people already; no "Event ended" notice after it.
+        SentNotice.objects.get_or_create(
+            event=event, occurrence=event.start, kind=NoticeChoices.ENDED, offset=0,
+        )
+        return event
 
 
 class CalendarFilterForm(forms.Form):

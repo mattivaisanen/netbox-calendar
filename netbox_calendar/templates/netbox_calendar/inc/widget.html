@@ -16,7 +16,8 @@
             {{ entry.title }}
           </span>
           <span class="text-nowrap">
-            {% if entry.is_running %}<span class="badge text-bg-orange me-1">{% trans "Now" %}</span>{% endif %}
+            {% if entry.ongoing %}<span class="badge text-bg-red me-1">{% trans "Ongoing" %}</span>
+            {% elif entry.is_running %}<span class="badge text-bg-orange me-1">{% trans "Now" %}</span>{% endif %}
             <span class="text-muted">{% if entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ entry.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>
           </span>
         </div>

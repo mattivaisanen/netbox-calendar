@@ -144,10 +144,12 @@ CHANGE_LABELS = {
     'people': _('people'),
     'journal': _('journal entry'),
     'task_assigned': _('task assigned'),
+    'ongoing': _('marked ongoing'),
+    'resolved': _('resolved'),
 }
 
 #: Changes that change the calendar invite: only these are e-mailed.
-INVITE_CHANGES = ('title', 'time', 'recurrence', 'occurrence')
+INVITE_CHANGES = ('title', 'time', 'recurrence', 'occurrence', 'ongoing', 'resolved')
 
 
 #: Django format characters that start the time part of a date-time format.
@@ -174,8 +176,11 @@ def time_part(fmt):
 
 
 def when_text(event, start, end):
-    """"4 Nov 2026 22:00 - 23:30", or dates only for all-day events."""
+    """"4 Nov 2026 22:00 - 23:30", dates only for all-day events, "... - ongoing" for an ongoing one."""
     start, end = timezone.localtime(start), timezone.localtime(end)
+    if event.ongoing:
+        first = formats.date_format(start, 'DATE_FORMAT' if event.all_day else 'DATETIME_FORMAT')
+        return _('{start} - ongoing').format(start=first)
     if event.all_day:
         last = timezone.localtime(end - timedelta(seconds=1)).date()
         first = start.date()
@@ -258,7 +263,8 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
         'impact': str(event.get_impact_display()) if event.impact != 'none' else '',
         # All-day events: dates only, and {end} is the last day, not the midnight after it.
         'start': _moment_text(event, start),
-        'end': _moment_text(event, end - timedelta(seconds=1) if event.all_day else end),
+        'end': str(_('ongoing')) if event.ongoing else
+        _moment_text(event, end - timedelta(seconds=1) if event.all_day else end),
         'when': when_text(event, start, end),
         'objects': objects_text,
         'owner': (person(event.event_owner) or {}).get('name', ''),
@@ -346,7 +352,9 @@ def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrenc
     # webhook that posts every event to a team channel.
     _fire_event(event, kind, data, actor)
     if email and (users or contacts) and on('direct_email') and event.event_type.send_email:
-        send_email(event, data, context, users, contacts)
+        # An ongoing event has no end to put in a calendar: its e-mails (the resolve one too) carry no invite.
+        invite = not event.ongoing and 'resolved' not in changes
+        send_email(event, data, context, users, contacts, invite=invite)
     return len(users) + len(contacts)
 
 
@@ -377,12 +385,13 @@ def _fire_event(event, kind, data, actor):
         logger.exception('Event rules for event #%s failed', event.pk)
 
 
-def send_email(event, data, context, users, contacts):
+def send_email(event, data, context, users, contacts, invite=True):
     """
     E-mail the notice through NetBox's EMAIL settings, with the event as a
     calendar invite (a cancelled event as a cancellation), so it lands in
-    Outlook as a meeting. Subject and body come from their own templates
-    (email_subject, email_body), not the webhook message.
+    Outlook as a meeting; `invite` False leaves the invite out. Subject and
+    body come from their own templates (email_subject, email_body), not
+    the webhook message.
 
     What the event concerns and where it happens are written per reader: a
     NetBox user's e-mail names only objects and places they may view
@@ -412,10 +421,6 @@ def send_email(event, data, context, users, contacts):
 
     for (objects_text, where_text), to in groups.items():
         reader_context = {**context, 'objects': objects_text}
-        invite = ical.calendar(
-            [event], name=event.title, method=method, attendees=addresses, organizer=organizer,
-            describe=lambda _event, text=objects_text: text, where=lambda _event, text=where_text: text,
-        )
         subject = message_template.render(get_setting('email_subject'), reader_context, message_template.EMAIL_SUBJECT)
         # A header must be one line.
         subject = ' '.join(subject.split())[:250]
@@ -423,7 +428,12 @@ def send_email(event, data, context, users, contacts):
         message = EmailMultiAlternatives(
             subject=subject, body=body, from_email=settings.SERVER_EMAIL, to=[email for _name, email in to],
         )
-        message.attach('event.ics', invite, f'text/calendar; method={method}; charset=UTF-8')
+        if invite:
+            text = ical.calendar(
+                [event], name=event.title, method=method, attendees=addresses, organizer=organizer,
+                describe=lambda _event, text=objects_text: text, where=lambda _event, text=where_text: text,
+            )
+            message.attach('event.ics', text, f'text/calendar; method={method}; charset=UTF-8')
         try:
             message.send()
         except Exception:

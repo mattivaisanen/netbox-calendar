@@ -15,6 +15,7 @@ class EventTypeTable(NetBoxTable):
     name = tables.Column(linkify=True)
     color = columns.ColorColumn()
     change_freeze = columns.BooleanColumn()
+    allows_ongoing = columns.BooleanColumn()
     send_email = columns.BooleanColumn()
     notify_group = tables.Column(linkify=True)
     events = columns.LinkedCountColumn(
@@ -26,7 +27,7 @@ class EventTypeTable(NetBoxTable):
         model = EventType
         fields = (
             'pk', 'id', 'name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze',
-            'notify_on', 'reminders', 'notify_group', 'send_email', 'events', 'tags', 'created', 'last_updated',
+            'allows_ongoing', 'notify_on', 'reminders', 'notify_group', 'send_email', 'events', 'tags', 'created', 'last_updated',
         )
         default_columns = ('pk', 'name', 'color', 'default_duration', 'change_freeze', 'send_email', 'events')
 
@@ -112,6 +113,8 @@ class EventTable(NetBoxTable):
         return format_html('{}{}', self._moment(record, start=True), self._series_mark(record))
 
     def render_end(self, value, record):
+        if record.ongoing:
+            return format_html('<span class="badge text-bg-red">{}</span>', _('Ongoing'))
         return self._moment(record, start=False)
 
     # Exports get the same times as plain text, without the icon.
@@ -119,7 +122,7 @@ class EventTable(NetBoxTable):
         return self._moment(record, start=True)
 
     def value_end(self, value, record):
-        return self._moment(record, start=False)
+        return str(_('ongoing')) if record.ongoing else self._moment(record, start=False)
 
     def render_recurrence(self, value, record):
         return record.recurrence_text()

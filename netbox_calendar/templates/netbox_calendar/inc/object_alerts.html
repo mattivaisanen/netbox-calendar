@@ -2,6 +2,10 @@
 {% for entry in running %}
   <div class="alert {% if entry.impact == 'outage' %}alert-danger{% elif entry.impact == 'degraded' %}alert-warning{% else %}alert-info{% endif %}" role="alert">
     <i class="mdi mdi-calendar-clock"></i>
-    {% blocktrans with type=entry.type_name end=entry.end|date:"SHORT_DATETIME_FORMAT" url=entry.url title=entry.title %}{{ type }} until {{ end }}: <a href="{{ url }}">{{ title }}</a>{% endblocktrans %}
+    {% if entry.ongoing %}
+      {% blocktrans with type=entry.type_name start=entry.start|date:"SHORT_DATETIME_FORMAT" url=entry.url title=entry.title %}{{ type }} ongoing since {{ start }}: <a href="{{ url }}">{{ title }}</a>{% endblocktrans %}
+    {% else %}
+      {% blocktrans with type=entry.type_name end=entry.end|date:"SHORT_DATETIME_FORMAT" url=entry.url title=entry.title %}{{ type }} until {{ end }}: <a href="{{ url }}">{{ title }}</a>{% endblocktrans %}
+    {% endif %}
   </div>
 {% endfor %}

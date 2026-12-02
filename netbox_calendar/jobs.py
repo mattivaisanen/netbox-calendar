@@ -30,7 +30,7 @@ from utilities.request import NetBoxFakeRequest
 
 from . import integrations, notifications
 from .choices import EventStatusChoices, NoticeChoices
-from .models import Event, EventType, SentNotice
+from .models import Event, EventType, SentNotice, end_q
 from .plugin_settings import get_setting, on
 
 logger = logging.getLogger('netbox_calendar.jobs')
@@ -60,9 +60,10 @@ def update_statuses(now):
         return 0
     single = Event.objects.filter(rrule='').exclude(pk__in=integrations.all_awaiting_approval())
     started = single.filter(
-        status__in=(EventStatusChoices.PLANNED, EventStatusChoices.CONFIRMED), start__lte=now, end__gt=now,
+        end_q('gt', now), status__in=(EventStatusChoices.PLANNED, EventStatusChoices.CONFIRMED), start__lte=now,
     )
-    ended = single.filter(status__in=EventStatusChoices.ACTIVE, end__lte=now)
+    # An ongoing event is never done until resolved.
+    ended = single.filter(status__in=EventStatusChoices.ACTIVE, end__lte=now, ongoing=False)
     changes = [(event, EventStatusChoices.IN_PROGRESS) for event in started]
     changes += [(event, EventStatusChoices.DONE) for event in ended]
     if not changes:
@@ -171,7 +172,7 @@ def send_notices(now=None):
     events = Event.objects.exclude(status=EventStatusChoices.CANCELLED).exclude(
         pk__in=integrations.all_awaiting_approval(),
     ).filter(
-        Q(rrule__gt='') | Q(start__lte=now + ahead, end__gte=now - grace),
+        Q(rrule__gt='') | Q(end_q('gte', now - grace), start__lte=now + ahead),
     ).select_related('event_type', 'event_owner').prefetch_related('occurrence_changes')
     sent = 0
     for event in events:

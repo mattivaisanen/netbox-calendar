@@ -38,7 +38,7 @@ object's Events card, or **Schedule Event** above an object list.
 | Impact | *None*, *Degraded* or *Outage*. Shown on the calendar; outage and degraded events show as busy in calendar apps. |
 | Start | When the event begins. |
 | All day | Whole days in NetBox's time zone. Ticking it switches the start to a date and hides End by; **Last day** (empty: the start day only) makes it run over several days. |
-| End by | **Length** such as `30m`, `2h` or `1d 4h`, with the end it gives shown beside it, or **End date** as a time; the buttons pick which one is shown. Empty: the type's default length. |
+| End by | **Length** such as `30m`, `2h` or `1d 4h`, with the end it gives shown beside it, or **End date** as a time; the buttons pick which one is shown. Empty: the type's default length. Types that allow it add **Ongoing**: see [Ongoing events](#ongoing-events). |
 | Owner | Empty on a new event: you. Notified, and may always edit. |
 | Repeat | See [Repeating events](#repeating-events). |
 | Where | Regions, site groups, sites and locations where the event happens. Only a place: it adds no devices or other objects. See [Where](#where). |
@@ -307,10 +307,39 @@ The event page warns when another event overlaps its next occurrence on
 the same linked object, so two teams don't take down the same device at
 once.
 
+## Ongoing events
+
+Some events have no end when they are added, such as a fault noticed this
+morning. Tick **Allows ongoing** on their event type, and the event form's
+**End by** gets a third button, **Ongoing**. The start is when the issue
+was noticed.
+
+An ongoing event:
+
+- is shown from its start up to and including today: its bar on the month
+  view grows by a day each day and ends in a dotted edge, and the timeline
+  lists it on every day so far, as *Day 1*, *Day 2* and so on;
+- shows **Ongoing** instead of an end in lists, on the event page and on
+  object pages;
+- cannot repeat, and sends no *Ended* notice.
+
+When the issue is fixed, press **Resolve** on the event page. It asks when
+it was fixed (default: now; the last day for an all-day event) and for an
+optional note, which goes to the event's journal. The event gets that end,
+its status becomes *Done*, and people on it are told, by e-mail too when
+the type sends e-mail. Anyone who may edit the event can resolve it.
+
+Ongoing events stay out of calendar apps: they are left out of feeds and
+synced calendars, and their e-mails (the resolve one too) carry no
+invite, so nobody gets a block of days in their calendar. Once resolved,
+the event is in feeds and synced calendars like any other. The event's own
+**Add to Calendar** download still works, ending with today.
+
 ## Status
 
 Single events move to *In progress* at their start and *Done* at their end
-(the *Automatic status* setting, on by default). The status of a repeating
+(the *Automatic status* setting, on by default); an ongoing event stays *In
+progress* until resolved. The status of a repeating
 event stays as set, because it covers the whole series. Cancel an event,
 rather than deleting it, so people are told; deleting notifies nobody.
 

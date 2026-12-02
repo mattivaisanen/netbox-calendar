@@ -51,7 +51,8 @@ def events_for(connection, now=None):
     )
     if connection.scope == CalendarConnection.SCOPE_MINE:
         queryset = queryset.filter(involving(user))
-    queryset = queryset.filter(Q(end__gte=since) | ~Q(rrule='')).distinct().select_related(
+    # Ongoing events have no end to put in a calendar: left out (and removed) until resolved.
+    queryset = queryset.filter(ongoing=False).filter(Q(end__gte=since) | ~Q(rrule='')).distinct().select_related(
         'event_type', 'event_owner',
     ).prefetch_related('occurrence_changes')
     found = []

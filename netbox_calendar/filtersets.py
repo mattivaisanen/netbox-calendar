@@ -10,7 +10,7 @@ from users.models import Group
 
 from .choices import EventStatusChoices, ImpactChoices
 from .lookup import where_q
-from .models import Event, EventRole, EventType, ended_ids, involving
+from .models import Event, EventRole, EventType, end_q, ended_ids, involving
 
 User = get_user_model()
 
@@ -18,7 +18,7 @@ User = get_user_model()
 class EventTypeFilterSet(NetBoxModelFilterSet):
     class Meta:
         model = EventType
-        fields = ('id', 'name', 'slug', 'color', 'change_freeze', 'send_email', 'default_duration')
+        fields = ('id', 'name', 'slug', 'color', 'change_freeze', 'allows_ongoing', 'send_email', 'default_duration')
 
     def search(self, queryset, name, value):
         if not value.strip():
@@ -78,7 +78,7 @@ class EventFilterSet(NetBoxModelFilterSet):
 
     class Meta:
         model = Event
-        fields = ('id', 'title', 'all_day', 'start', 'end', 'rrule')
+        fields = ('id', 'title', 'all_day', 'ongoing', 'start', 'end', 'rrule')
 
     def search(self, queryset, name, value):
         if not value.strip():
@@ -106,7 +106,7 @@ class EventFilterSet(NetBoxModelFilterSet):
         return queryset.filter(pk__in=ended) if value else queryset.exclude(pk__in=ended)
 
     def filter_after(self, queryset, name, value):
-        return queryset.filter(Q(end__gt=value) | ~Q(rrule=''))
+        return queryset.filter(end_q('gt', value) | ~Q(rrule=''))
 
     def filter_before(self, queryset, name, value):
         return queryset.filter(start__lt=value)

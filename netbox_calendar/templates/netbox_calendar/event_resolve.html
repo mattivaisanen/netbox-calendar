@@ -1,0 +1,23 @@
+{% extends 'generic/_base.html' %}
+{% load form_helpers %}
+{% load i18n %}
+
+{% block title %}{% blocktrans with event=object %}Resolve {{ event }}{% endblocktrans %}{% endblock %}
+
+{% block content %}
+<form method="post" class="form-object-edit mt-3">
+  {% csrf_token %}
+  <div class="text-secondary mb-3">
+    {% if object.all_day %}
+      {% blocktrans with start=object.start|date:"DATE_FORMAT" days=object.ongoing_days %}Ongoing since {{ start }} (day {{ days }}). Resolving gives the event its end; people on it are told.{% endblocktrans %}
+    {% else %}
+      {% blocktrans with start=object.start|date:"DATETIME_FORMAT" days=object.ongoing_days %}Ongoing since {{ start }} (day {{ days }}). Resolving gives the event its end; people on it are told.{% endblocktrans %}
+    {% endif %}
+  </div>
+  {% render_form form %}
+  <div class="text-end my-3">
+    <a href="{{ object.get_absolute_url }}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
+    <button type="submit" class="btn btn-success"><i class="mdi mdi-check-circle-outline"></i> {% trans "Resolve" %}</button>
+  </div>
+</form>
+{% endblock %}

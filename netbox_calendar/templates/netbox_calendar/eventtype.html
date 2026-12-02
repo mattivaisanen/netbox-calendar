@@ -14,6 +14,7 @@
         <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
         <tr><th scope="row">{% trans "Default duration" %}</th><td>{% blocktrans with minutes=object.default_duration %}{{ minutes }} minutes{% endblocktrans %}</td></tr>
         <tr><th scope="row">{% trans "Change freeze" %}</th><td>{% checkmark object.change_freeze %}</td></tr>
+        <tr><th scope="row">{% trans "Allows ongoing" %}</th><td>{% checkmark object.allows_ongoing %}</td></tr>
         <tr>
           <th scope="row">{% trans "Events" %}</th>
           <td><a href="{% url 'plugins:netbox_calendar:event_list' %}?event_type_id={{ object.pk }}">{{ object.events.count }}</a></td>
