@@ -7,13 +7,13 @@ from django.core import mail
 from django.test import SimpleTestCase, TestCase
 
 from core.models import ObjectChange, ObjectType
-from extras.models import EventRule, Notification, Webhook
+from extras.models import EventRule, JournalEntry, Notification, Webhook
 from tenancy.models import Contact
 from users.models import Group
 
 from .. import jobs, notifications, plugin_settings
 from ..choices import EventStatusChoices, NoticeChoices
-from ..models import EventObject, EventPerson, EventRole, OccurrenceChange, SentNotice, display_name
+from ..models import EventObject, EventPerson, EventRole, EventTask, OccurrenceChange, SentNotice, display_name
 from .utils import commit, make_device, make_event, make_user
 
 
@@ -59,6 +59,39 @@ class EditNoticeTests(TestCase):
         self.assertIn('Reason: Vendor late', data['message'])
         self.assertIn('moved to', data['message'])
         self.assertEqual(data['start'], (original + timedelta(hours=3)).isoformat())
+
+    def test_what_changed_decides_email_and_who_is_told(self):
+        event = make_event(owner=self.owner)
+        helper = make_user('helper')
+        with mock.patch.object(notifications, 'notify') as notify:
+            # Objects only: bell, no e-mail.
+            EventObject.objects.create(event=event, object=make_device())
+            commit()
+            self.assertEqual(notify.call_args.kwargs['changes'], ['objects'])
+            self.assertFalse(notify.call_args.kwargs['email'])
+            # A new time changes the invite: e-mailed.
+            event.start += timedelta(hours=1)
+            event.end += timedelta(hours=1)
+            event.save()
+            commit()
+            self.assertEqual(notify.call_args.kwargs['changes'], ['time'])
+            self.assertTrue(notify.call_args.kwargs['email'])
+            # A task assigned tells its assignee; a journal entry is a change too.
+            EventTask.objects.create(event=event, title='Back up', assignee=helper)
+            commit()
+            self.assertEqual(notify.call_args.kwargs['also'], [helper])
+            JournalEntry.objects.create(assigned_object=event, comments='Vendor confirmed')
+            commit()
+            self.assertEqual(notify.call_args.kwargs['changes'], ['journal'])
+
+        # Scheduled reaches whoever added the event too; a Changed without e-mail sends none.
+        event.event_type.send_email = True
+        event.event_type.save()
+        plugin_settings.save('direct_email', True)
+        notifications.notify(event, NoticeChoices.SCHEDULED, actor=self.owner, tell_actor=True)
+        self.assertEqual(mail.outbox[-1].to, ['owner@example.com'])
+        notifications.notify(event, NoticeChoices.CHANGED, changes=['objects'], email=False)
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_occurrence_info_for_each_action(self):
         event = make_event(owner=self.owner, rrule='FREQ=DAILY')

@@ -5,6 +5,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
@@ -628,13 +629,24 @@ def parse_task_field(name):
 def parse_task_time(text, start):
     """
     A task's time as minutes from the event start (`start`, a datetime),
-    or None when empty. Takes a clock time on the start day ("09:30"), on
-    a later or earlier day ("1d 08:00", "-1d 16:00"), or a time from the
+    or None when empty. Takes a date and time from the picker
+    ("2026-03-02 09:30:00"), a clock time on the start day ("09:30"), on a
+    later or earlier day ("1d 08:00", "-1d 16:00"), or a time from the
     start ("30m", "+1h 30m", "-15m"; a bare number is minutes).
     """
     text = (text or '').strip().lower()
     if not text:
         return None
+    moment = re.fullmatch(r'(\d{4}-\d{2}-\d{2})[ t](\d{1,2}:\d{2}(?::\d{2})?)', text)
+    if moment:
+        try:
+            due = datetime.fromisoformat(f'{moment.group(1)} {moment.group(2)}')
+        except ValueError:
+            raise ValidationError(_('"{text}" is not a date and time.').format(text=text))
+        if start is None:
+            return None
+        due = timezone.make_aware(due, timezone.get_current_timezone())
+        return int((due - start).total_seconds() // 60)
     clock = re.fullmatch(r'(?:([+-]?\d+)\s*d\s+)?(\d{1,2})[:.](\d{2})', text)
     if clock:
         days, hours, minutes = int(clock.group(1) or 0), int(clock.group(2)), int(clock.group(3))
@@ -651,7 +663,7 @@ def parse_task_time(text, start):
     relative = re.fullmatch(r'([+-])?\s*((?:\d+\s*[wdhm]?\s*)+)', text)
     if not relative:
         raise ValidationError(
-            _('"{text}" is not a time; use 09:30, or a time from the start such as 30m, -1h or 1d 2h.').format(
+            _('"{text}" is not a time; pick a date and time, or type one such as 09:30 or -30m.').format(
                 text=text,
             )
         )
@@ -660,21 +672,70 @@ def parse_task_time(text, start):
     return -minutes if relative.group(1) == '-' else minutes
 
 
-def task_fields(key, with_assignee=True):
-    """The form fields of one task row, by name."""
+def task_moment_text(start, offset):
+    """A task's time as the picker shows it ("2026-03-02 09:30:00"), in local time."""
+    return timezone.localtime(start + timedelta(minutes=offset)).strftime('%Y-%m-%d %H:%M:%S')
+
+
+def event_users(event, editor=None):
+    """
+    The users on `event`: its owner and the users in its roles (a group's
+    members too). For an event not saved yet, the user adding it.
+    """
+    users = {}
+    if event is not None and event.pk:
+        if event.event_owner_id:
+            users[event.event_owner_id] = event.event_owner
+        for person in event.people.filter(Q(user__isnull=False) | Q(group__isnull=False)).select_related(
+            'user', 'group',
+        ):
+            users.update((user.pk, user) for user in person.users)
+    elif editor is not None and editor.is_authenticated:
+        users[editor.pk] = editor
+    return [user for user in users.values() if user.is_active]
+
+
+def assignee_choices(event, editor=None, keep=()):
+    """
+    The assignee menu: the users on the event first, then everyone else.
+    `keep` holds user pks to offer even when inactive (a task's current
+    assignee).
+    """
+    def label(user):
+        name = display_name(user)
+        return f'{name} ({user.username})' if name != user.username else name
+
+    first = sorted(event_users(event, editor), key=lambda user: label(user).lower())
+    first_pks = {user.pk for user in first}
+    others = User.objects.filter(Q(is_active=True) | Q(pk__in=keep)).exclude(pk__in=first_pks)
+    others = sorted(others, key=lambda user: label(user).lower())
+    choices = [('', _('Assign to user...'))]
+    if first:
+        choices.append((_('On this event'), [(user.pk, label(user)) for user in first]))
+    if others:
+        choices.append((_('Other users') if first else _('Users'), [(user.pk, label(user)) for user in others]))
+    return choices
+
+
+def task_fields(key, assignees=None):
+    """
+    The form fields of one task row, by name. `assignees` are the choices
+    of the assignee menu (assignee_choices()); None leaves the menu out.
+    """
+    picker = CalendarDateTimePicker()
+    # Empty means "no time"; the picker opens on the event's start (inc/form_script.html).
+    picker.attrs.update({'placeholder': _('Time (optional)'), 'data-nbcal-open-at': '#id_start'})
     fields = {
         task_field(key, 'title'): forms.CharField(
             required=False, max_length=200, label=_('Task'),
             widget=forms.TextInput(attrs={'placeholder': _('Task')}),
         ),
-        task_field(key, 'at'): forms.CharField(
-            required=False, max_length=30, label=_('Time'),
-            widget=forms.TextInput(attrs={'placeholder': _('Time')}),
-        ),
+        task_field(key, 'at'): forms.CharField(required=False, max_length=30, label=_('Time'), widget=picker),
     }
-    if with_assignee:
-        fields[task_field(key, 'assignee')] = UserChoiceField(
-            queryset=User.objects.all(), required=False, label=_('Assignee'),
+    if assignees is not None:
+        fields[task_field(key, 'assignee')] = forms.TypedChoiceField(
+            choices=assignees, coerce=int, empty_value=None, required=False, label=_('Assignee'),
+            widget=forms.Select(attrs={'placeholder': _('Assign to user...')}),
         )
     return fields
 
@@ -684,9 +745,9 @@ class TaskRowForm(forms.Form):
     One new, empty row of the event form's tasks section on its own, drawn
     by the row view when a row is added (inc/task_row.html).
     """
-    def __init__(self, key, with_assignee=True, *args, **kwargs):
+    def __init__(self, key, assignees=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields.update(task_fields(key, with_assignee))
+        self.fields.update(task_fields(key, assignees))
         self.row = {
             'key': key,
             **{part: self[name] for name in self.fields if (part := parse_task_field(name)[1])},
@@ -700,43 +761,60 @@ class TaskFieldsMixin:
     are kept in the order they are listed, and can be moved up and down.
     Rows are added without redrawing the form (EventTaskRowView). Whether a
     task is done is not set here but ticked on the event page.
+
+    A time is picked as a date and time, and stored as minutes from the
+    start, so the task moves with the event and fits every occurrence.
     """
     def setup_task_fields(self):
         editor = getattr(self.instance, '_calendar_editor', None)
         # Picking an assignee needs permission to view users; without it, assignees stay as they are.
         self.task_assignees = editor is None or editor.has_perm('users.view_user')
         self.task_keys = []
+        tasks = list(self.instance.tasks.all()) if self.instance.pk else []
         if self.is_bound:
             # The rows sent, in the order they were listed.
             for name in self.data:
                 parsed = parse_task_field(name)
                 if parsed and parsed[0] not in self.task_keys:
                     self.task_keys.append(parsed[0])
-        elif self.instance.pk:
-            for task in self.instance.tasks.all():
+        else:
+            for task in tasks:
                 key = str(task.pk)
                 self.task_keys.append(key)
                 self.initial[task_field(key, 'title')] = task.title
-                self.initial[task_field(key, 'at')] = task.offset_text
+                if task.offset is not None:
+                    self.initial[task_field(key, 'at')] = task_moment_text(self.instance.start, task.offset)
                 self.initial[task_field(key, 'assignee')] = task.assignee_id
+        choices = None
+        if self.task_assignees:
+            keep = [task.assignee_id for task in tasks if task.assignee_id]
+            choices = assignee_choices(self.instance, editor, keep)
         for key in self.task_keys:
-            self.fields.update(task_fields(key, self.task_assignees))
+            self.fields.update(task_fields(key, choices))
+
+    def task_window(self):
+        """(start, end) of the event as entered in the form, or as saved, for checking task times."""
+        data = getattr(self, 'cleaned_data', None) or {}
+        if data.get('start') and data.get('end'):
+            return data['start'], data['end']
+        if self.instance.pk:
+            return self.instance.start, self.instance.end
+        return self.start_value(), None
 
     @property
     def task_rows(self):
-        """The rows for the template: key and bound fields of each, and when the task falls."""
-        start = self.start_value()
+        """The rows for the template: key and bound fields of each, and whether it falls outside the event."""
+        start, end = self.task_window()
         rows = []
         for key in self.task_keys:
             row = {'key': key, **{part: self[task_field(key, part)] for part in TASK_PARTS
                                   if task_field(key, part) in self.fields}}
-            # The time it gives on the start entered, as a hint beside "+30m".
             try:
                 offset = parse_task_time(row['at'].value(), start)
             except ValidationError:
                 offset = None
-            if offset is not None and start is not None:
-                row['due'] = start + timedelta(minutes=offset)
+            if offset is not None and start is not None and end is not None:
+                row['outside'] = offset < 0 or start + timedelta(minutes=offset) > end
             rows.append(row)
         return rows
 
@@ -746,7 +824,8 @@ class TaskFieldsMixin:
         for key in self.task_keys:
             title = (self.cleaned_data.get(task_field(key, 'title')) or '').strip()
             at = self.cleaned_data.get(task_field(key, 'at'))
-            assignee = self.cleaned_data.get(task_field(key, 'assignee'))
+            assignee_pk = self.cleaned_data.get(task_field(key, 'assignee'))
+            assignee = User.objects.filter(pk=assignee_pk).first() if assignee_pk else None
             if not title:
                 if at or assignee:
                     self.add_error(task_field(key, 'title'), _('Give the task a title, or remove the row.'))

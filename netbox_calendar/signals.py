@@ -6,11 +6,17 @@ Saving an event with its links and people is many saves in one
 transaction; they become one notice per event. A new event is
 "scheduled" even when its links are added after it; an event whose status
 becomes cancelled is "cancelled"; any other change to its time, title,
-type, status, recurrence, links or people is "changed".
+type, status, recurrence, links or people is "changed". A journal entry on the event, and a task assigned to someone
+(who is told too), are "changed" as well.
 
 Skipping, moving or bringing back one occurrence (OccurrenceChange) is
 "changed" too: the notice names the occurrence and the reason, and the
 event's journal gets an entry saying the same.
+
+Who hears how: "scheduled" goes to everyone, the person who added the
+event included, with e-mail. "Changed" is e-mailed only when the calendar
+invite changes (title, time, recurrence, one occurrence); other changes go
+to the bell and Event Rules only. "Cancelled" is e-mailed.
 
 Deleting an event sends nothing: cancel it instead so people hear.
 
@@ -36,10 +42,13 @@ from extras.models import JournalEntry
 
 from . import integrations, notifications
 from .choices import EventStatusChoices, NoticeChoices
-from .models import Event, EventObject, EventPerson, OccurrenceChange
+from .models import Event, EventObject, EventPerson, EventTask, OccurrenceChange
 
-# Changes to these fields are worth telling people about.
-WATCHED_FIELDS = ('title', 'event_type_id', 'status', 'start', 'end', 'all_day', 'rrule', 'impact')
+# Changes to these fields are worth telling people about, and what each is called (notifications.CHANGE_LABELS).
+WATCHED_FIELDS = {
+    'title': 'title', 'event_type_id': 'details', 'status': 'status', 'start': 'time', 'end': 'time',
+    'all_day': 'time', 'rrule': 'recurrence', 'impact': 'details',
+}
 
 # When one transaction makes several notices for an event, the first one in
 # this list wins.
@@ -54,6 +63,20 @@ def _pending():
     if not hasattr(_state, 'pending'):
         _state.pending = {}
     return _state.pending
+
+
+def _changes():
+    """{event pk: set of change names} waiting to be told in a Changed notice."""
+    if not hasattr(_state, 'changes'):
+        _state.changes = {}
+    return _state.changes
+
+
+def _also():
+    """{event pk: users to tell besides the usual recipients} (new task assignees)."""
+    if not hasattr(_state, 'also'):
+        _state.also = {}
+    return _state.also
 
 
 def _occurrences():
@@ -79,20 +102,25 @@ def _registered(pk):
     return any(getattr(item[1], 'calendar_event', None) == pk for item in connection.run_on_commit)
 
 
-def queue(pk, kind, occurrence=None, actor=None):
+def queue(pk, kind, occurrence=None, actor=None, changes=(), also=()):
     """
     Send notice `kind` about event `pk` when the transaction commits.
     `occurrence` (notifications.occurrence_info()) names one occurrence
     that changed; the last one in a transaction is told. `actor`, who
-    made the change, defaults to the signed-in user.
+    made the change, defaults to the signed-in user. `changes` names what
+    changed (notifications.CHANGE_LABELS), `also` more users to tell.
     """
     pending = _pending()
     registered = _registered(pk)
     # Without a waiting callback, anything left here is from a rolled back transaction.
     if not registered:
         _occurrences().pop(pk, None)
+        _changes().pop(pk, None)
+        _also().pop(pk, None)
     if occurrence is not None:
         _occurrences()[pk] = occurrence
+    _changes().setdefault(pk, set()).update(changes)
+    _also().setdefault(pk, {}).update((user.pk, user) for user in also)
     current = pending.get(pk) if registered else None
     if current is not None and STRENGTH.index(current) <= STRENGTH.index(kind):
         return
@@ -106,6 +134,8 @@ def queue(pk, kind, occurrence=None, actor=None):
 def _send(pk, actor):
     kind = _pending().pop(pk, None)
     occurrence = _occurrences().pop(pk, None)
+    changes = _changes().pop(pk, set())
+    also = list(_also().pop(pk, {}).values())
     if kind is None:
         return
     event = Event.objects.filter(pk=pk).select_related('event_type', 'event_owner').first()
@@ -113,8 +143,15 @@ def _send(pk, actor):
         # Deleted since, or waiting for approval: told once approved, if ever.
         return
     try:
+        changed = kind == NoticeChoices.CHANGED
         notifications.notify(
-            event, kind, actor=actor, occurrence=occurrence if kind == NoticeChoices.CHANGED else None,
+            event, kind, actor=actor, occurrence=occurrence if changed else None,
+            changes=sorted(changes) if changed else (),
+            # E-mail is for a new or cancelled event, and for changes to the calendar invite.
+            email=not changed or bool(changes & set(notifications.INVITE_CHANGES)),
+            # Whoever adds an event gets the invite too.
+            tell_actor=kind == NoticeChoices.SCHEDULED,
+            also=also,
         )
     except Exception:
         logger.exception('Notice about event #%s failed', pk)
@@ -142,7 +179,7 @@ def event_saved(sender, instance, created, raw=False, **kwargs):
         queue(instance.pk, NoticeChoices.CANCELLED)
     elif changed != ['status'] or instance.status not in (EventStatusChoices.IN_PROGRESS, EventStatusChoices.DONE):
         # Moving to in progress or done is what the start and end notices are for.
-        queue(instance.pk, NoticeChoices.CHANGED)
+        queue(instance.pk, NoticeChoices.CHANGED, changes={WATCHED_FIELDS[name] for name in changed})
 
 
 def _deleting_event(origin):
@@ -169,7 +206,32 @@ def part_changed(sender, instance, raw=False, origin=None, **kwargs):
     if _deleting_event(origin):
         return
     if Event.objects.filter(pk=instance.event_id).exists():
-        queue(instance.event_id, NoticeChoices.CHANGED)
+        queue(instance.event_id, NoticeChoices.CHANGED, changes={'objects' if sender is EventObject else 'people'})
+
+
+@receiver(pre_save, sender=EventTask)
+def remember_assignee(sender, instance, **kwargs):
+    """Keep the stored assignee, to see after the save whether it changed."""
+    instance._calendar_assignee = (
+        EventTask.objects.filter(pk=instance.pk).values_list('assignee_id', flat=True).first() if instance.pk else None
+    )
+
+
+@receiver(post_save, sender=EventTask)
+def task_saved(sender, instance, raw=False, **kwargs):
+    """A task given to someone (new, or another assignee): tell them, and those notified about the event."""
+    if raw or instance.assignee_id is None or instance.assignee_id == getattr(instance, '_calendar_assignee', None):
+        return
+    queue(instance.event_id, NoticeChoices.CHANGED, changes={'task_assigned'}, also=[instance.assignee])
+
+
+@receiver(post_save, sender=JournalEntry)
+def journal_saved(sender, instance, created, raw=False, **kwargs):
+    """A new journal entry on an event: a Changed notice, to the bell only."""
+    if raw or not created or instance.assigned_object_type.model_class() is not Event:
+        return
+    if Event.objects.filter(pk=instance.assigned_object_id).exists():
+        queue(instance.assigned_object_id, NoticeChoices.CHANGED, changes={'journal'})
 
 
 def _journal(event, info, actor):
@@ -189,7 +251,7 @@ def occurrence_saved(sender, instance, raw=False, **kwargs):
     action = notifications.SKIPPED if instance.is_skipped else notifications.MOVED
     info = notifications.occurrence_info(instance, action)
     _journal(instance.event, info, _actor())
-    queue(instance.event_id, NoticeChoices.CHANGED, info)
+    queue(instance.event_id, NoticeChoices.CHANGED, info, changes={'occurrence'})
 
 
 @receiver(post_delete, sender=OccurrenceChange)
@@ -205,7 +267,7 @@ def occurrence_restored(sender, instance, origin=None, **kwargs):
     # The reason for bringing it back is the change log message (set by the page and the API).
     info = notifications.occurrence_info(instance, notifications.RESTORED, instance._changelog_message or '')
     _journal(event, info, _actor())
-    queue(event.pk, NoticeChoices.CHANGED, info)
+    queue(event.pk, NoticeChoices.CHANGED, info, changes={'occurrence'})
 
 
 #

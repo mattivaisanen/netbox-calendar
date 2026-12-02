@@ -4,6 +4,8 @@ set up once per page; it runs again after HTMX swaps part of a form.
 - Date pickers: NetBox's flatpickr starts weeks on Sunday and is not set up
   again after HTMX swaps. This sets them up with the calendar's first
   weekday and shades Saturdays and Sundays.
+- An empty picker with data-nbcal-open-at (a selector, such as "#id_start")
+  opens on that field's date and time, so a task's time starts at the event.
 {% endcomment %}
 <style>
   .flatpickr-day.nbcal-weekend:not(.selected):not(.startRange):not(.endRange):not(.inRange):not(:hover) {
@@ -34,6 +36,16 @@ set up once per page; it runs again after HTMX swaps part of a form.
       locale: {firstDayOfWeek: first},
       onDayCreate: [function (dates, text, instance, day) {
         if (isWeekend(day.dateObj.getDay())) { day.classList.add('nbcal-weekend'); }
+      }],
+      onOpen: [function (dates, text, instance) {
+        var source = input.dataset.nbcalOpenAt && document.querySelector(input.dataset.nbcalOpenAt);
+        var at = source && !input.value ? instance.parseDate(source.value.slice(0, 16), 'Y-m-d H:i') : null;
+        if (at) {
+          // Nothing is filled in until a day is picked; it only opens there.
+          instance.set('defaultHour', at.getHours());
+          instance.set('defaultMinute', at.getMinutes());
+          instance.jumpToDate(at);
+        }
       }],
     }));
     if (picker.weekdayContainer) {

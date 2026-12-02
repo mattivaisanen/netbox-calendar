@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Tasks: the time is picked with a date and time picker and shown in
+  24-hour format; times outside the event are flagged in the form and on
+  the event page. The assignee menu lists the event's people first
+  ("Assign to user...").
+- Notifications: whoever adds an event gets the *Scheduled* notice too.
+  *Changed* is e-mailed only when the calendar invite changes (title,
+  time, recurrence, one occurrence); other changes go to the bell and
+  Event Rules only. New journal entries and task assignments send a
+  *Changed* notice, and the assignee is told. Event Rule data has a new
+  `changes` field.
 - **Tasks:** an event can have a checklist, agenda or runbook. The event
   form's **Tasks** section has rows of title, optional time (`09:30`, or
   from the start such as `-30m` or `1d 2h`) and optional assignee, in the
