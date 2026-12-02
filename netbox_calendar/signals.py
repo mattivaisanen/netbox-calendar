@@ -15,8 +15,12 @@ event's journal gets an entry saying the same.
 
 Who hears how: "scheduled" goes to everyone, the person who added the
 event included, with e-mail. "Changed" is e-mailed only when the calendar
-invite changes (title, time, recurrence, one occurrence); other changes go
-to the bell and Event Rules only. "Cancelled" is e-mailed.
+invite changes (title, time, recurrence, one occurrence, an event marked
+ongoing or resolved); other changes go to the bell and Event Rules only.
+"Cancelled" is e-mailed.
+
+An ongoing event's end moves on by itself each day (models.ongoing_end());
+that is never a change worth telling.
 
 Deleting an event sends nothing: cancel it instead so people hear.
 
@@ -47,7 +51,7 @@ from .models import Event, EventObject, EventPerson, EventTask, OccurrenceChange
 # Changes to these fields are worth telling people about, and what each is called (notifications.CHANGE_LABELS).
 WATCHED_FIELDS = {
     'title': 'title', 'event_type_id': 'details', 'status': 'status', 'start': 'time', 'end': 'time',
-    'all_day': 'time', 'rrule': 'recurrence', 'impact': 'details',
+    'all_day': 'time', 'rrule': 'recurrence', 'impact': 'details', 'ongoing': 'ongoing',
 }
 
 # When one transaction makes several notices for an event, the first one in
@@ -173,13 +177,19 @@ def event_saved(sender, instance, created, raw=False, **kwargs):
         return
     before = getattr(instance, '_calendar_before', None) or {}
     changed = [name for name in WATCHED_FIELDS if before.get(name) != getattr(instance, name)]
+    if 'ongoing' in changed or (instance.ongoing and before.get('ongoing')):
+        # The end of an ongoing event moves by itself; marking one ongoing or resolving it says enough.
+        changed = [name for name in changed if name != 'end']
     if not changed:
         return
     if 'status' in changed and instance.status == EventStatusChoices.CANCELLED:
         queue(instance.pk, NoticeChoices.CANCELLED)
     elif changed != ['status'] or instance.status not in (EventStatusChoices.IN_PROGRESS, EventStatusChoices.DONE):
         # Moving to in progress or done is what the start and end notices are for.
-        queue(instance.pk, NoticeChoices.CHANGED, changes={WATCHED_FIELDS[name] for name in changed})
+        changes = {WATCHED_FIELDS[name] for name in changed}
+        if 'ongoing' in changes and not instance.ongoing:
+            changes = (changes - {'ongoing'}) | {'resolved'}
+        queue(instance.pk, NoticeChoices.CHANGED, changes=changes)
 
 
 def _deleting_event(origin):

@@ -34,7 +34,7 @@ from .lookup import (
 )
 from .models import (
     CalendarConnection, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
-    TaskCompletion, ended_ids, moment_text, occurrence_key,
+    TaskCompletion, end_q, ended_ids, moment_text, occurrence_key,
 )
 from .permissions import can_edit, editable
 
@@ -827,6 +827,35 @@ class EventOccurrenceView(EventChangeMixin, View):
         return redirect(event.get_absolute_url())
 
 
+class EventResolveView(EventChangeMixin, View):
+    """
+    Resolve an ongoing event: give it its end (now, or when it was really
+    fixed), with an optional note for its journal. People hear about it
+    as a change of the calendar invite (signals.py).
+    """
+    template_name = 'netbox_calendar/event_resolve.html'
+
+    def get(self, request, pk):
+        event = self.get_event(request, pk)
+        if not event.ongoing:
+            messages.info(request, _('This event is not ongoing.'))
+            return redirect(event.get_absolute_url())
+        return render(request, self.template_name, {'object': event, 'form': forms.ResolveForm(event)})
+
+    def post(self, request, pk):
+        event = self.get_event(request, pk)
+        if not event.ongoing:
+            messages.info(request, _('This event is not ongoing.'))
+            return redirect(event.get_absolute_url())
+        form = forms.ResolveForm(event, data=request.POST)
+        if not form.is_valid():
+            return render(request, self.template_name, {'object': event, 'form': form})
+        with transaction.atomic():
+            form.save(request.user)
+        messages.success(request, _('Resolved {event}.').format(event=event))
+        return redirect(event.get_absolute_url())
+
+
 class EventJournalView(ConditionalLoginRequiredMixin, View):
     """
     Add a journal entry from the event page and come back to it.
@@ -891,10 +920,13 @@ def _placer(user):
 # Calendar pages
 #
 
-def filtered_events(request):
-    """The events the user may view, narrowed by the page's filters."""
+def filtered_events(request, drop=()):
+    """The events the user may view, narrowed by the page's filters (without `drop`)."""
     queryset = Event.objects.restrict(request.user, 'view')
-    return filtersets.EventFilterSet(request.GET, queryset, request=request).qs
+    data = request.GET.copy()
+    for key in drop:
+        data.pop(key, None)
+    return filtersets.EventFilterSet(data, queryset, request=request).qs
 
 
 def filter_query(request, drop=()):
@@ -958,8 +990,15 @@ class TimelineView(ConditionalLoginRequiredMixin, View):
         else:
             after = timezone.now()
             before = agenda.local_midnight(today + timedelta(days=days + 1))
-        entries = agenda.entries(filtered_events(request), after, before, request.user)
-        groups = agenda.by_day(entries, first_day=None if past else today)
+        events = filtered_events(request)
+        if past:
+            # Ongoing events are never past, but the days they have been going on are: list them too.
+            ongoing = filtered_events(request, drop=('past',)).filter(ongoing=True)
+            events = Event.objects.filter(Q(pk__in=events.values('pk')) | Q(pk__in=ongoing.values('pk')))
+        entries = agenda.entries(events, after, before, request.user)
+        groups = agenda.by_day(
+            entries, first_day=None if past else today, days=(timezone.localtime(after).date(), today),
+        )
         if past:
             groups.reverse()
         return render(request, 'netbox_calendar/timeline.html', {
@@ -1041,7 +1080,7 @@ class FeedView(View):
         queryset = filtersets.EventFilterSet(request.GET, queryset, request=request).qs
         # Single events from the last 90 days on; repeating series whole.
         since = timezone.now() - timedelta(days=90)
-        queryset = queryset.filter(Q(end__gte=since) | ~Q(rrule='')).select_related(
+        queryset = queryset.filter(end_q('gte', since) | ~Q(rrule='')).select_related(
             'event_type', 'event_owner',
         ).prefetch_related('occurrence_changes')
         text = ical.calendar(queryset, name=_('NetBox events'), describe=_describer(user), where=_placer(user),

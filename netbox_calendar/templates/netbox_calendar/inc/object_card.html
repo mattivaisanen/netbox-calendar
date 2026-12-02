@@ -16,10 +16,12 @@
               <span class="badge me-1" style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};">{{ entry.type_name }}</span>
               {{ entry.title }}
             </span>
-            {% if entry.is_running %}<span class="badge text-bg-orange">{% trans "Running" %}</span>{% endif %}
+            {% if entry.ongoing %}<span class="badge text-bg-red">{% trans "Ongoing" %}</span>
+            {% elif entry.is_running %}<span class="badge text-bg-orange">{% trans "Running" %}</span>{% endif %}
           </div>
           <div class="small text-secondary">
-            {% if entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% if entry.last_day != entry.start.date %} – {{ entry.last_day|date:"SHORT_DATE_FORMAT" }}{% endif %}
+            {% if entry.ongoing %}{% blocktrans with start=entry.start|date:"SHORT_DATETIME_FORMAT" %}Since {{ start }}{% endblocktrans %}
+            {% elif entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% if entry.last_day != entry.start.date %} – {{ entry.last_day|date:"SHORT_DATE_FORMAT" }}{% endif %}
             {% else %}{{ entry.start|date:"SHORT_DATETIME_FORMAT" }} – {{ entry.end|time:"TIME_FORMAT" }}{% endif %}
           </div>
         </a>

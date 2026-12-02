@@ -7,11 +7,15 @@ In the month grid an entry lasting several days is one bar across those
 days. A bar never crosses a week row: it ends at the week's last day and
 continues as a new bar (with its title again) on the next row.
 
+An ongoing event (no end yet) is an entry up to and including today, so
+its bar grows by a day each day; the timeline lists it on every day it
+has been going on (by_day()).
+
 Scheduled change requests of netbox-change-approval are shown too, when
 that plugin is installed (integrations.py), as read-only entries.
 """
 import calendar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 
 from django.db.models import Q
@@ -20,6 +24,7 @@ from django.utils.dates import WEEKDAYS_ABBR
 
 from . import integrations
 from .choices import EventStatusChoices
+from .models import end_q
 from .plugin_settings import get_setting
 
 
@@ -40,6 +45,15 @@ class Entry:
     status_label: str = ''
     impact: str = ''
     type_name: str = ''
+    ongoing: bool = False
+    # The timeline day this copy of an ongoing entry is listed on (by_day()).
+    shown_day: date = None
+
+    @property
+    def ongoing_day(self):
+        """Which day of an ongoing entry `shown_day` is: 1 on the day it started."""
+        day = self.shown_day or timezone.localdate()
+        return (day - timezone.localtime(self.start).date()).days + 1
 
     @property
     def is_running(self):
@@ -97,7 +111,7 @@ class Week:
 def event_entries(queryset, after, before):
     """Entries for every occurrence of the events in `queryset` that overlaps [after, before)."""
 
-    events = queryset.filter(Q(start__lt=before), Q(end__gt=after) | ~Q(rrule='')).select_related(
+    events = queryset.filter(Q(start__lt=before), end_q('gt', after) | ~Q(rrule='')).select_related(
         'event_type',
     ).prefetch_related('occurrence_changes')
     found = []
@@ -118,6 +132,7 @@ def event_entries(queryset, after, before):
                 status_label=str(event.get_status_display()),
                 impact=event.impact,
                 type_name=event_type.name,
+                ongoing=event.ongoing,
             ))
     return found
 
@@ -198,13 +213,24 @@ def week_bars(week, all_entries):
     return [bar for _order, bar in bars]
 
 
-def by_day(all_entries, first_day=None):
-    """[(date, entries)] for the timeline: an entry lasting days is listed on its first shown day."""
+def by_day(all_entries, first_day=None, days=None):
+    """
+    [(date, entries)] for the timeline: an entry lasting days is listed on
+    its first shown day (not before `first_day`). An ongoing entry is
+    listed on every day it covers within `days` (first, last), each copy
+    knowing its day (Entry.ongoing_day), so the timeline shows how long it
+    has been going on.
+    """
     groups = {}
     for entry in all_entries:
         start = timezone.localtime(entry.start).date()
         if first_day is not None and start < first_day:
             start = first_day
+        if entry.ongoing and days is not None:
+            for day in entry.days():
+                if max(start, days[0]) <= day <= days[1]:
+                    groups.setdefault(day, []).append(replace(entry, shown_day=day))
+            continue
         groups.setdefault(start, []).append(entry)
     return sorted(groups.items())
 

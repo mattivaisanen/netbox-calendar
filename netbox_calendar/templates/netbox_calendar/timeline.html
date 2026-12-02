@@ -44,7 +44,11 @@
               </span>
             </div>
             <div class="col-2 text-secondary small text-nowrap">
-              {% if entry.all_day %}
+              {% if entry.ongoing %}
+                {# Listed on each day it has been going on: which day this is. #}
+                {% blocktrans with number=entry.ongoing_day %}Day {{ number }}{% endblocktrans %}
+                {% if entry.ongoing_day == 1 and not entry.all_day %}· {% blocktrans with time=entry.start|time:"TIME_FORMAT" %}from {{ time }}{% endblocktrans %}{% endif %}
+              {% elif entry.all_day %}
                 {% trans "All day" %}{% if entry.last_day != day %} – {{ entry.last_day|date:"SHORT_DATE_FORMAT" }}{% endif %}
               {% else %}
                 {{ entry.start|time:"TIME_FORMAT" }} – {% if entry.end|date:"Ymd" != entry.start|date:"Ymd" %}{{ entry.end|date:"SHORT_DATETIME_FORMAT" }}{% else %}{{ entry.end|time:"TIME_FORMAT" }}{% endif %}
@@ -52,7 +56,8 @@
             </div>
             <div class="col">
               <span class="fw-bold{% if entry.is_cancelled %} text-decoration-line-through{% endif %}">{{ entry.title }}</span>
-              {% if entry.is_running %}<span class="badge text-bg-orange ms-1">{% trans "Running" %}</span>{% endif %}
+              {% if entry.ongoing %}<span class="badge text-bg-red ms-1"><i class="mdi mdi-progress-clock"></i> {% trans "Ongoing" %}</span>
+              {% elif entry.is_running %}<span class="badge text-bg-orange ms-1">{% trans "Running" %}</span>{% endif %}
               {% if entry.event %}
                 <div class="small text-secondary text-truncate">
                   {% for link in entry.event.links.all|slice:":5" %}{% if link.exclude %}not {% endif %}{{ link.object_repr }}{% if not forloop.last %}, {% endif %}{% endfor %}

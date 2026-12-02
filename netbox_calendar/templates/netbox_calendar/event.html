@@ -4,6 +4,13 @@
 {% load i18n %}
 
 {% block extra_controls %}
+  {% if object.ongoing and can_edit %}
+    {# Give the ongoing event its end. #}
+    <a href="{% url 'plugins:netbox_calendar:event_resolve' pk=object.pk %}" class="btn btn-success"
+       title="{% trans 'The issue is fixed: end the event now, or when it was fixed' %}">
+      <i class="mdi mdi-check-circle-outline"></i> {% trans "Resolve" %}
+    </a>
+  {% endif %}
   <a href="{% url 'plugins:netbox_calendar:event_ics' pk=object.pk %}" class="btn btn-outline-primary"
      title="{% trans 'Download as an .ics file for Outlook or another calendar' %}">
     <i class="mdi mdi-calendar-export"></i> {% trans "Add to Calendar" %}
@@ -61,7 +68,20 @@
             </td>
           </tr>
         {% endif %}
-        {% if object.all_day %}
+        {% if object.ongoing %}
+          {# No end yet: since when, and for how many days. #}
+          <tr>
+            <th scope="row">{% if object.all_day %}{% trans "First day" %}{% else %}{% trans "Start" %}{% endif %}</th>
+            <td>{% if object.all_day %}{{ object.start|date:"DATE_FORMAT" }}{% else %}{{ object.start|date:"DATETIME_FORMAT" }}{% endif %}</td>
+          </tr>
+          <tr>
+            <th scope="row">{% trans "End" %}</th>
+            <td>
+              <span class="badge text-bg-red"><i class="mdi mdi-progress-clock"></i> {% trans "Ongoing" %}</span>
+              <span class="text-secondary">{% blocktrans with days=object.ongoing_days %}day {{ days }}{% endblocktrans %}</span>
+            </td>
+          </tr>
+        {% elif object.all_day %}
           <tr><th scope="row">{% trans "First day" %}</th><td>{{ shown.start|date:"DATE_FORMAT" }}</td></tr>
           <tr><th scope="row">{% trans "Last day" %}</th><td>{{ shown_last_day|date:"DATE_FORMAT" }}</td></tr>
         {% else %}

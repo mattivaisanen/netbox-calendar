@@ -23,7 +23,7 @@ from netbox.plugins import PluginTemplateExtension
 from . import agenda
 from .forms import linkable_types, target_field, type_label
 from .lookup import events_at, events_for_object
-from .models import Event
+from .models import Event, end_q
 from .plugin_settings import get_setting, model_labels, on
 
 # How far ahead the Events card looks, and how many it lists.
@@ -128,7 +128,7 @@ class FreezeBadge(PluginTemplateExtension):
             # series that have started. Runs on every page, so kept small.
             events = Event.objects.filter(event_type__change_freeze=True, start__lte=now).exclude(
                 status='cancelled',
-            ).filter(Q(rrule='', end__gt=now) | ~Q(rrule=''))
+            ).filter(Q(rrule='') & end_q('gt', now) | ~Q(rrule=''))
             return agenda.event_entries(events, now, now + timedelta(seconds=1))
 
         running = _memo(request, 'freeze', compute)

@@ -48,6 +48,8 @@ Outlook or any other calendar app.
   CalDAV calendar (Nextcloud, Fastmail, iCloud and others), and NetBox
   keeps their events in it. It works when NetBox is only reachable inside
   your network. Each service is off by default.
+- Ongoing events for unplanned issues: no end until someone presses
+  **Resolve**, shown day by day up to today.
 - Change freeze windows, shown in the top bar to everyone while they run.
 - A warning when another event overlaps on the same object.
 - Skip or move single occurrences of a repeating event, always with a

@@ -35,6 +35,9 @@
   /* A bar that goes on into the week before / after: flat, to the cell edge. */
   .nbcal-entry.nbcal-cont-before { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
   .nbcal-entry.nbcal-cont-after { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  /* Ongoing events: the bar ends today in a dotted edge, as it goes on. */
+  .nbcal-entry.nbcal-ongoing:not(.nbcal-cont-after) { border-right: 3px dotted currentColor;
+                                                      border-top-right-radius: 0; border-bottom-right-radius: 0; }
   /* Past events: grayed out (color drained, faded), clearer on hover. */
   .nbcal-entry.nbcal-past { opacity: .5; filter: grayscale(.85); }
   .nbcal-entry.nbcal-past:hover { opacity: .8; filter: grayscale(.4); }

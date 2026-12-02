@@ -144,10 +144,12 @@ CHANGE_LABELS = {
     'people': _('people'),
     'journal': _('journal entry'),
     'task_assigned': _('task assigned'),
+    'ongoing': _('marked ongoing'),
+    'resolved': _('resolved'),
 }
 
 #: Changes that change the calendar invite: only these are e-mailed.
-INVITE_CHANGES = ('title', 'time', 'recurrence', 'occurrence')
+INVITE_CHANGES = ('title', 'time', 'recurrence', 'occurrence', 'ongoing', 'resolved')
 
 
 #: Django format characters that start the time part of a date-time format.
@@ -174,8 +176,11 @@ def time_part(fmt):
 
 
 def when_text(event, start, end):
-    """"4 Nov 2026 22:00 - 23:30", or dates only for all-day events."""
+    """"4 Nov 2026 22:00 - 23:30", dates only for all-day events, "... - ongoing" for an ongoing one."""
     start, end = timezone.localtime(start), timezone.localtime(end)
+    if event.ongoing:
+        first = formats.date_format(start, 'DATE_FORMAT' if event.all_day else 'DATETIME_FORMAT')
+        return _('{start} - ongoing').format(start=first)
     if event.all_day:
         last = timezone.localtime(end - timedelta(seconds=1)).date()
         first = start.date()
@@ -258,7 +263,8 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
         'impact': str(event.get_impact_display()) if event.impact != 'none' else '',
         # All-day events: dates only, and {end} is the last day, not the midnight after it.
         'start': _moment_text(event, start),
-        'end': _moment_text(event, end - timedelta(seconds=1) if event.all_day else end),
+        'end': str(_('ongoing')) if event.ongoing else
+        _moment_text(event, end - timedelta(seconds=1) if event.all_day else end),
         'when': when_text(event, start, end),
         'objects': objects_text,
         'owner': (person(event.event_owner) or {}).get('name', ''),

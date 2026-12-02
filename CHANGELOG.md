@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Ongoing events:** event types have a new **Allows ongoing** setting.
+  Events of those types can pick **End by → Ongoing**: no end, shown from
+  the start up to today (the month bar grows each day, the timeline lists
+  every day as *Day N*), never repeating, no *Ended* notice. **Resolve**
+  on the event page sets the end (now or when it was fixed), adds an
+  optional note to the journal and tells people like an invite change.
+  Feeds and synced calendars get an end of today, moved on each day.
+  REST API: `ongoing` on events, `allows_ongoing` on event types. Run
+  `migrate`.
+
 - Tasks: the time is picked with a date and time picker and shown in
   24-hour format; times outside the event are flagged in the form and on
   the event page. The assignee menu lists the event's people first

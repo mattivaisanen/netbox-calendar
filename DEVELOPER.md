@@ -71,6 +71,25 @@ All-day events are stored as local midnight to the midnight after the
 last day (`all_day_bounds()`), so overlap checks need no special case. The
 form takes the last day and the iCal output writes `VALUE=DATE`.
 
+## Ongoing events
+
+An event with `ongoing` set has no end yet. Rather than a null `end`
+(which every time query, overlap check and calendar output would have to
+handle), its `end` is always the midnight after today
+(`models.ongoing_end()`):
+
+- `Event.from_db()` and `Event.save()` set it, so any loaded event has the
+  current end, and the month grid, timeline and iCal output need nothing
+  special to show it up to today.
+- The stored `end` is only as fresh as the last save, so a database filter
+  on the end uses `end_q()` (which adds `ongoing=True`), and the job's
+  "ended" status change excludes ongoing events.
+- `signals.py` ignores the daily move of the end; marking an event ongoing
+  or resolving it is a *Changed* notice (`ongoing` / `resolved`), e-mailed
+  as an invite change.
+- Resolving (`forms.ResolveForm`) sets a real end, clears `ongoing` and
+  records the *Ended* notice as sent, so none follows the resolve notice.
+
 ## Edit notices on commit
 
 Saving an event from the form is several saves in one transaction: the

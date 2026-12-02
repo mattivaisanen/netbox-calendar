@@ -28,7 +28,7 @@ from extras.models import Notification
 from .. import integrations, recurrence
 from ..choices import EventStatusChoices
 from ..event_types import SYNC_FAILED
-from ..models import CalendarConnection, Event, SyncedEvent, involving
+from ..models import CalendarConnection, Event, SyncedEvent, end_q, involving
 from . import get_provider
 from .base import AuthExpired, SyncError, viewer
 
@@ -51,7 +51,7 @@ def events_for(connection, now=None):
     )
     if connection.scope == CalendarConnection.SCOPE_MINE:
         queryset = queryset.filter(involving(user))
-    queryset = queryset.filter(Q(end__gte=since) | ~Q(rrule='')).distinct().select_related(
+    queryset = queryset.filter(end_q('gte', since) | ~Q(rrule='')).distinct().select_related(
         'event_type', 'event_owner',
     ).prefetch_related('occurrence_changes')
     found = []
