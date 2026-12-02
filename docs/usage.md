@@ -321,6 +321,8 @@ An ongoing event:
   lists it on every day so far, as *Day 1*, *Day 2* and so on;
 - shows **Ongoing** instead of an end in lists, on the event page and on
   object pages;
+- is *In progress* once its start has passed, even if saved as *Planned*
+  or *Confirmed*;
 - cannot repeat, and sends no *Ended* notice.
 
 When the issue is fixed, press **Resolve** on the event page. It asks when
