@@ -252,8 +252,9 @@ class Event(NetBoxModel):
         return self.title
 
     @classmethod
-    def from_db(cls, db, field_names, values):
-        instance = super().from_db(db, field_names, values)
+    def from_db(cls, db, field_names, values, *args, **kwargs):
+        # Newer Django versions pass more arguments (fetch_mode); handed on as they come.
+        instance = super().from_db(db, field_names, values, *args, **kwargs)
         # An ongoing event reaches up to today, whatever end was stored on its last save.
         fields = instance.__dict__
         if fields.get('ongoing') and fields.get('start') is not None and 'end' in fields:
