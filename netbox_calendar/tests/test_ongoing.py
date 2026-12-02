@@ -71,7 +71,7 @@ class OngoingEventTests(TestCase):
         self.client.force_login(self.owner)
         start = timezone.localtime() - timedelta(hours=5)
         response = self.client.post(url('event_add'), {
-            'title': 'Core link down', 'event_type': self.event_type.pk, 'status': 'in_progress',
+            'title': 'Core link down', 'event_type': self.event_type.pk, 'status': 'planned',
             'impact': 'outage', 'start': start.strftime('%Y-%m-%d %H:%M:%S'), 'end_by': 'ongoing',
             'repeat': 'daily',
         })
@@ -79,6 +79,8 @@ class OngoingEventTests(TestCase):
         event = Event.objects.get(title='Core link down')
         self.assertTrue(event.ongoing)
         self.assertEqual(event.rrule, '')
+        # Started already: in progress, not planned.
+        self.assertEqual(event.status, EventStatusChoices.IN_PROGRESS)
 
     def test_resolve(self):
         event = self.make_ongoing()

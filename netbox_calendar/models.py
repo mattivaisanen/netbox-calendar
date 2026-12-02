@@ -264,6 +264,9 @@ class Event(NetBoxModel):
     def save(self, *args, **kwargs):
         if self.ongoing and self.start is not None:
             self.end = ongoing_end(self.start)
+            # An ongoing issue that has started is happening, not planned.
+            if self.status in ONGOING_NOT_YET and self.start <= timezone.now():
+                self.status = EventStatusChoices.IN_PROGRESS
         super().save(*args, **kwargs)
 
     @property
@@ -405,6 +408,10 @@ class Event(NetBoxModel):
         if now is None:
             self._shown_occurrence = found
         return found
+
+
+#: Statuses an ongoing event leaves for In progress once it has started.
+ONGOING_NOT_YET = (EventStatusChoices.PLANNED, EventStatusChoices.CONFIRMED)
 
 
 def ongoing_end(start, now=None):

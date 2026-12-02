@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Ongoing events that have started are saved as *In progress*, not
+  *Planned* or *Confirmed*. `migrate` fixes ones saved before.
+
 - **Ongoing events:** event types have a new **Allows ongoing** setting.
   Events of those types can pick **End by → Ongoing**: no end, shown from
   the start up to today (the month bar grows each day, the timeline lists
