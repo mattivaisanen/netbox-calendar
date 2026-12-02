@@ -32,9 +32,9 @@ Outlook or any other calendar app.
 
 - Month view, a timeline of all events, and an Upcoming Events dashboard
   widget.
-- An Events card and a "running now" banner on the page of every linked
-  object. Events on a site, location, rack or cluster also show on the
-  devices and VMs in it.
+- An Events card and a "running now" banner on device, VM, rack, circuit,
+  site and location pages (configurable with `card_models`). Events on a
+  site, location, rack or cluster also show on the devices and VMs in it.
 - Place an event at regions, sites or locations without making any device
   part of it.
 - Schedule one event for many objects at once from any object list.

@@ -169,9 +169,13 @@ the **Objects** card shows the rule in words.
 
 ### On object pages
 
-Every linked object's page, and the page of every place an event happens
-at (see [Where](#where)), has an **Events** card with its running and
-upcoming events, and a banner while one runs. **All events linked here**
+Device, virtual machine, rack, circuit, site and location pages have an
+**Events** card with the object's running and upcoming events, and a
+banner while one runs. A site or location card also lists the events
+happening there (see [Where](#where)). The `card_models` setting picks
+these object types; add others, such as `dcim.interface` or
+`dcim.region`, on **Calendar → Settings → General**. Events can still be
+linked to any object type. **All events linked here**
 opens the event list for the object. A device or VM page shows the events
 whose rule takes it in, and not those that exclude it.
 
