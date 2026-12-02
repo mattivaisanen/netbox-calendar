@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Tasks:** an event can have a checklist, agenda or runbook. The event
+  form's **Tasks** section has rows of title, optional time (`09:30`, or
+  from the start such as `-30m` or `1d 2h`) and optional assignee, in the
+  order listed. The event page's **Tasks** card ticks them off, keeping
+  who and when. Repeating events have their own ticks per occurrence.
+  REST API: `event-tasks/` and `task-completions/`. Run `migrate`.
 - The Events card and running event banner show only on the pages of the
   object types in the new `card_models` setting (also on **Calendar →
   Settings → General**). Default: devices, virtual machines, racks,

@@ -1,0 +1,67 @@
+{% load i18n %}
+{% comment %}
+The event form's tasks (TaskFieldsMixin): rows of "task, time, assignee"
+with an Add button, drawn like the objects and people rows (the rows reuse
+their classes and CSS from inc/targets.html). Rows are listed in the order
+they are saved in; the arrows move a row, the bin button removes it.
+{% endcomment %}
+<div class="field-group mb-5" id="task_fields">
+  <div class="row">
+    <h2 class="col-9 offset-3">{% trans "Tasks" %}</h2>
+  </div>
+  <div class="row">
+    <div class="col-sm-9 offset-sm-3">
+      <div class="calendar-targets">
+        <div class="card mb-3">
+          <div id="calendar_task_rows">
+            {% for row in form.task_rows %}
+              {% include 'netbox_calendar/inc/task_row.html' %}
+            {% endfor %}
+          </div>
+          <div class="card-footer d-flex align-items-center gap-3">
+            <button type="button" class="btn btn-primary"
+                    hx-get="{% url 'plugins:netbox_calendar:event_task_row' %}"
+                    hx-target="#calendar_task_rows" hx-swap="beforeend">
+              <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
+            </button>
+            <span class="form-text m-0">{% trans "Time is optional: 09:30 on the start day, or from the start such as 30m, -1h or 1d 2h. Tasks move with the event." %}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+/* A task row: arrows, title, time, assignee, bin. Narrow pages put the time and assignee on a second line. */
+.calendar-target-row.calendar-task-row {
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  grid-template-areas: "move title remove" "move at at" "move assignee assignee";
+}
+.calendar-task-move { grid-area: move; display: flex; flex-direction: column; gap: .25rem; }
+.calendar-task-move .btn { height: 1.125rem; padding: 0; line-height: 1; }
+.calendar-task-title { grid-area: title; }
+.calendar-task-at { grid-area: at; }
+.calendar-task-assignee { grid-area: assignee; }
+@container (min-width: 1100px) {
+  .calendar-target-row.calendar-task-row {
+    grid-template-columns: 2.5rem minmax(0, 1fr) 10rem 16rem 2.5rem;
+    grid-template-areas: "move title at assignee remove";
+  }
+}
+</style>
+<script>
+  // Move a task row up or down on its arrow buttons; the order sent is the order saved.
+  if (!window.calendarTaskRows) {
+    window.calendarTaskRows = true;
+    document.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-calendar-move-row]');
+      if (!button) { return; }
+      const row = button.closest('.calendar-task-row');
+      if (button.dataset.calendarMoveRow === 'up' && row.previousElementSibling) {
+        row.parentNode.insertBefore(row, row.previousElementSibling);
+      } else if (button.dataset.calendarMoveRow === 'down' && row.nextElementSibling) {
+        row.parentNode.insertBefore(row.nextElementSibling, row);
+      }
+    });
+  }
+</script>

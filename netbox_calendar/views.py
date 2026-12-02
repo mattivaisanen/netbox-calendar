@@ -32,8 +32,8 @@ from .lookup import (
     DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, visible,
 )
 from .models import (
-    CalendarConnection, Event, EventObject, EventPerson, EventRole, EventType, FeedToken, PluginSetting, ended_ids,
-    moment_text,
+    CalendarConnection, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
+    TaskCompletion, ended_ids, moment_text, occurrence_key,
 )
 from .permissions import can_edit, editable
 
@@ -310,8 +310,46 @@ class EventView(generic.ObjectView):
             'reminders_own': instance.reminders is not None,
             'conflicts': conflicts(instance, request.user),
             'can_edit': can_edit(request.user, instance),
+            **task_context(request, instance, shown),
             **journal_context(request, instance),
         }
+
+
+def task_context(request, event, occurrence, editor=None):
+    """
+    The event's checklist for `occurrence` (the one the event page shows):
+    each task with when it is due, whether it is done and by whom, and
+    whether the user may tick it.
+    """
+    editor = can_edit(request.user, event) if editor is None else editor
+    tasks = list(event.tasks.select_related('assignee'))
+    done = {
+        completion.task_id: completion
+        for completion in TaskCompletion.objects.filter(
+            task__event=event, occurrence=occurrence_key(event, occurrence),
+        ).select_related('done_by')
+    }
+    first_day = timezone.localtime(occurrence.start).date()
+    rows = []
+    for task in tasks:
+        due = task.time_for(occurrence)
+        rows.append({
+            'task': task,
+            'due': due,
+            # How much of the due time to show: the time alone on the first day,
+            # the date alone for whole days of an all-day event, else both.
+            'due_shown': None if due is None else (
+                'date' if event.all_day and task.offset % 1440 == 0
+                else 'time' if timezone.localtime(due).date() == first_day else 'datetime'
+            ),
+            'done': done.get(task.pk),
+            'can_tick': editor or (task.assignee_id is not None and task.assignee_id == request.user.pk),
+        })
+    return {
+        'tasks': rows,
+        'tasks_done': len(done),
+        'task_occurrence': occurrence,
+    }
 
 
 def journal_context(request, event):
@@ -462,6 +500,19 @@ class EventPersonRowView(ConditionalLoginRequiredMixin, View):
         return render(request, 'netbox_calendar/inc/person_row.html', {
             'role_pk': form.role_pk, 'picker': form.picker, 'roles': form.roles,
         })
+
+
+class EventTaskRowView(ConditionalLoginRequiredMixin, View):
+    """One new, empty row of the event form's tasks section (HTMX)."""
+
+    def get(self, request):
+        if not request.user.has_perm('netbox_calendar.view_event'):
+            raise PermissionDenied
+        # A key no saved task has: "n" and a random number.
+        form = forms.TaskRowForm(
+            key=f'n{secrets.randbelow(10 ** 9)}', with_assignee=request.user.has_perm('users.view_user'),
+        )
+        return render(request, 'netbox_calendar/inc/task_row.html', {'row': form.row})
 
 
 class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
@@ -654,6 +705,55 @@ class EventPersonDeleteView(EventChangeMixin, View):
         person = get_object_or_404(EventPerson, pk=person_pk, event=event)
         person.snapshot()
         person.delete()
+        return redirect(event.get_absolute_url())
+
+
+class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
+    """
+    Tick a task off, or untick it, for one occurrence (the event page's
+    Tasks card posts here). Those who may edit the event can tick any
+    task; others only the tasks assigned to them. Answers HTMX with the
+    card redrawn, anything else by going back to the event.
+    """
+
+    def post(self, request, pk, task_pk):
+        event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=pk)
+        task = get_object_or_404(EventTask, pk=task_pk, event=event)
+        editor = can_edit(request.user, event)
+        if not (editor or (task.assignee_id and task.assignee_id == request.user.pk)):
+            raise PermissionDenied(_('You may not tick off this task.'))
+
+        # The occurrence, by its original start; for a one-off event the event itself.
+        occurrence = recurrence.Occurrence(event, event.start, event.end)
+        if event.rrule:
+            try:
+                moment = datetime.fromisoformat(request.POST.get('occurrence', ''))
+            except ValueError:
+                raise Http404
+            if timezone.is_naive(moment):
+                moment = timezone.make_aware(moment)
+            if not recurrence.is_occurrence(event, moment):
+                raise Http404
+            # A moved occurrence is due at its new time; its ticks stay under the original start.
+            change = event.occurrence_changes.filter(original_start=moment, start__isnull=False).first()
+            if change is not None:
+                occurrence = recurrence.Occurrence(event, change.start, change.end, moment, change)
+            else:
+                occurrence = recurrence.Occurrence(event, moment, moment + event.duration)
+
+        key = occurrence_key(event, occurrence)
+        done = TaskCompletion.objects.filter(task=task, occurrence=key).first()
+        with transaction.atomic():
+            if request.POST.get('done') and done is None:
+                TaskCompletion.objects.create(task=task, occurrence=key, done_by=request.user)
+            elif not request.POST.get('done') and done is not None:
+                done.snapshot()
+                done.delete()
+
+        if htmx_partial(request):
+            return render(request, 'netbox_calendar/inc/tasks_card.html', {
+                'object': event, 'can_edit': editor, **task_context(request, event, occurrence, editor),
+            })
         return redirect(event.get_absolute_url())
 
 

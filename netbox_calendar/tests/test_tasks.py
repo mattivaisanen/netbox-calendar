@@ -1,0 +1,103 @@
+from datetime import datetime, timedelta
+
+from django.core.exceptions import ValidationError
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from ..forms import parse_task_time
+from ..models import EventTask, TaskCompletion
+from .utils import grant, make_event, make_user
+
+
+def url(name, *args):
+    return reverse(f'plugins:netbox_calendar:{name}', args=args)
+
+
+class TaskTimeTests(SimpleTestCase):
+    def test_clock_times_and_offsets(self):
+        start = timezone.make_aware(datetime(2026, 3, 2, 9, 0))
+        self.assertIsNone(parse_task_time('', start))
+        self.assertEqual(parse_task_time('09:30', start), 30)
+        self.assertEqual(parse_task_time('08:00', start), -60)
+        self.assertEqual(parse_task_time('1d 08:00', start), 23 * 60)
+        self.assertEqual(parse_task_time('-1h 30m', start), -90)
+        self.assertEqual(parse_task_time('+2h', start), 120)
+        for bad in ('soon', '25:00'):
+            with self.assertRaises(ValidationError):
+                parse_task_time(bad, start)
+
+
+class TaskTests(TestCase):
+    def setUp(self):
+        self.admin = make_user('admin', is_superuser=True)
+        self.client.force_login(self.admin)
+        self.event = make_event(owner=self.admin, hours_from_now=2, rrule='FREQ=WEEKLY')
+
+    def post_form(self, rows):
+        """Save the event form with task rows given as (key, title, time, assignee pk or '')."""
+        data = {
+            'title': self.event.title, 'event_type': self.event.event_type.pk, 'status': 'planned',
+            'impact': 'none', 'start': timezone.localtime(self.event.start).strftime('%Y-%m-%d %H:%M:%S'),
+            'repeat': 'weekly', 'repeat_interval': 1, 'tasks_shown': '1',
+        }
+        for key, title, at, assignee in rows:
+            data.update({f'task__{key}__title': title, f'task__{key}__at': at, f'task__{key}__assignee': assignee})
+        return self.client.post(url('event_edit', self.event.pk), data)
+
+    def test_form_adds_orders_changes_and_removes_tasks(self):
+        helper = make_user('helper')
+        self.assertEqual(self.client.get(url('event_task_row')).status_code, 200)
+        response = self.post_form([
+            ('n1', 'Announce', '-30m', ''), ('n2', 'Upgrade', '', helper.pk), ('n3', '', '', ''),
+        ])
+        self.assertEqual(response.status_code, 302)
+        first, second = self.event.tasks.all()
+        self.assertEqual((first.title, first.offset, first.assignee), ('Announce', -30, None))
+        self.assertEqual((second.title, second.offset, second.assignee), ('Upgrade', None, helper))
+
+        # The form opens with the saved rows; moving a row and dropping another saves that order.
+        form = self.client.get(url('event_edit', self.event.pk)).context['form']
+        self.assertEqual(form.initial[f'task__{first.pk}__at'], '-30m')
+        response = self.post_form([(second.pk, 'Upgrade firmware', '1h', helper.pk), ('n9', 'Check', '', '')])
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(self.event.tasks.values_list('pk', 'title', 'offset')),
+                         [(second.pk, 'Upgrade firmware', 60), (self.event.tasks.last().pk, 'Check', None)])
+
+        # A time that can't be read is an error on its row.
+        response = self.post_form([('n1', 'Announce', 'soon', '')])
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('task__n1__at', response.context['form'].errors)
+
+    def test_ticks_are_per_occurrence_and_by_editor_or_assignee(self):
+        helper, other = make_user('helper'), make_user('other')
+        task = EventTask.objects.create(event=self.event, title='Back up config', assignee=helper)
+        first = self.event.start
+        second = first + timedelta(weeks=1)
+
+        # Ticked for the first occurrence only.
+        response = self.client.post(url('event_task_done', self.event.pk, task.pk),
+                                    {'occurrence': first.isoformat(), 'done': '1'})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(TaskCompletion.objects.values_list('occurrence', 'done_by')), [(first, self.admin.pk)])
+        page = self.client.get(self.event.get_absolute_url())
+        self.assertEqual(page.context['tasks_done'], 1)
+
+        # The assignee may tick it for the next one; someone else who may only view may not.
+        for user in (helper, other):
+            grant(user, ['view'])
+        self.client.force_login(other)
+        response = self.client.post(url('event_task_done', self.event.pk, task.pk),
+                                    {'occurrence': second.isoformat(), 'done': '1'})
+        self.assertEqual(response.status_code, 403)
+        self.client.force_login(helper)
+        self.client.post(url('event_task_done', self.event.pk, task.pk),
+                         {'occurrence': second.isoformat(), 'done': '1'})
+        self.assertEqual(TaskCompletion.objects.count(), 2)
+
+        # Unticking removes it; a time that is no occurrence is not found.
+        self.client.post(url('event_task_done', self.event.pk, task.pk), {'occurrence': second.isoformat()})
+        self.assertEqual(TaskCompletion.objects.count(), 1)
+        response = self.client.post(url('event_task_done', self.event.pk, task.pk),
+                                    {'occurrence': (first + timedelta(hours=1)).isoformat(), 'done': '1'})
+        self.assertEqual(response.status_code, 404)

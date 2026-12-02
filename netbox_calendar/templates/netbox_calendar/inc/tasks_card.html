@@ -1,0 +1,71 @@
+{% load i18n %}
+{% comment %}
+The event page's Tasks card: the checklist for the occurrence the page
+shows. Ticking a box posts to event_task_done and the card is redrawn in
+place. For a repeating event each occurrence has its own ticks.
+{% endcomment %}
+<div class="card" id="nbcal_tasks">
+  <h2 class="card-header d-flex justify-content-between align-items-center">
+    <span>
+      {% trans "Tasks" %}
+      {% if tasks %}<span class="badge text-bg-{% if tasks_done == tasks|length %}green{% else %}secondary{% endif %}">{{ tasks_done }}/{{ tasks|length }}</span>{% endif %}
+    </span>
+    {% if can_edit %}
+      <a href="{% url 'plugins:netbox_calendar:event_edit' pk=object.pk %}#task_fields" class="btn btn-sm btn-primary">
+        <i class="mdi mdi-pencil"></i> {% trans "Edit Tasks" %}
+      </a>
+    {% endif %}
+  </h2>
+  {% if object.rrule and tasks %}
+    <div class="card-body py-2 small text-secondary border-bottom">
+      {% if object.all_day %}
+        {% blocktrans with when=task_occurrence.start|date:"SHORT_DATE_FORMAT" %}For the occurrence of {{ when }}. Each occurrence has its own ticks.{% endblocktrans %}
+      {% else %}
+        {% blocktrans with when=task_occurrence.start|date:"SHORT_DATETIME_FORMAT" %}For the occurrence of {{ when }}. Each occurrence has its own ticks.{% endblocktrans %}
+      {% endif %}
+    </div>
+  {% endif %}
+  <table class="table table-hover">
+    {% for row in tasks %}
+      <tr{% if row.done %} class="text-secondary"{% endif %}>
+        <td class="text-nowrap" style="width: 1px;">
+          {% if row.can_tick %}
+            <form method="post" action="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
+                  hx-post="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
+                  hx-trigger="change" hx-target="#nbcal_tasks" hx-swap="outerHTML">
+              {% csrf_token %}
+              <input type="hidden" name="occurrence" value="{{ task_occurrence.original_start.isoformat }}">
+              <input type="checkbox" name="done" value="1" class="form-check-input m-0" aria-label="{% trans 'Done' %}"
+                     {% if row.done %}checked{% endif %}>
+            </form>
+          {% else %}
+            <i class="mdi {% if row.done %}mdi-checkbox-marked-outline{% else %}mdi-checkbox-blank-outline{% endif %}"
+               title="{% if row.done %}{% trans 'Done' %}{% else %}{% trans 'Not done' %}{% endif %}"></i>
+          {% endif %}
+        </td>
+        <td class="text-nowrap" title="{{ row.task.offset_text }}">
+          {% if row.due_shown == 'time' %}{{ row.due|time:"TIME_FORMAT" }}
+          {% elif row.due_shown == 'date' %}{{ row.due|date:"SHORT_DATE_FORMAT" }}
+          {% elif row.due_shown == 'datetime' %}{{ row.due|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
+        </td>
+        <td class="w-100">
+          {% if row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
+          {% if row.done %}
+            <div class="small">
+              {% if row.done.done_by %}
+                {% blocktrans with who=row.done.done_by.get_full_name|default:row.done.done_by.username when=row.done.created|date:"SHORT_DATETIME_FORMAT" %}Done by {{ who }}, {{ when }}{% endblocktrans %}
+              {% else %}
+                {% blocktrans with when=row.done.created|date:"SHORT_DATETIME_FORMAT" %}Done {{ when }}{% endblocktrans %}
+              {% endif %}
+            </div>
+          {% endif %}
+        </td>
+        <td class="text-nowrap text-secondary small">
+          {% if row.task.assignee %}<i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td class="text-secondary">{% trans "No tasks." %}</td></tr>
+    {% endfor %}
+  </table>
+</div>

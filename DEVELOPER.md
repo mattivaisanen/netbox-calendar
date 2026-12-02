@@ -20,7 +20,7 @@ events repeat, how notices are sent or who may edit.
 
 | Module | Responsibility |
 |---|---|
-| `models.py` | `EventType`, `EventRole`, `Event` (NetBox models), `EventObject`, `EventPerson` and `OccurrenceChange` (change-logged parts of an event), plus plain `FeedToken`, `SentNotice` and `PluginSetting`. `all_day_bounds()`. |
+| `models.py` | `EventType`, `EventRole`, `Event` (NetBox models), `EventObject`, `EventPerson`, `OccurrenceChange`, `EventTask` and `TaskCompletion` (change-logged parts of an event; a completion is per occurrence, keyed by `occurrence_key()`), plus plain `FeedToken`, `SentNotice` and `PluginSetting`. `all_day_bounds()`. |
 | `recurrence.py` | Everything about repeating: validating and normalizing an RRULE, the occurrences in a window, the form's simple choices (`build()` / `parse_simple()`), and the rule in words (`describe()`). |
 | `agenda.py` | Turns events (and change requests) into `Entry` rows for the month grid, timeline and widget. |
 | `lookup.py` | The targeting rule. `Targets` sorts an event's links into criteria, picked and excluded objects; `concerns()` checks one object, `affected_devices()` builds the same rule as one device query, `events_for_object()` and `describe()` build on them. Also the scope roll-up (`scopes()`), events by filter, and where an event happens (`where_q()`, `events_at()`: places around or inside each other match; never adds devices). |

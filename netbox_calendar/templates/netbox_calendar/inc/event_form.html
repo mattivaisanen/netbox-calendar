@@ -2,8 +2,9 @@
 {% load i18n %}
 {% comment %}
 NetBox's htmx/form.html, except that the objects section (html_id
-"target_fields") is drawn by inc/targets.html and the people section
-("people_fields") by inc/people.html. Also used for HTMX re-renders.
+"target_fields") is drawn by inc/targets.html, the people section
+("people_fields") by inc/people.html and the tasks section ("task_fields")
+by inc/tasks.html. Also used for HTMX re-renders.
 {% endcomment %}
 
 {% for field in form.hidden_fields %}
@@ -15,6 +16,8 @@ NetBox's htmx/form.html, except that the objects section (html_id
     {% include 'netbox_calendar/inc/targets.html' %}
   {% elif fieldset.html_id == 'people_fields' %}
     {% include 'netbox_calendar/inc/people.html' %}
+  {% elif fieldset.html_id == 'task_fields' %}
+    {% include 'netbox_calendar/inc/tasks.html' %}
   {% else %}
     {% render_fieldset form fieldset %}
   {% endif %}

@@ -104,6 +104,8 @@
         {% endfor %}
       </table>
     </div>
+    {# The checklist for the occurrence shown above. #}
+    {% if tasks or can_edit %}{% include 'netbox_calendar/inc/tasks_card.html' %}{% endif %}
     {% if object.rrule %}
       <div class="card">
         <h2 class="card-header">{% trans "Upcoming Occurrences" %}</h2>

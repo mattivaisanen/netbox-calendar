@@ -251,6 +251,38 @@ Others can view the event but see no Edit or Delete button, and the API
 refuses their changes. Turn *Restrict editing* off to use NetBox
 permissions only.
 
+## Tasks
+
+Tasks turn an event into a checklist, agenda or runbook: "Announce the
+downtime", "Back up the config", "Upgrade", "Check the monitoring".
+
+The event form's **Tasks** section has a row per task: a title, an
+optional time and an optional assignee. **Add** gives another row, the
+arrows move a row up or down, and the bin removes it. Tasks are listed in
+the order of the rows. A time can be typed as:
+
+| Typed | Means |
+|---|---|
+| `09:30` | 09:30 on the day the event starts |
+| `1d 08:00`, `-1d 16:00` | 08:00 the day after, 16:00 the day before |
+| `30m`, `+1h 30m`, `2d` | that long after the start |
+| `-30m`, `-1d` | that long before the start |
+
+Times are kept relative to the start, so they move with the event and fit
+every occurrence of a repeating event. The form shows them as `+30m`,
+`-1h` and so on, with the time they fall at beside them.
+
+The **Tasks** card on the event page lists the tasks with their time and
+assignee, and a tick box for each. Ticking keeps who did it and when, and
+shows in the event's change log. People who may edit the event can tick
+any task; the assignee of a task can tick that task even without edit
+rights. **Edit Tasks** opens the event form at the tasks.
+
+**Repeating events:** every occurrence has its own ticks. The card shows
+the occurrence the **When** card shows (the one running now or next), so
+last week's ticks don't carry over to this week. A moved occurrence keeps
+its ticks. Removing a task removes its ticks too.
+
 ## Journal
 
 The **Journal** card on the event page lists the five newest journal
@@ -347,11 +379,13 @@ Under `/api/plugins/calendar/`:
 | `events/` | Events. Filters as on the event list, plus `after`, `before` (ISO times) and `object_type` + `object_id` (`?object_type=dcim.device&object_id=7`). A new event's owner is the API user unless `event_owner` is given. |
 | `event-objects/` | Links between events and objects (`event`, `object_type`, `object_id`). |
 | `event-people/` | People on events (`event`, `role`, and one of `user`, `group` or `contact`). |
+| `event-tasks/` | Tasks (`event`, `position`, `title`, `offset` in minutes from the start, negative for before it, `assignee`). |
+| `task-completions/` | Ticked tasks (`task`, `occurrence`: the original start of the occurrence for a repeating event, empty for a one-off). `done_by` is the API user. Deleting unticks. |
 | `occurrence-changes/` | Skipped or moved occurrences (`event`, `original_start`, `start`, `end`, `reason`). No `start` and `end`: skipped. Deleting brings the occurrence back and needs a `changelog_message` as the reason. |
 | `event-types/`, `event-roles/` | Types and roles. |
 
 Event responses include the recurrence in words, the linked objects and
 the changed occurrences.
-Changing an event, its links or its people follows the same edit rule as
-the web pages. The links, people and occurrence change endpoints also need
+Changing an event, its links, people or tasks follows the same edit rule
+as the web pages; an assignee may also tick their own task. The links, people and occurrence change endpoints also need
 NetBox permissions on Event Object, Event Person and Occurrence Change.

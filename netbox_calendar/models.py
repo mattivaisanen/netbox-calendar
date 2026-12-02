@@ -4,9 +4,10 @@ Event types, roles, events, and what an event is linked to.
 EventType, EventRole and Event are NetBoxModels: change log, tags, custom
 fields, REST API and Event Rules come with that. EventObject (an event's
 link to any NetBox object) and EventPerson (a user, user group or contact
-on an event, with a role) and OccurrenceChange (one occurrence of a series
-skipped or moved, with a reason) are change-logged, their entries shown
-under the event.
+on an event, with a role), OccurrenceChange (one occurrence of a series
+skipped or moved, with a reason), EventTask (one step of an event's
+checklist) and TaskCompletion (a task ticked off for one occurrence) are
+change-logged, their entries shown under the event.
 FeedToken, SentNotice and PluginSetting are plain bookkeeping, and so are
 CalendarConnection and SyncedEvent (a user's link to an outside calendar
 and what was pushed there; see sync/).
@@ -584,6 +585,120 @@ class OccurrenceChange(ChangeLoggedModel):
         objectchange.related_object = self.event
         if not objectchange.message:
             objectchange.message = self.reason
+        return objectchange
+
+
+def offset_text(minutes):
+    """
+    A task's time from the event start, in words for forms and lists:
+    30 -> "+30m", -90 -> "-1h 30m", 0 -> "+0m".
+    """
+    parts, rest = [], abs(minutes)
+    for unit, size in (('d', 1440), ('h', 60), ('m', 1)):
+        count, rest = divmod(rest, size)
+        if count:
+            parts.append(f'{count}{unit}')
+    return f"{'-' if minutes < 0 else '+'}{' '.join(parts) or '0m'}"
+
+
+class EventTask(ChangeLoggedModel):
+    """
+    One step of an event's checklist, agenda or runbook.
+
+    Tasks are kept in the order they are listed (`position`). A time is
+    optional and relative to the start of each occurrence (`offset`, in
+    minutes, negative for before the start), so a task moves with the event
+    and fits every occurrence of a series. Being done is not stored here:
+    see TaskCompletion.
+    """
+    event = models.ForeignKey(to=Event, on_delete=models.CASCADE, related_name='tasks')
+    position = models.PositiveIntegerField(verbose_name=_('position'), default=0)
+    title = models.CharField(verbose_name=_('title'), max_length=200)
+    offset = models.IntegerField(
+        verbose_name=_('time from start'), blank=True, null=True,
+        help_text=_('Minutes from the start of the event; negative for before it. Empty: no time.'),
+    )
+    assignee = models.ForeignKey(
+        to=settings.AUTH_USER_MODEL, verbose_name=_('assignee'), on_delete=models.SET_NULL, related_name='+',
+        blank=True, null=True,
+    )
+
+    class Meta:
+        ordering = ('event', 'position', 'pk')
+        verbose_name = _('event task')
+        verbose_name_plural = _('event tasks')
+
+    def __str__(self):
+        return f'{self.event}: {self.title}'
+
+    def get_absolute_url(self):
+        return self.event.get_absolute_url()
+
+    @property
+    def offset_text(self):
+        """The time from the start ("+1h 30m"), or '' for a task without a time."""
+        return '' if self.offset is None else offset_text(self.offset)
+
+    def time_for(self, occurrence):
+        """When the task is due in `occurrence` (a recurrence.Occurrence), or None without a time."""
+        if self.offset is None:
+            return None
+        return occurrence.start + timedelta(minutes=self.offset)
+
+    def to_objectchange(self, action):
+        objectchange = super().to_objectchange(action)
+        objectchange.related_object = self.event
+        return objectchange
+
+
+def occurrence_key(event, occurrence):
+    """
+    What a TaskCompletion of `occurrence` is stored under: the occurrence's
+    original start for a series (moving it keeps its ticks), None for an
+    event that happens once (moving it keeps them too).
+    """
+    return occurrence.original_start if event.rrule else None
+
+
+class TaskCompletion(ChangeLoggedModel):
+    """
+    A task ticked off, for one occurrence of its event.
+
+    For a repeating event every occurrence has its own checklist: the row
+    is keyed by the occurrence's original start (see occurrence_key()).
+    For an event that happens once `occurrence` is empty. Unticking deletes
+    the row. Who ticked it is kept, and when is `created`.
+    """
+    task = models.ForeignKey(to=EventTask, on_delete=models.CASCADE, related_name='completions')
+    occurrence = models.DateTimeField(verbose_name=_('occurrence'), blank=True, null=True)
+    done_by = models.ForeignKey(
+        to=settings.AUTH_USER_MODEL, verbose_name=_('done by'), on_delete=models.SET_NULL, related_name='+',
+        blank=True, null=True,
+    )
+
+    class Meta:
+        ordering = ('task', 'occurrence')
+        verbose_name = _('task completion')
+        verbose_name_plural = _('task completions')
+        constraints = (
+            # Once per occurrence; for a one-off event (no occurrence) once in all.
+            models.UniqueConstraint(
+                fields=('task', 'occurrence'), name='netbox_calendar_task_done_unique', nulls_distinct=False,
+            ),
+        )
+
+    def __str__(self):
+        if self.occurrence is None:
+            return f'{self.task}: done'
+        return f'{self.task}: done for {moment_text(self.occurrence, self.task.event.all_day)}'
+
+    def get_absolute_url(self):
+        return self.task.event.get_absolute_url()
+
+    def to_objectchange(self, action):
+        # Listed in the event's change log: who ticked what, and when.
+        objectchange = super().to_objectchange(action)
+        objectchange.related_object = self.task.event
         return objectchange
 
 

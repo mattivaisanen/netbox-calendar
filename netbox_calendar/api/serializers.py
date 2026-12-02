@@ -10,9 +10,12 @@ from netbox.api.serializers import ChangeLogMessageSerializer, NetBoxModelSerial
 from tenancy.api.serializers import ContactSerializer
 from users.api.serializers import GroupSerializer, UserSerializer
 
+from .. import recurrence
 from ..choices import EventStatusChoices, ImpactChoices, NoticeChoices
 from ..lookup import EXCLUDABLE, linkable_types
-from ..models import Event, EventObject, EventPerson, EventRole, EventType, OccurrenceChange
+from ..models import (
+    Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+)
 
 
 def linkable_object_types():
@@ -156,3 +159,44 @@ class OccurrenceChangeSerializer(ChangeLogMessageSerializer, ValidatedModelSeria
         fields = ('id', 'url', 'display', 'event', 'original_start', 'start', 'end', 'reason', 'created',
                   'last_updated')
         brief_fields = ('id', 'url', 'display', 'event', 'original_start', 'start', 'end', 'reason')
+
+
+class EventTaskSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
+    """
+    One task of an event's checklist: its place in the list (`position`),
+    and an optional time as minutes from the start of each occurrence
+    (`offset`, negative for before it).
+    """
+    event = EventSerializer(nested=True)
+    assignee = UserSerializer(nested=True, required=False, allow_null=True)
+
+    class Meta:
+        model = EventTask
+        fields = ('id', 'url', 'display', 'event', 'position', 'title', 'offset', 'assignee', 'created',
+                  'last_updated')
+        brief_fields = ('id', 'url', 'display', 'event', 'position', 'title', 'offset')
+
+
+class TaskCompletionSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
+    """
+    A task ticked off. For a repeating event `occurrence` is the original
+    start of the occurrence it was done for; for a one-off event it is
+    empty. `done_by` is whoever creates it.
+    """
+    task = EventTaskSerializer(nested=True)
+    done_by = UserSerializer(nested=True, read_only=True)
+
+    class Meta:
+        model = TaskCompletion
+        fields = ('id', 'url', 'display', 'task', 'occurrence', 'done_by', 'created', 'last_updated')
+        brief_fields = ('id', 'url', 'display', 'task', 'occurrence')
+
+    def validate(self, data):
+        task = data.get('task') or getattr(self.instance, 'task', None)
+        occurrence = data.get('occurrence', getattr(self.instance, 'occurrence', None))
+        if task is not None:
+            if not task.event.rrule and occurrence is not None:
+                raise serializers.ValidationError({'occurrence': 'Leave empty: the event happens once.'})
+            if task.event.rrule and not recurrence.is_occurrence(task.event, occurrence):
+                raise serializers.ValidationError({'occurrence': 'The event has no occurrence at this time.'})
+        return super().validate(data)
