@@ -1,11 +1,12 @@
 """
 What the plugin adds to other NetBox pages:
 
-- an "Events" card on the page of any object with events (running and
-  upcoming ones), with a button to schedule a new one for it; on a
-  region, site group, site or location page it also lists the events
-  happening there (see lookup.where_q());
-- a banner on that page while an event on it is running;
+- an "Events" card on the page of an object (running and upcoming
+  events), with a button to schedule a new one for it; on a region, site
+  group, site or location page it also lists the events happening there
+  (see lookup.where_q()). Only on the object types in the card_models
+  setting;
+- a banner on that page while an event on it is running (same types);
 - a "Change freeze" badge in the top bar on every page while a change
   freeze event runs;
 - "Schedule event" on object lists, for the selected objects.
@@ -23,7 +24,7 @@ from . import agenda
 from .forms import linkable_types, target_field, type_label
 from .lookup import events_at, events_for_object
 from .models import Event
-from .plugin_settings import on
+from .plugin_settings import get_setting, model_labels, on
 
 # How far ahead the Events card looks, and how many it lists.
 CARD_DAYS = 90
@@ -54,13 +55,18 @@ def schedule_url(content_type, pks):
 
 
 class ObjectEvents(PluginTemplateExtension):
-    """The Events card and the running-event banner, on any object's page."""
+    """The Events card and the running-event banner, on the pages of the
+    object types in the card_models setting."""
+    # Registered for every model so the setting can change without a
+    # restart; _entries() checks the object's type on each page.
     models = None
 
     def _entries(self):
         obj = self.context.get('object')
         request = self.context['request']
         if obj is None or not getattr(obj, 'pk', None) or obj._meta.app_label == 'netbox_calendar':
+            return None
+        if obj._meta.label_lower not in model_labels(get_setting('card_models', ())):
             return None
         if not request.user.has_perm('netbox_calendar.view_event') or not _linkable(type(obj)):
             return None

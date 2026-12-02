@@ -8,6 +8,10 @@
   order listed. The event page's **Tasks** card ticks them off, keeping
   who and when. Repeating events have their own ticks per occurrence.
   REST API: `event-tasks/` and `task-completions/`. Run `migrate`.
+- The Events card and running event banner show only on the pages of the
+  object types in the new `card_models` setting (also on **Calendar →
+  Settings → General**). Default: devices, virtual machines, racks,
+  circuits, sites and locations. Before, every object page had the card.
 - Repeating events show the occurrence that matters now instead of when the
   series began: the events list's **Start** and **End** and the event
   page's **When** card show the occurrence running now or next (the last

@@ -33,6 +33,22 @@ KIND_BOOL = 'bool'
 KIND_CHOICE = 'choice'
 KIND_TEXT = 'text'
 KIND_TEMPLATE = 'template'
+#: A list of model labels (app_label.model): a list in configuration.py,
+#: comma separated text on the Settings page.
+KIND_MODELS = 'models'
+
+
+def model_labels(value):
+    """['dcim.device', ...] from a list or comma separated text, lower case,
+    without blanks or repeats, in the given order."""
+    if isinstance(value, str):
+        value = value.split(',')
+    labels = []
+    for item in value or ():
+        label = str(item).strip().lower()
+        if label and label not in labels:
+            labels.append(label)
+    return labels
 
 
 @dataclass(frozen=True)
@@ -55,6 +71,8 @@ class Setting:
             return value if value in keys else keys[0]
         if self.kind == KIND_TEMPLATE:
             return clean(value).strip() or self.default
+        if self.kind == KIND_MODELS:
+            return ', '.join(model_labels(value))
         return (value or '').strip()
 
 
@@ -99,6 +117,12 @@ SETTINGS = (
         'freeze_banner', _('Change freeze banner'),
         _('Show a banner on every page while an event of a change freeze type runs.'),
         KIND_BOOL,
+    ),
+    Setting(
+        'card_models', _('Events card on'),
+        _('Object types whose pages show the Events card and the running event banner, as app_label.model '
+          'separated by commas, such as dcim.device, virtualization.virtualmachine. Empty: no object pages.'),
+        KIND_MODELS,
     ),
     Setting(
         'scope_rollup', _('Scope roll-up'),
@@ -219,7 +243,7 @@ class Tab:
 TABS = (
     Tab('general', _('General'), (
         'netbox_url', 'first_weekday', 'restrict_editing', 'conflict_warnings', 'freeze_banner',
-        'scope_rollup', 'auto_status', 'change_requests',
+        'card_models', 'scope_rollup', 'auto_status', 'change_requests',
     )),
     Tab('notifications', _('Notifications'), (
         'notifications', 'direct_email', 'message', 'email_subject', 'email_body',

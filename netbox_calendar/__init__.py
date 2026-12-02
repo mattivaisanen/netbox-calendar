@@ -44,6 +44,13 @@ class NetBoxCalendarConfig(PluginConfig):
         'conflict_warnings': True,
         # Show a banner on every page while a change freeze event is running.
         'freeze_banner': True,
+        # Object types (app_label.model) whose pages get the Events card and
+        # the running event banner. Sites and locations are in because
+        # events can happen at a place without being linked to it.
+        'card_models': [
+            'dcim.device', 'virtualization.virtualmachine', 'dcim.rack', 'circuits.circuit',
+            'dcim.site', 'dcim.location',
+        ],
         # Events on a site, location, rack or cluster also show on the
         # devices and virtual machines inside it.
         'scope_rollup': True,

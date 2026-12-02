@@ -70,6 +70,17 @@ class PageTests(TestCase):
         response = self.client.get(reverse('dcim:device', args=[self.device.pk]))
         self.assertContains(response, self.event.title)
 
+    def test_card_only_on_chosen_object_types(self):
+        # Unknown types are refused on the Settings page.
+        response = self.client.post(url('settings') + '?tab=general', {'card_models': 'dcim.nothing'})
+        self.assertContains(response, 'Unknown object type: dcim.nothing')
+
+        # Devices left out: the device page has no Events card.
+        self.client.post(url('settings') + '?tab=general', {'first_weekday': '0', 'card_models': 'dcim.site'})
+        self.assertEqual(plugin_settings.get_setting('card_models'), 'dcim.site')
+        response = self.client.get(reverse('dcim:device', args=[self.device.pk]))
+        self.assertNotContains(response, self.event.title)
+
     def test_widget(self):
         request = RequestFactory().get('/')
         request.user = self.admin

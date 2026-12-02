@@ -1703,6 +1703,8 @@ class SettingsForm(forms.Form):
                         'rows': 2 if setting.key == 'email_subject' else 8, 'class': 'font-monospace',
                     }),
                 )
+            elif setting.kind == plugin_settings.KIND_MODELS:
+                field = forms.CharField(required=False, validators=[_valid_models])
             else:
                 field = forms.CharField(required=False)
             field.label, field.help_text = setting.label, setting.help_text
@@ -1715,6 +1717,23 @@ class SettingsForm(forms.Form):
             setting.key: setting.normalize(self.cleaned_data.get(setting.key))
             for setting in self.settings
         }
+
+
+def _valid_models(value):
+    """Every entry names an installed model, as app_label.model."""
+    from django.apps import apps
+
+    unknown = []
+    for label in plugin_settings.model_labels(value):
+        try:
+            apps.get_model(label)
+        except (LookupError, ValueError):
+            unknown.append(label)
+    if unknown:
+        raise forms.ValidationError(
+            _('Unknown object type: %(labels)s. Use app_label.model, such as dcim.device.'),
+            params={'labels': ', '.join(unknown)},
+        )
 
 
 def _valid_template(value):
