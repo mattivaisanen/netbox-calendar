@@ -7,7 +7,10 @@ transaction; they become one notice per event. A new event is
 "scheduled" even when its links are added after it; an event whose status
 becomes cancelled is "cancelled"; any other change to its time, title,
 type, status, recurrence, links or people is "changed". A journal entry on the event, and a task assigned to someone
-(who is told too), are "changed" as well.
+(who is told too), are "changed" as well. A notice about a journal entry
+names who wrote it and carries its text; an entry saved with
+`_calendar_quiet` set (the event page's "Don't send notification" box)
+tells nobody.
 
 Skipping, moving or bringing back one occurrence (OccurrenceChange) is
 "changed" too: the notice names the occurrence and the reason, and the
@@ -83,6 +86,13 @@ def _also():
     return _state.also
 
 
+def _journals():
+    """{event pk: journal_info()} of the newest journal entry waiting to be told."""
+    if not hasattr(_state, 'journals'):
+        _state.journals = {}
+    return _state.journals
+
+
 def _occurrences():
     """{event pk: occurrence_info()} of the occurrence changes waiting to be told."""
     if not hasattr(_state, 'occurrences'):
@@ -106,23 +116,28 @@ def _registered(pk):
     return any(getattr(item[1], 'calendar_event', None) == pk for item in connection.run_on_commit)
 
 
-def queue(pk, kind, occurrence=None, actor=None, changes=(), also=()):
+def queue(pk, kind, occurrence=None, actor=None, changes=(), also=(), journal=None):
     """
     Send notice `kind` about event `pk` when the transaction commits.
     `occurrence` (notifications.occurrence_info()) names one occurrence
     that changed; the last one in a transaction is told. `actor`, who
     made the change, defaults to the signed-in user. `changes` names what
     changed (notifications.CHANGE_LABELS), `also` more users to tell.
+    `journal` (notifications.journal_info()) is a new journal entry; the
+    last one in a transaction is told.
     """
     pending = _pending()
     registered = _registered(pk)
     # Without a waiting callback, anything left here is from a rolled back transaction.
     if not registered:
         _occurrences().pop(pk, None)
+        _journals().pop(pk, None)
         _changes().pop(pk, None)
         _also().pop(pk, None)
     if occurrence is not None:
         _occurrences()[pk] = occurrence
+    if journal is not None:
+        _journals()[pk] = journal
     _changes().setdefault(pk, set()).update(changes)
     _also().setdefault(pk, {}).update((user.pk, user) for user in also)
     current = pending.get(pk) if registered else None
@@ -138,6 +153,7 @@ def queue(pk, kind, occurrence=None, actor=None, changes=(), also=()):
 def _send(pk, actor):
     kind = _pending().pop(pk, None)
     occurrence = _occurrences().pop(pk, None)
+    journal = _journals().pop(pk, None)
     changes = _changes().pop(pk, set())
     also = list(_also().pop(pk, {}).values())
     if kind is None:
@@ -151,6 +167,7 @@ def _send(pk, actor):
         notifications.notify(
             event, kind, actor=actor, occurrence=occurrence if changed else None,
             changes=sorted(changes) if changed else (),
+            journal=journal if changed else None,
             # E-mail is for a new or cancelled event, and for changes to the calendar invite.
             email=not changed or bool(changes & set(notifications.INVITE_CHANGES)),
             # Whoever adds an event gets the invite too.
@@ -237,21 +254,34 @@ def task_saved(sender, instance, raw=False, **kwargs):
 
 @receiver(post_save, sender=JournalEntry)
 def journal_saved(sender, instance, created, raw=False, **kwargs):
-    """A new journal entry on an event: a Changed notice, to the bell only."""
-    if raw or not created or instance.assigned_object_type.model_class() is not Event:
+    """
+    A new journal entry on an event: a Changed notice, to the bell only,
+    naming who wrote it. Not for a quiet one (`_calendar_quiet`).
+    """
+    if raw or not created or getattr(instance, '_calendar_quiet', False):
+        return
+    if instance.assigned_object_type.model_class() is not Event:
         return
     if Event.objects.filter(pk=instance.assigned_object_id).exists():
-        queue(instance.assigned_object_id, NoticeChoices.CHANGED, changes={'journal'})
+        queue(
+            instance.assigned_object_id, NoticeChoices.CHANGED, changes={'journal'},
+            journal=notifications.journal_info(instance),
+        )
 
 
 def _journal(event, info, actor):
-    """A journal entry on the event saying what happened to the occurrence, and why."""
-    JournalEntry.objects.create(
+    """
+    A journal entry on the event saying what happened to the occurrence,
+    and why. Quiet: the occurrence notice says the same.
+    """
+    entry = JournalEntry(
         assigned_object=event, created_by=actor,
         kind=JournalEntryKindChoices.KIND_INFO if info['action'] == notifications.RESTORED
         else JournalEntryKindChoices.KIND_WARNING,
         comments=f"{info['text']}. Reason: {info['reason']}",
     )
+    entry._calendar_quiet = True
+    entry.save()
 
 
 @receiver(post_save, sender=OccurrenceChange)

@@ -120,7 +120,7 @@ Available in body templates as `{{ data.<field> }}` and in conditions:
 |---|---|
 | `message` | the ready message text, see [below](#the-message) |
 | `notice` | `reminder` (`scheduled`, `changed`, `cancelled`, `reminder`, `started`, `ended`) |
-| `event` | `Event reminder` |
+| `event` | `Event reminder`; `Journal entry added by <name>` when a new journal entry is all that changed |
 | `id`, `title` | `42`, `Replace line cards in agg-3` |
 | `display` | the event's name, same as `title` |
 | `detail` | one short line: `when`, plus `, by <name>` for a change someone made |
@@ -132,6 +132,7 @@ Available in body templates as `{{ data.<field> }}` and in conditions:
 | `recurrence` | `Every month on the 1st Wednesday`, or empty |
 | `reminder_minutes` | `120` for a reminder two hours ahead, else `null` |
 | `occurrence` | for one occurrence skipped, moved or brought back: `{"action": "moved", "original_start": "...", "start": "...", "end": "...", "reason": "...", "text": "..."}` (`action` is `skipped`, `moved` or `restored`), else `null` |
+| `journal` | for a new journal entry: `{"id": 12, "kind": "info", "text": "...", "by": {...}, "link": "..."}` (`text` cut to 1000 characters, `by` like `owner`), else `null` |
 | `link`, `url` | the event's full address (with `netbox_url`), and its path |
 | `objects_text` | what the event concerns, in words: `Device role: Access, and Location: Floor 2. Except: Location: Lab`. All objects are named here, as the webhook has no single reader; feeds, synced calendars and e-mail name only what their reader may view |
 | `objects` | included objects: `[{"type": "dcim.device", "id": 7, "name": "agg-3", "link": "..."}]` |
@@ -161,6 +162,8 @@ Direct e-mail has its own templates, see
 
 {% endif %}{% if reason %}Reason: {{ reason }}
 
+{% endif %}{% if journal %}{{ journal }}
+
 {% endif %}{% if objects %}Concerns: {{ objects }}
 
 {% endif %}{% if impact %}Impact: {{ impact }}
@@ -173,7 +176,9 @@ Direct e-mail has its own templates, see
 Variables: `notice` (*Event reminder*), `title`, `event_type`, `status`,
 `impact` (empty for none), `start`, `end`, `when`, `objects` (the
 objects in words, as `objects_text`), `owner`, `by`, `link`, `comment` (the description), and for one changed occurrence
-`occurrence` (what happened) and `reason`. The
+`occurrence` (what happened) and `reason`, and for a new journal entry
+`journal` (its text). When the entry is all that changed, `notice` is
+*Journal entry added by &lt;name&gt;*. The
 settings page refuses a template that does not render; one that fails
 later falls back to the default.
 

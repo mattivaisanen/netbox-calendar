@@ -13,6 +13,7 @@ from django.utils.translation import ngettext
 
 from core.models import ObjectType
 from dcim.models import Location, Region, Site, SiteGroup
+from extras.forms import JournalEntryForm
 from netbox.forms import (
     NetBoxModelBulkEditForm, NetBoxModelFilterSetForm, NetBoxModelForm, NetBoxModelImportForm,
 )
@@ -1870,6 +1871,18 @@ class ResolveForm(forms.Form):
             event=event, occurrence=event.start, kind=NoticeChoices.ENDED, offset=0,
         )
         return event
+
+
+class EventJournalForm(JournalEntryForm):
+    """
+    NetBox's journal entry form, as the event page shows it, with a box to
+    add the entry without telling anyone (signals.journal_saved()).
+    """
+    quiet = forms.BooleanField(
+        label=_("Don't send notification"),
+        required=False,
+        help_text=_('Add the entry without a notice to the bell, Event Rules or e-mail.'),
+    )
 
 
 class CalendarFilterForm(forms.Form):

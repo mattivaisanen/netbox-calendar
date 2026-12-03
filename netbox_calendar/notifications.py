@@ -228,6 +228,37 @@ def occurrence_info(change, action, reason=None):
     }
 
 
+#: A journal entry's text in a notice is cut to this many characters.
+JOURNAL_TEXT_LENGTH = 1000
+
+
+def journal_info(entry):
+    """A new journal entry on an event, as notice data."""
+    text = entry.comments or ''
+    if len(text) > JOURNAL_TEXT_LENGTH:
+        text = text[:JOURNAL_TEXT_LENGTH - 1].rstrip() + '\u2026'
+    return {
+        'id': entry.pk,
+        'kind': entry.kind,
+        'text': text,
+        'by': person(entry.created_by),
+        'link': ical.absolute_url(entry.get_absolute_url()),
+    }
+
+
+def notice_text(kind, changes=(), journal=None):
+    """
+    What the notice says happened: the event type's text ("Event changed"),
+    or "Journal entry added by <name>" when a journal entry is all that changed.
+    """
+    if journal is not None and set(changes) == {'journal'}:
+        name = (journal['by'] or {}).get('name')
+        if name:
+            return str(_('Journal entry added by {name}').format(name=name))
+        return str(_('Journal entry added'))
+    return str(EVENT_TYPES[kind][1])
+
+
 def occurrence_times(event, info):
     """(start, end) a notice about one occurrence is about: the new times of a moved one."""
     if info['action'] == MOVED:
@@ -236,17 +267,22 @@ def occurrence_times(event, info):
     return start, start + event.duration
 
 
-def event_data(event, kind, users, contacts, start, end, actor=None, offset=None, occurrence=None):
+def event_data(event, kind, users, contacts, start, end, actor=None, offset=None, occurrence=None,
+               changes=(), journal=None):
     """
     Everything a message about the notice needs, for Event Rules
     (conditions) and webhook body templates ({{ data.<key> }}).
-    `occurrence` is occurrence_info() for a notice about one occurrence.
+    `occurrence` is occurrence_info() for a notice about one occurrence,
+    `journal` journal_info() for one about a new journal entry.
     """
-    data, _context = _data_and_context(event, kind, users, contacts, start, end, actor, offset, occurrence)
+    data, _context = _data_and_context(
+        event, kind, users, contacts, start, end, actor, offset, occurrence, changes, journal,
+    )
     return data
 
 
-def _data_and_context(event, kind, users, contacts, start, end, actor, offset, occurrence):
+def _data_and_context(event, kind, users, contacts, start, end, actor, offset, occurrence,
+                      changes=(), journal=None):
     """event_data(), and the variables the message templates get (message_template.py)."""
     targets = Targets(event)
     objects = _linked_objects(event)
@@ -254,7 +290,7 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
     devices = list(affected_devices(event, targets).order_by('name')[:DEVICES_LISTED])
     vms = list(affected_vms(event, targets).order_by('name')[:DEVICES_LISTED])
     link = ical.absolute_url(event.get_absolute_url())
-    notice = str(EVENT_TYPES[kind][1])
+    notice = notice_text(kind, changes, journal)
     context = {
         'notice': notice,
         'title': event.title,
@@ -273,6 +309,7 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
         'comment': event.description,
         'occurrence': occurrence['text'] if occurrence else '',
         'reason': occurrence['reason'] if occurrence else '',
+        'journal': journal['text'] if journal else '',
     }
     emails = [user.email for user in users if user.email] + [email for _name, email in contacts]
     # One short line on top of the title, like netbox-change-approval's
@@ -297,6 +334,8 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
         'reminder_minutes': offset,
         # A skipped, moved or brought back occurrence, with the reason; None otherwise.
         'occurrence': occurrence,
+        # A new journal entry (text, kind, who wrote it); None otherwise.
+        'journal': journal,
         'link': link,
         'url': event.get_absolute_url(),
         # What the event concerns: in words, the included objects, the excluded ones and the affected devices and VMs.
@@ -319,7 +358,7 @@ def _data_and_context(event, kind, users, contacts, start, end, actor, offset, o
 
 
 def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrence=None,
-           changes=(), email=True, tell_actor=False, also=()):
+           changes=(), email=True, tell_actor=False, also=(), journal=None):
     """
     Send notice `kind` (a NoticeChoices value) about `event`, or about one
     occurrence of it (`start`, `end`), if its event type asks for it.
@@ -330,7 +369,8 @@ def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrenc
     `email` False leaves the e-mail out (the bell and Event Rules still
     run): e-mail is for what changes the calendar invite. `tell_actor`
     tells whoever made the change too, and `also` are more users to tell,
-    such as a task's new assignee.
+    such as a task's new assignee. `journal` is journal_info() of a new
+    journal entry.
     """
     if kind not in (event.event_type.notify_on or ()):
         return 0
@@ -344,7 +384,9 @@ def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrenc
         if user.pk not in known and user.is_active and (tell_actor or actor is None or user.pk != actor.pk):
             known.add(user.pk)
             users.append(user)
-    data, context = _data_and_context(event, kind, users, contacts, start, end, actor, offset, occurrence)
+    data, context = _data_and_context(
+        event, kind, users, contacts, start, end, actor, offset, occurrence, changes, journal,
+    )
     data['changes'] = [str(CHANGE_LABELS.get(name, name)) for name in changes]
     if users and on('notifications'):
         _bell(event, kind, users)
