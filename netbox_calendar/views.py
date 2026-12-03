@@ -22,7 +22,6 @@ from django.views.generic import View
 
 from dcim.models import Device
 from virtualization.models import VirtualMachine
-from extras.forms import JournalEntryForm
 from extras.models import JournalEntry
 from netbox.views import generic
 from utilities.htmx import htmx_partial
@@ -380,7 +379,7 @@ def journal_context(request, event):
         context['journal'] = entries.select_related('created_by').order_by('-created')[:JOURNAL_SHOWN]
         context['journal_total'] = entries.count()
     if request.user.has_perm('extras.add_journalentry'):
-        form = JournalEntryForm()
+        form = forms.EventJournalForm()
         # A short box; the user can drag it taller.
         form.fields['comments'].widget.attrs.update(rows=3, placeholder=_('Add a journal entry'))
         context['journal_form'] = form
@@ -874,7 +873,7 @@ class EventJournalView(ConditionalLoginRequiredMixin, View):
         data = request.POST.copy()
         data['assigned_object_type'] = ContentType.objects.get_for_model(Event).pk
         data['assigned_object_id'] = event.pk
-        form = JournalEntryForm(data)
+        form = forms.EventJournalForm(data)
         if not form.is_valid():
             for field, errors in form.errors.items():
                 label = form.fields[field].label if field in form.fields else ''
@@ -884,13 +883,18 @@ class EventJournalView(ConditionalLoginRequiredMixin, View):
         with transaction.atomic():
             entry = form.save(commit=False)
             entry.created_by = request.user
+            # "Don't send notification": signals.journal_saved() leaves it alone.
+            entry._calendar_quiet = form.cleaned_data['quiet']
             entry.save()
             form.save_m2m()
             # As in NetBox's edit views: undo the save if a permission constraint does not allow it.
             if not JournalEntry.objects.restrict(request.user, 'add').filter(pk=entry.pk).exists():
                 raise PermissionDenied(_('You may not add this journal entry.'))
 
-        messages.success(request, _('Added a journal entry.'))
+        if form.cleaned_data['quiet']:
+            messages.success(request, _('Added a journal entry without a notification.'))
+        else:
+            messages.success(request, _('Added a journal entry.'))
         return redirect(event.get_absolute_url())
 
 

@@ -21,6 +21,8 @@ in a sandbox. Variables:
 - occurrence: for a skipped, moved or brought back occurrence, what
   happened ("Occurrence of 4 Nov 2026 22:00 skipped"); empty otherwise
 - reason: why that occurrence was skipped, moved or brought back
+- journal: the text of a new journal entry; empty otherwise. When the
+  entry is all that changed, notice is "Journal entry added by <name>"
 
 Teams shows a single line break as a space, so the default puts a blank
 line between lines in the webhook message. E-mail keeps single breaks.
@@ -40,6 +42,7 @@ DEFAULT = (
     '{{ event_type }}, {{ when }}\n\n'
     '{% if occurrence %}{{ occurrence }}\n\n{% endif %}'
     '{% if reason %}Reason: {{ reason }}\n\n{% endif %}'
+    '{% if journal %}{{ journal }}\n\n{% endif %}'
     '{% if objects %}Concerns: {{ objects }}\n\n{% endif %}'
     '{% if impact %}Impact: {{ impact }}\n\n{% endif %}'
     '{% if by %}By: {{ by }}\n\n{% endif %}'
@@ -60,6 +63,7 @@ EMAIL_BODY = (
     '{% if by %}By: {{ by }}\n{% endif %}'
     '{% if occurrence %}\n{{ occurrence }}\n{% endif %}'
     '{% if reason %}Reason: {{ reason }}\n{% endif %}'
+    '{% if journal %}\n{{ journal }}\n{% endif %}'
     '{% if comment %}\n{{ comment }}\n{% endif %}'
     '\n'
     '{{ link }}'
@@ -70,7 +74,7 @@ SAMPLE = {
     'impact': 'Outage', 'start': '4 Nov 2026 22:00', 'end': '4 Nov 2026 23:30',
     'when': '4 Nov 2026 22:00 - 23:30', 'objects': 'core1, core2', 'owner': 'Alex Admin', 'by': '',
     'link': 'https://netbox.example.com/plugins/calendar/events/7/', 'comment': '',
-    'occurrence': '', 'reason': '',
+    'occurrence': '', 'reason': '', 'journal': '',
 }
 
 

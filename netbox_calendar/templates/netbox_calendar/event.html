@@ -387,6 +387,10 @@
               <div class="d-flex gap-2 align-items-center mt-2">
                 <label class="visually-hidden" for="{{ journal_form.kind.id_for_label }}">{{ journal_form.kind.label }}</label>
                 <div class="flex-grow-1">{{ journal_form.kind }}</div>
+                <div class="form-check mb-0 text-nowrap" title="{{ journal_form.quiet.help_text }}">
+                  <input type="checkbox" class="form-check-input" name="{{ journal_form.quiet.html_name }}" id="{{ journal_form.quiet.id_for_label }}">
+                  <label class="form-check-label" for="{{ journal_form.quiet.id_for_label }}">{{ journal_form.quiet.label }}</label>
+                </div>
                 <button type="submit" class="btn btn-primary text-nowrap">{% trans "Add Entry" %}</button>
               </div>
             </form>

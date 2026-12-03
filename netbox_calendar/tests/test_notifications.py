@@ -80,9 +80,24 @@ class EditNoticeTests(TestCase):
             EventTask.objects.create(event=event, title='Back up', assignee=helper)
             commit()
             self.assertEqual(notify.call_args.kwargs['also'], [helper])
-            JournalEntry.objects.create(assigned_object=event, comments='Vendor confirmed')
+            JournalEntry.objects.create(assigned_object=event, created_by=helper, comments='Vendor confirmed')
             commit()
             self.assertEqual(notify.call_args.kwargs['changes'], ['journal'])
+            journal = notify.call_args.kwargs['journal']
+            self.assertEqual(journal['text'], 'Vendor confirmed')
+            # The notice names who wrote it, and the message carries the text.
+            data = notifications.event_data(
+                event, NoticeChoices.CHANGED, [], [], event.start, event.end, changes=['journal'], journal=journal,
+            )
+            self.assertEqual(data['event'], f'Journal entry added by {display_name(helper)}')
+            self.assertIn('Vendor confirmed', data['message'])
+            # A quiet entry ("Don't send notification") tells nobody.
+            calls = notify.call_count
+            entry = JournalEntry(assigned_object=event, comments='Just a note')
+            entry._calendar_quiet = True
+            entry.save()
+            commit()
+            self.assertEqual(notify.call_count, calls)
 
         # Scheduled reaches whoever added the event too; a Changed without e-mail sends none.
         event.event_type.send_email = True

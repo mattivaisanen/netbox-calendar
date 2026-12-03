@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Journal entries: a notice about a new entry says *Journal entry added
+  by &lt;name&gt;* instead of *Event changed*, and carries the entry's
+  text (`journal` in Event Rule data and message templates). The event
+  page's journal form has a **Don't send notification** box. Journal
+  entries the plugin writes for skipped or moved occurrences no longer
+  add a second change to the occurrence notice.
+
 - Ongoing events that have started are saved as *In progress*, not
   *Planned* or *Confirmed*. `migrate` fixes ones saved before.
 

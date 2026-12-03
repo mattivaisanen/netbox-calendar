@@ -290,6 +290,12 @@ entry needs NetBox's *add journal entry* permission, not edit rights on the
 event. The **Journal** tab lists every entry and is where entries are
 edited or deleted.
 
+A new entry sends a *Changed* notice that names who wrote it and carries
+the text (see [Notifications](notifications.md)). Tick **Don't send
+notification** next to **Add Entry** to add a note without telling
+anyone. Entries added on the Journal tab or through the REST API always
+notify.
+
 The event's **Comments** field is a fixed description, set in the edit
 form and sent as the event text in calendar feeds. Its panel shows only
 when it has text.
