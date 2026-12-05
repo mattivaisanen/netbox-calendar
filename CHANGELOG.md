@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Events card on object pages moved to the left column and uses
+  NetBox's own card style: header buttons (**View all**, **Schedule**),
+  a table of events, *None* when empty.
+
 - Journal entries: a notice about a new entry says *Journal entry added
   by &lt;name&gt;* instead of *Event changed*, and carries the entry's
   text (`journal` in Event Rule data and message templates). The event
