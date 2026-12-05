@@ -1,7 +1,7 @@
 """
 What the plugin adds to other NetBox pages:
 
-- an "Events" card on the page of an object (running and upcoming
+- an "Events" card in the left column of an object page (running and upcoming
   events), with a button to schedule a new one for it; on a region, site
   group, site or location page it also lists the events happening there
   (see lookup.where_q()). Only on the object types in the card_models
@@ -82,7 +82,7 @@ class ObjectEvents(PluginTemplateExtension):
 
         return _memo(request, ('entries', obj._meta.label_lower, obj.pk), compute)
 
-    def right_page(self):
+    def left_page(self):
         entries = self._entries()
         if entries is None:
             return ''
