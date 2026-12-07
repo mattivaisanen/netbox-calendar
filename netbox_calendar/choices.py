@@ -51,3 +51,36 @@ class NoticeChoices(ChoiceSet):
         (STARTED, _('Started')),
         (ENDED, _('Ended')),
     )
+
+
+class IntervalUnitChoices(ChoiceSet):
+    """The unit of a compliance rule's interval (ComplianceRule.unit)."""
+    DAYS = 'days'
+    WEEKS = 'weeks'
+    MONTHS = 'months'
+    YEARS = 'years'
+
+    CHOICES = (
+        (DAYS, _('Days')),
+        (WEEKS, _('Weeks')),
+        (MONTHS, _('Months')),
+        (YEARS, _('Years')),
+    )
+
+
+class ComplianceStatusChoices(ChoiceSet):
+    """Where one object stands against a compliance rule (compliance.py)."""
+    MISSING = 'missing'
+    DUE = 'due'
+    PLANNED = 'planned'
+    OK = 'ok'
+
+    CHOICES = (
+        (MISSING, _('Not compliant'), 'red'),
+        (DUE, _('Due soon'), 'yellow'),
+        (PLANNED, _('Planned'), 'blue'),
+        (OK, _('Compliant'), 'green'),
+    )
+
+    #: Statuses that are told about (once per object, when it gets there).
+    NOTIFY = (MISSING, DUE)

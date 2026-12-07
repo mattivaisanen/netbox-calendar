@@ -11,10 +11,10 @@ from tenancy.api.serializers import ContactSerializer
 from users.api.serializers import GroupSerializer, UserSerializer
 
 from .. import recurrence
-from ..choices import EventStatusChoices, ImpactChoices, NoticeChoices
+from ..choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices
 from ..lookup import EXCLUDABLE, linkable_types
 from ..models import (
-    Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+    ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
 )
 
 
@@ -200,3 +200,43 @@ class TaskCompletionSerializer(ChangeLogMessageSerializer, ValidatedModelSeriali
             if task.event.rrule and not recurrence.is_occurrence(task.event, occurrence):
                 raise serializers.ValidationError({'occurrence': 'The event has no occurrence at this time.'})
         return super().validate(data)
+
+
+class ComplianceRuleSerializer(NetBoxModelSerializer):
+    """A compliance rule. Which objects it covers: compliance-rule-objects."""
+    event_types = SerializedPKRelatedField(
+        queryset=EventType.objects.all(), serializer=EventTypeSerializer, nested=True, many=True,
+    )
+    unit = ChoiceField(choices=IntervalUnitChoices, required=False)
+    notify_group = GroupSerializer(nested=True, required=False, allow_null=True)
+    notify_users = SerializedPKRelatedField(
+        queryset=UserSerializer.Meta.model.objects.all(), serializer=UserSerializer, nested=True, many=True,
+        required=False,
+    )
+
+    class Meta:
+        model = ComplianceRule
+        fields = (
+            'id', 'url', 'display_url', 'display', 'name', 'description', 'enabled', 'event_types', 'every', 'unit',
+            'warn_days', 'notify_group', 'notify_users', 'states', 'checked', 'comments', 'tags', 'custom_fields',
+            'created', 'last_updated',
+        )
+        read_only_fields = ('states', 'checked')
+        brief_fields = ('id', 'url', 'display', 'name', 'description')
+
+
+class ComplianceRuleObjectSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
+    """A compliance rule's link to one NetBox object, checked like an event's."""
+    rule = ComplianceRuleSerializer(nested=True)
+    object_type = ContentTypeField(queryset=linkable_object_types())
+    object = GFKSerializerField(read_only=True)
+
+    class Meta:
+        model = ComplianceRuleObject
+        fields = ('id', 'url', 'display', 'rule', 'object_type', 'object_id', 'object', 'object_repr', 'exclude',
+                  'created', 'last_updated')
+        read_only_fields = ('object_repr',)
+        brief_fields = ('id', 'url', 'display', 'rule', 'object_type', 'object_id', 'exclude')
+
+    # The same checks as an event's link: the object exists, the caller may see it, it may be excluded.
+    validate = EventObjectSerializer.validate

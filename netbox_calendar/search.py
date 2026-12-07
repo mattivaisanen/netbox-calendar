@@ -1,6 +1,6 @@
 from netbox.search import SearchIndex
 
-from .models import Event, EventType
+from .models import ComplianceRule, Event, EventType
 
 
 class EventIndex(SearchIndex):
@@ -21,4 +21,13 @@ class EventTypeIndex(SearchIndex):
     )
 
 
-indexes = (EventIndex, EventTypeIndex)
+class ComplianceRuleIndex(SearchIndex):
+    model = ComplianceRule
+    fields = (
+        ('name', 100),
+        ('description', 500),
+        ('comments', 5000),
+    )
+
+
+indexes = (EventIndex, EventTypeIndex, ComplianceRuleIndex)

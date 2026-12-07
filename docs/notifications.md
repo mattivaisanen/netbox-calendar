@@ -65,6 +65,23 @@ Contacts, and people on the event added as contacts, have no NetBox
 account. They get direct e-mail, and they are in the Event Rule data for
 webhooks to reach them.
 
+## Compliance rules
+
+A [compliance rule](usage.md#compliance-rules) sends its own notice, not
+tied to an event type. The hourly check sends one per rule when objects
+newly become *Due soon* or *Not compliant*:
+
+- the **bell** for the rule's *Notify users* and the members of its
+  *Notify group* (with the `notifications` setting on), linking to the
+  rule;
+- **Event Rules** with the NetBox event type *Compliance rule not met*
+  (`netbox_calendar.compliance`), on the object type *Compliance Rule*.
+  The data has `message`, `rule` (`id`, `name`, `url`) and `objects`, one
+  per object told about, with `name`, `type`, `id`, `url`, `status`
+  (`due` or `missing`), `last` and `due` (dates, or null).
+
+There is no direct e-mail for compliance; use an Event Rule to send one.
+
 ## Event Rules and webhooks
 
 Use NetBox's Event Rules to send notices anywhere: a chat channel, a

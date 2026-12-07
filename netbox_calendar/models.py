@@ -8,6 +8,8 @@ on an event, with a role), OccurrenceChange (one occurrence of a series
 skipped or moved, with a reason), EventTask (one step of an event's
 checklist) and TaskCompletion (a task ticked off for one occurrence) are
 change-logged, their entries shown under the event.
+ComplianceRule (objects that must have an event of a type every so
+often) and its links, ComplianceRuleObject, read like an event's.
 FeedToken, SentNotice and PluginSetting are plain bookkeeping, and so are
 CalendarConnection and SyncedEvent (a user's link to an outside calendar
 and what was pushed there; see sync/).
@@ -15,6 +17,7 @@ and what was pushed there; see sync/).
 import hashlib
 from datetime import datetime, time, timedelta
 
+from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.postgres.fields import ArrayField
@@ -28,7 +31,9 @@ from netbox.models import ChangeLoggedModel, NetBoxModel
 from utilities.fields import ColorField
 
 from . import recurrence
-from .choices import EventStatusChoices, ImpactChoices, NoticeChoices
+from .choices import (
+    ComplianceStatusChoices, EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices,
+)
 
 
 def display_name(user):
@@ -779,6 +784,153 @@ class TaskCompletion(ChangeLoggedModel):
         # Listed in the event's change log: who ticked what, and when.
         objectchange = super().to_objectchange(action)
         objectchange.related_object = self.task.event
+        return objectchange
+
+
+#
+# Compliance rules
+#
+
+class ComplianceRule(NetBoxModel):
+    """
+    "Devices with role IP Camera must have an Upgrade event every year."
+    Which devices and VMs a rule covers is read from its links exactly as an
+    event's are (lookup.Targets); which events count and the interval are
+    here. compliance.py works out where each object stands.
+    """
+    name = models.CharField(verbose_name=_('name'), max_length=100, unique=True)
+    description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
+    enabled = models.BooleanField(
+        verbose_name=_('enabled'), default=True,
+        help_text=_('Checked by the background job, which notifies when objects fall out of compliance.'),
+    )
+    event_types = models.ManyToManyField(
+        to=EventType, verbose_name=_('event types'), related_name='compliance_rules',
+        help_text=_('An event of any of these types counts.'),
+    )
+    every = models.PositiveSmallIntegerField(verbose_name=_('every'), default=1)
+    unit = models.CharField(
+        verbose_name=_('unit'), max_length=10, choices=IntervalUnitChoices, default=IntervalUnitChoices.YEARS,
+    )
+    warn_days = models.PositiveSmallIntegerField(
+        verbose_name=_('warn days'), default=30,
+        help_text=_('An object is "Due soon" this many days before it falls out of compliance, '
+                    'unless an event is already planned. 0: no warning.'),
+    )
+    notify_group = models.ForeignKey(
+        to='users.Group', verbose_name=_('notify group'), on_delete=models.SET_NULL,
+        related_name='+', blank=True, null=True,
+    )
+    notify_users = models.ManyToManyField(
+        to=settings.AUTH_USER_MODEL, verbose_name=_('notify users'), related_name='+', blank=True,
+    )
+    comments = models.TextField(verbose_name=_('comments'), blank=True)
+
+    # Kept by the background job, not edited: each object's status at the
+    # last check ({"<content type>:<pk>": status}), so it notifies only about
+    # objects whose status got worse, and the list can show counts.
+    states = models.JSONField(default=dict, blank=True, editable=False)
+    checked = models.DateTimeField(null=True, blank=True, editable=False)
+
+    # A rule has no "objects by filter" (lookup.Targets reads these from events).
+    filter_object_type_id = None
+    filter_object_type = None
+
+    clone_fields = ('every', 'unit', 'warn_days', 'notify_group', 'enabled')
+
+    class Meta:
+        ordering = ('name',)
+        verbose_name = _('compliance rule')
+        verbose_name_plural = _('compliance rules')
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse('plugins:netbox_calendar:compliancerule', args=[self.pk])
+
+    @property
+    def interval(self):
+        """The interval as a relativedelta (a month is a calendar month)."""
+        return relativedelta(**{self.unit: self.every})
+
+    @property
+    def interval_text(self):
+        """"every year", "every 2 years"."""
+        names = {
+            IntervalUnitChoices.DAYS: (_('day'), _('days')),
+            IntervalUnitChoices.WEEKS: (_('week'), _('weeks')),
+            IntervalUnitChoices.MONTHS: (_('month'), _('months')),
+            IntervalUnitChoices.YEARS: (_('year'), _('years')),
+        }
+        one, many = names.get(self.unit, (self.unit, self.unit))
+        if self.every == 1:
+            return _('every {unit}').format(unit=one)
+        return _('every {count} {unit}').format(count=self.every, unit=many)
+
+    def count(self, status):
+        """How many objects had `status` at the last check."""
+        return sum(1 for value in (self.states or {}).values() if value == status)
+
+    # For the rules table and templates.
+    @property
+    def count_missing(self):
+        return self.count(ComplianceStatusChoices.MISSING)
+
+    @property
+    def count_due(self):
+        return self.count(ComplianceStatusChoices.DUE)
+
+    @property
+    def object_count(self):
+        return len(self.states or {}) if self.checked else None
+
+
+class ComplianceRuleObject(ChangeLoggedModel):
+    """
+    A compliance rule's link to a NetBox object, read like an event's link
+    (EventObject): criteria pick devices and VMs, excluded links take them out.
+    """
+    rule = models.ForeignKey(to=ComplianceRule, on_delete=models.CASCADE, related_name='links')
+    object_type = models.ForeignKey(to='contenttypes.ContentType', on_delete=models.CASCADE, related_name='+')
+    object_id = models.PositiveBigIntegerField()
+    object = GenericForeignKey(ct_field='object_type', fk_field='object_id')
+    object_repr = models.CharField(max_length=200, blank=True)
+    exclude = models.BooleanField(verbose_name=_('exclude'), default=False)
+
+    class Meta:
+        ordering = ('rule', 'exclude', 'object_type', 'object_repr')
+        verbose_name = _('compliance rule object')
+        verbose_name_plural = _('compliance rule objects')
+        constraints = (
+            models.UniqueConstraint(
+                fields=('rule', 'object_type', 'object_id'), name='netbox_calendar_rule_link_unique',
+            ),
+        )
+
+    def __str__(self):
+        name = self.object_repr or self.object_id
+        return f'{self.rule}: not {name}' if self.exclude else f'{self.rule}: {name}'
+
+    def clean(self):
+        super().clean()
+        from .lookup import EXCLUDABLE  # Not at the top: lookup imports this module.
+        if self.exclude and self.object_type_id and \
+                f'{self.object_type.app_label}.{self.object_type.model}' not in EXCLUDABLE:
+            raise ValidationError({'exclude': _('Only devices, VMs and what groups them can be excluded.')})
+
+    def get_absolute_url(self):
+        return self.rule.get_absolute_url()
+
+    def save(self, *args, **kwargs):
+        if self.object is not None:
+            self.object_repr = str(self.object)[:200]
+        super().save(*args, **kwargs)
+
+    def to_objectchange(self, action):
+        # Listed in the rule's change log.
+        objectchange = super().to_objectchange(action)
+        objectchange.related_object = self.rule
         return objectchange
 
 

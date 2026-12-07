@@ -12,6 +12,9 @@ flood anyone with old news.
 The second, hourly: a full push to every connected outside calendar
 (sync/engine.py), which catches what the push after each save missed and
 moves the window of rules sent as single events.
+
+The third, hourly: compliance rules (compliance.py), notifying about
+objects that newly fall out of compliance or become due soon.
 """
 import logging
 import uuid
@@ -210,5 +213,17 @@ class CalendarSyncJob(JobRunner):
         self.logger.info(f'Synced {count} calendar connection(s).')
 
 
+@system_job(interval=60)
+class ComplianceJob(JobRunner):
+    class Meta:
+        name = 'Calendar compliance rules'
+
+    def run(self, *args, **kwargs):
+        from .compliance import run_checks
+
+        count = run_checks()
+        self.logger.info(f'{count} object(s) newly out of compliance or due soon.')
+
+
 #: The registered system jobs, for watchdog.py.
-SYSTEM_JOBS = [CalendarNoticesJob, CalendarSyncJob]
+SYSTEM_JOBS = [CalendarNoticesJob, CalendarSyncJob, ComplianceJob]

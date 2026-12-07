@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Compliance rules** (Calendar → Compliance Rules): devices and VMs
+  picked like an event's objects must have an event of a type every so
+  often, such as an Upgrade every year for every IP camera. The rule's
+  page lists each object as *Compliant*, *Due soon*, *Planned* or *Not
+  compliant*, with its last, due and next dates and a button to schedule
+  the missing events. An hourly job notifies the rule's users and group
+  (bell and the new *Compliance rule not met* Event Rule trigger) when
+  objects fall behind. REST API: `compliance-rules/`,
+  `compliance-rule-objects/`. Run `migrate`.
+
 - The Events card on object pages moved to the left column and uses
   NetBox's own card style: header buttons (**View all**, **Schedule**),
   a table of events, *None* when empty.
