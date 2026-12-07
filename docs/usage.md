@@ -170,7 +170,7 @@ the **Objects** card shows the rule in words.
 ### On object pages
 
 Device, virtual machine, rack, circuit, site and location pages have an
-**Events** card with the object's running and upcoming events, and a
+**Events** card in the left column with the object's running and upcoming events, and a
 banner while one runs. A site or location card also lists the events
 happening there (see [Where](#where)). The `card_models` setting picks
 these object types; add others, such as `dcim.interface` or
