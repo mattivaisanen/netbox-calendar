@@ -10,7 +10,7 @@ from users.models import Group
 
 from .choices import EventStatusChoices, ImpactChoices
 from .lookup import where_q
-from .models import Event, EventRole, EventType, end_q, ended_ids, involving
+from .models import ComplianceRule, Event, EventRole, EventType, end_q, ended_ids, involving
 
 User = get_user_model()
 
@@ -144,3 +144,25 @@ class EventFilterSet(NetBoxModelFilterSet):
         if self.data.get('object_type'):
             return queryset
         return queryset.filter(links__object_id=value, links__exclude=False).distinct()
+
+
+class ComplianceRuleFilterSet(NetBoxModelFilterSet):
+    event_type_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='event_types', queryset=EventType.objects.all(), label=_('Event type (ID)'),
+    )
+    event_type = django_filters.ModelMultipleChoiceFilter(
+        field_name='event_types__slug', queryset=EventType.objects.all(), to_field_name='slug',
+        label=_('Event type (slug)'),
+    )
+    notify_group_id = django_filters.ModelMultipleChoiceFilter(
+        field_name='notify_group', queryset=Group.objects.all(), label=_('Notify group (ID)'),
+    )
+
+    class Meta:
+        model = ComplianceRule
+        fields = ('id', 'name', 'enabled', 'every', 'unit', 'warn_days')
+
+    def search(self, queryset, name, value):
+        if not value.strip():
+            return queryset
+        return queryset.filter(Q(name__icontains=value) | Q(description__icontains=value))

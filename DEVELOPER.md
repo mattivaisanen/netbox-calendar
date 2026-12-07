@@ -26,7 +26,8 @@ events repeat, how notices are sent or who may edit.
 | `lookup.py` | The targeting rule. `Targets` sorts an event's links into criteria, picked and excluded objects; `concerns()` checks one object, `affected_devices()` builds the same rule as one device query, `events_for_object()` and `describe()` build on them. Also the scope roll-up (`scopes()`), events by filter, and where an event happens (`where_q()`, `events_at()`: places around or inside each other match; never adds devices). |
 | `permissions.py` | The edit rule: owner, editing role, superuser or the `manage` action. `editable()` narrows a queryset, `can_edit()` checks one event. |
 | `signals.py` | Edit notices (scheduled, changed, cancelled), collected per transaction and sent on commit. |
-| `jobs.py` | The five-minute system job: automatic status, reminders, start and end notices, each sent once (`SentNotice`). |
+| `jobs.py` | The five-minute system job: automatic status, reminders, start and end notices, each sent once (`SentNotice`). The hourly sync and compliance jobs. |
+| `compliance.py` | Compliance rules: `check()` gives each device and VM a rule covers its last and next occurrence and a status; `run_checks()` (hourly job) keeps the statuses on the rule and notifies about objects that got worse. |
 | `watchdog.py` | Middleware that queues the system jobs again when Redis lost their schedule. |
 | `event_types.py` | The plugin's NetBox event types, registered on import (before NetBox builds the Event Rule form). |
 | `notifications.py` | Recipients, the event data, and the three channels: bell, Event Rules, direct e-mail. |
@@ -239,6 +240,26 @@ means "no objects".
 **Result**, under the rows, is loaded from `EventTargetsPreviewView` when a
 field changes. It builds `Targets(event, objects)` for an unsaved event, so
 it reads the same rule as `concerns()` and `affected_devices()`.
+
+## Compliance rules
+
+`ComplianceRule` has links (`ComplianceRuleObject`) shaped like an
+event's, and `filter_object_type_id = None`, so `Targets(rule)`,
+`affected_devices()` and `affected_vms()` read it as they read an event.
+The form reuses `TargetFieldsMixin` and `inc/event_form.html`;
+`save_targets()` writes through `<owner>.links`, so it serves both.
+
+`check()` loads the events of the rule's types (not cancelled) that start
+before one interval from now, takes their occurrences from two intervals
+back to one ahead, and asks `affected_devices()` / `affected_vms()` of each
+event which of the rule's objects it covers (two queries per event). The
+status rules are in the module docstring.
+
+`run_checks()` compares each object's status with `ComplianceRule.states`
+(`"<content type id>:<pk>": status`, written with `update()` so no change
+log) and notifies only about objects whose status became `due` or
+`missing` since. The rule page calls `check()` live and never touches
+`states`.
 
 ## Migrations
 

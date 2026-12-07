@@ -39,4 +39,6 @@ urlpatterns = [
     path('event-types/<int:pk>/', include(get_model_urls('netbox_calendar', 'eventtype'))),
     path('event-roles/', include(get_model_urls('netbox_calendar', 'eventrole', detail=False))),
     path('event-roles/<int:pk>/', include(get_model_urls('netbox_calendar', 'eventrole'))),
+    path('compliance-rules/', include(get_model_urls('netbox_calendar', 'compliancerule', detail=False))),
+    path('compliance-rules/<int:pk>/', include(get_model_urls('netbox_calendar', 'compliancerule'))),
 ]

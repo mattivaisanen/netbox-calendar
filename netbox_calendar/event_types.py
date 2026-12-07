@@ -28,6 +28,10 @@ EVENT_TYPES = {
 SYNC_FAILED = 'netbox_calendar.sync_failed'
 SYNC_FAILED_TEXT = _('Calendar sync needs attention')
 
+#: Told when objects fall out of a compliance rule (compliance.py).
+COMPLIANCE = 'netbox_calendar.compliance'
+COMPLIANCE_TEXT = _('Compliance rule not met')
+
 
 class TranslatedEventType(EventType):
     """
@@ -55,3 +59,5 @@ def register():
             TranslatedEventType(name, text, kind=kind).register()
     if SYNC_FAILED not in registry['event_types']:
         TranslatedEventType(SYNC_FAILED, SYNC_FAILED_TEXT, kind='danger').register()
+    if COMPLIANCE not in registry['event_types']:
+        TranslatedEventType(COMPLIANCE, COMPLIANCE_TEXT, kind='warning').register()

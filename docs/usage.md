@@ -343,6 +343,47 @@ invite, so nobody gets a block of days in their calendar. Once resolved,
 the event is in feeds and synced calendars like any other. The event's own
 **Add to Calendar** download still works, ending with today.
 
+## Compliance rules
+
+A compliance rule says that a set of devices and VMs must have an event
+of a given type every so often. Calendar → **Compliance Rules** → **Add**:
+
+- **Event types**: which events count. Any of the types picked.
+- **Every** and **Unit**: how often, such as 1 year or 6 months.
+- **Warn days**: how long before the due date an object shows as *Due
+  soon*. 0 turns the warning off.
+- **Objects**: the same rows as on an event (see [Objects](#objects)).
+  Rules check devices and VMs; other objects in the rows are ignored.
+- **Notify group** and **Notify users**: who is told.
+
+An event counts for an object when it concerns that object by the same
+rule the Events card uses. Cancelled events and skipped occurrences do not
+count. An occurrence counts from its start, so an upgrade in progress
+already counts.
+
+Each object gets one status:
+
+| Status | Meaning |
+|---|---|
+| Compliant | The last event was less than the interval ago, and either the due date is not close or the next event is planned before it. |
+| Due soon | The due date is within the warn days and nothing is planned before it. |
+| Planned | No recent event (or never one), but one is planned. The due date shows red when it has passed. |
+| Not compliant | No recent event and nothing planned. |
+
+The rule's page works the statuses out when it is opened, worst first,
+with buttons to show one status. The calendar button on a row opens the
+event form filled in for that object; **Schedule for N objects** in the
+card header does the same for every object that is *Due soon* or *Not
+compliant*.
+
+A background job checks enabled rules every hour. When objects become *Due
+soon* or *Not compliant*, the rule's users and group get one bell
+notification listing them, and Event Rules get the *Compliance rule not
+met* event (see [notifications.md](notifications.md#compliance-rules)).
+An object is told about once per status, so it is told again only if it
+recovers and falls behind again. The counts in the rules list are from
+the last check.
+
 ## Status
 
 Single events move to *In progress* at their start and *Done* at their end
@@ -418,6 +459,8 @@ Under `/api/plugins/calendar/`:
 | `task-completions/` | Ticked tasks (`task`, `occurrence`: the original start of the occurrence for a repeating event, empty for a one-off). `done_by` is the API user. Deleting unticks. |
 | `occurrence-changes/` | Skipped or moved occurrences (`event`, `original_start`, `start`, `end`, `reason`). No `start` and `end`: skipped. Deleting brings the occurrence back and needs a `changelog_message` as the reason. |
 | `event-types/`, `event-roles/` | Types and roles. |
+| `compliance-rules/` | Compliance rules. `states` (each object's status at the last check, by `<content type id>:<id>`) and `checked` are read only. |
+| `compliance-rule-objects/` | The objects of a compliance rule (`rule`, `object_type`, `object_id`, `exclude`), as on events. |
 
 Event responses include the recurrence in words, the linked objects and
 the changed occurrences.

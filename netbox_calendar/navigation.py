@@ -32,6 +32,19 @@ menu = PluginMenu(
                 ),
             ),
             PluginMenuItem(
+                link='plugins:netbox_calendar:compliancerule_list',
+                link_text=_('Compliance Rules'),
+                permissions=['netbox_calendar.view_compliancerule'],
+                buttons=(
+                    PluginMenuButton(
+                        link='plugins:netbox_calendar:compliancerule_add',
+                        title=_('Add'),
+                        icon_class='mdi mdi-plus-thick',
+                        permissions=['netbox_calendar.add_compliancerule'],
+                    ),
+                ),
+            ),
+            PluginMenuItem(
                 link='plugins:netbox_calendar:my_feed',
                 link_text=_('Calendar Feed'),
                 permissions=['netbox_calendar.view_event'],

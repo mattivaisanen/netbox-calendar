@@ -9,7 +9,7 @@ from netbox.api.viewsets import NetBoxModelViewSet
 
 from .. import filtersets
 from ..models import (
-    Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+    ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
 )
 from ..permissions import can_edit, editable
 from . import serializers
@@ -136,3 +136,17 @@ class TaskCompletionViewSet(NetBoxModelViewSet):
     def perform_update(self, serializer):
         self._check(serializer)
         super().perform_update(serializer)
+
+
+class ComplianceRuleViewSet(NetBoxModelViewSet):
+    queryset = ComplianceRule.objects.select_related('notify_group').prefetch_related(
+        'event_types', 'notify_users', 'tags',
+    )
+    serializer_class = serializers.ComplianceRuleSerializer
+    filterset_class = filtersets.ComplianceRuleFilterSet
+
+
+class ComplianceRuleObjectViewSet(NetBoxModelViewSet):
+    queryset = ComplianceRuleObject.objects.select_related('rule', 'object_type')
+    serializer_class = serializers.ComplianceRuleObjectSerializer
+    filterset_fields = ('rule', 'object_type', 'object_id')

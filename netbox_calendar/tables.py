@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 from netbox.tables import NetBoxTable, columns
 
-from .models import Event, EventRole, EventType
+from .models import ComplianceRule, Event, EventRole, EventType
 
 
 class EventTypeTable(NetBoxTable):
@@ -126,3 +126,33 @@ class EventTable(NetBoxTable):
 
     def render_recurrence(self, value, record):
         return record.recurrence_text()
+
+
+class ComplianceRuleTable(NetBoxTable):
+    name = tables.Column(linkify=True)
+    enabled = columns.BooleanColumn()
+    event_types = columns.ManyToManyColumn(linkify_item=True, verbose_name=_('Event types'))
+    interval = tables.Column(accessor='interval_text', orderable=False, verbose_name=_('Interval'))
+    # Counts from the last background check (ComplianceRule.states).
+    not_compliant = tables.TemplateColumn(
+        template_code='{% with count=record.count_missing %}{% if count %}<span class="badge text-bg-red">{{ count }}'
+                      '</span>{% else %}{{ count }}{% endif %}{% endwith %}',
+        orderable=False, verbose_name=_('Not compliant'),
+    )
+    due_soon = tables.TemplateColumn(
+        template_code='{% with count=record.count_due %}{% if count %}<span class="badge text-bg-yellow">{{ count }}'
+                      '</span>{% else %}{{ count }}{% endif %}{% endwith %}',
+        orderable=False, verbose_name=_('Due soon'),
+    )
+    objects = tables.Column(accessor='object_count', orderable=False, verbose_name=_('Objects'))
+    checked = columns.DateTimeColumn(verbose_name=_('Checked'))
+    notify_group = tables.Column(linkify=True)
+    tags = columns.TagColumn(url_name='plugins:netbox_calendar:compliancerule_list')
+
+    class Meta(NetBoxTable.Meta):
+        model = ComplianceRule
+        fields = (
+            'pk', 'id', 'name', 'enabled', 'event_types', 'interval', 'warn_days', 'objects', 'not_compliant',
+            'due_soon', 'checked', 'notify_group', 'description', 'tags', 'created', 'last_updated',
+        )
+        default_columns = ('pk', 'name', 'enabled', 'event_types', 'interval', 'objects', 'not_compliant', 'due_soon')

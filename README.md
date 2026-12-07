@@ -42,6 +42,9 @@ Outlook or any other calendar app.
 - Place an event at regions, sites or locations without making any device
   part of it.
 - Schedule one event for many objects at once from any object list.
+- Compliance rules: require an event of a type every so often for a set of
+  devices and VMs (for example, every camera gets an upgrade once a year),
+  see which ones are late, and get notified when one falls behind.
 - Personal iCal feed for Outlook, Google Calendar and phones, and an `.ics`
   download per event.
 - Calendar sync: each user connects their own Outlook, Google Calendar or
