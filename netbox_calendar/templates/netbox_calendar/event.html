@@ -429,7 +429,7 @@
             <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-flex gap-2">
               {% csrf_token %}
               <input type="text" name="names" class="form-control" required
-                     placeholder="{% trans 'Not in NetBox, such as legacy-backup01 (commas for several)' %}"
+                     placeholder="{% trans 'Name of something not in NetBox (comma-separated)' %}"
                      aria-label="{% trans 'Other affected' %}">
               <button type="submit" class="btn btn-primary text-nowrap">{% trans "Add" %}</button>
             </form>

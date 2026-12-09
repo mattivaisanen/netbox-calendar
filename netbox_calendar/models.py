@@ -213,7 +213,7 @@ class Event(NetBoxModel):
     # Things the event affects that are not in NetBox, by name only.
     other_affected = ArrayField(
         base_field=models.CharField(max_length=100), verbose_name=_('other affected'), blank=True, default=list,
-        help_text=_('Names of things not in NetBox, such as legacy-backup01.'),
+        help_text=_('Names of things not in NetBox.'),
     )
 
     rrule = models.CharField(

@@ -6,7 +6,7 @@
   object descriptions wrap inside their cards instead of running past the
   edge. Descriptions show in full on more lines rather than cut to one.
   Event form: a task's assignee stays on one line, so the row's fields
-  are the same height.
+  are the same height. Plainer placeholder in the Affected Other card.
 
 - **Compliance rules** (Calendar → Compliance Rules): devices and VMs
   picked like an event's objects must have an event of a type every so
