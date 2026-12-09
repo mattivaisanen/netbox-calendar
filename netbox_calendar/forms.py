@@ -1135,6 +1135,10 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
                     'status=active&tag=core. Objects added later match too.'),
     )
 
+    other_affected = NamesField(
+        label=_('Other affected'), required=False,
+        help_text=_('Things not in NetBox, one per line or separated by commas.'),
+    )
     comments = CommentField()
 
     fieldsets = (
@@ -1146,6 +1150,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         # The template draws this section as rows (TargetFieldsMixin.target_rows).
         FieldSet(name=_('Objects'), html_id='target_fields'),
         FieldSet('filter_object_type', 'filter_query', name=_('Objects by filter')),
+        FieldSet('other_affected', name=_('Not in NetBox')),
         # Drawn as rows of role and users (PeopleFieldsMixin.people_rows).
         FieldSet(name=_('People'), html_id='people_fields'),
         # Drawn as rows of task, time and assignee (TaskFieldsMixin.task_rows).
@@ -1158,7 +1163,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         model = Event
         fields = (
             'title', 'event_type', 'status', 'impact', 'event_owner', 'description', 'start', 'end', 'all_day', 'rrule',
-            'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'comments', 'tags',
+            'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'other_affected', 'comments', 'tags',
         )
 
     def __init__(self, *args, **kwargs):
@@ -1872,6 +1877,36 @@ class ResolveForm(forms.Form):
             event=event, occurrence=event.start, kind=NoticeChoices.ENDED, offset=0,
         )
         return event
+
+
+def split_names(text):
+    """Names typed one per line or separated by commas, blanks and repeats dropped."""
+    names = []
+    for name in re.split(r'[,\n]', text or ''):
+        name = name.strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+class NamesField(forms.CharField):
+    """A list of names, typed one per line or separated by commas."""
+    widget = forms.Textarea(attrs={'rows': 2})
+
+    def prepare_value(self, value):
+        return '\n'.join(value) if isinstance(value, (list, tuple)) else value
+
+    def to_python(self, value):
+        names = split_names(super().to_python(value))
+        for name in names:
+            if len(name) > 100:
+                raise ValidationError(_('{name} is longer than 100 characters.').format(name=name[:20] + '...'))
+        return names
+
+
+class OtherAffectedForm(forms.Form):
+    """Add names of things not in NetBox from the event page."""
+    names = NamesField(label=_('Other affected'))
 
 
 class EventJournalForm(JournalEntryForm):

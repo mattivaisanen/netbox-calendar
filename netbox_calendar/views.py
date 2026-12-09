@@ -254,7 +254,17 @@ def target_groups(event):
         })
         group['links'].append(link)
     order = sorted(groups, key=lambda key: (key[0], key[1] not in DEVICE_MATCHES, forms._type_order(key[1])))
+    for group in groups.values():
+        # Objects picked one by one fold into one line (a few names and a
+        # count) that opens into the full list; criteria stay one per row.
+        group['folded'] = not group['criterion'] and len(group['links']) > 1
+        group['preview'] = group['links'][:GROUP_PREVIEW]
+        group['more'] = max(len(group['links']) - GROUP_PREVIEW, 0)
     return [groups[key] for key in order]
+
+
+#: How many names a folded group of picked objects shows on its line.
+GROUP_PREVIEW = 3
 
 
 #: How many affected devices the event page lists.
@@ -650,6 +660,30 @@ class EventUnlinkView(EventChangeMixin, View):
         link.snapshot()
         link.delete()
         messages.success(request, _('Removed {object}.').format(object=link.object_repr))
+        return redirect(event.get_absolute_url())
+
+
+class EventOtherAffectedView(EventChangeMixin, View):
+    """Add names to, or remove one from, the event's "Other affected" list (POST only)."""
+
+    def post(self, request, pk):
+        event = self.get_event(request, pk)
+        event.snapshot()
+        if 'remove' in request.POST:
+            name = request.POST['remove']
+            event.other_affected = [other for other in event.other_affected if other != name]
+            message = _('Removed {name}.').format(name=name)
+        else:
+            form = forms.OtherAffectedForm(request.POST)
+            if not form.is_valid():
+                for errors in form.errors.values():
+                    messages.error(request, ' '.join(errors))
+                return redirect(event.get_absolute_url())
+            new = [name for name in form.cleaned_data['names'] if name not in event.other_affected]
+            event.other_affected = [*event.other_affected, *new]
+            message = _('Added {names}.').format(names=', '.join(new)) if new else _('Already listed.')
+        event.save()
+        messages.success(request, message)
         return redirect(event.get_absolute_url())
 
 

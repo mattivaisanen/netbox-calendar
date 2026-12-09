@@ -85,6 +85,7 @@ class EventFilterSet(NetBoxModelFilterSet):
             return queryset
         return queryset.filter(
             Q(title__icontains=value) | Q(description__icontains=value) | Q(comments__icontains=value)
+            | Q(other_affected__contains=[value])
             | Q(links__object_repr__icontains=value)
         ).distinct()
 
