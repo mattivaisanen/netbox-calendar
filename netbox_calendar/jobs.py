@@ -1,6 +1,6 @@
 """
 The background jobs. The first: reminders, start and end notices, and the automatic
-status of single events. Runs every five minutes in NetBox's background
+status of events. Runs every five minutes in NetBox's background
 worker (the one that sends webhooks and runs scripts).
 
 Each notice is sent once (SentNotice). A reminder the job missed, because
@@ -56,12 +56,15 @@ SYSTEM_NAME = 'netbox-calendar'
 def update_statuses(now):
     """
     Single events move to in progress at their start and done at their end.
+    A series is in progress while one of its occurrences runs, back to its
+    earlier status between them, and done after its last one.
     Each event is saved on its own, so the change shows in its change log,
     Event Rules and webhooks see it, and connected calendars get it.
     """
     if not on('auto_status'):
         return 0
-    single = Event.objects.filter(rrule='').exclude(pk__in=integrations.all_awaiting_approval())
+    events = Event.objects.exclude(pk__in=integrations.all_awaiting_approval())
+    single = events.filter(rrule='')
     started = single.filter(
         end_q('gt', now), status__in=(EventStatusChoices.PLANNED, EventStatusChoices.CONFIRMED), start__lte=now,
     )
@@ -69,6 +72,7 @@ def update_statuses(now):
     ended = single.filter(status__in=EventStatusChoices.ACTIVE, end__lte=now, ongoing=False)
     changes = [(event, EventStatusChoices.IN_PROGRESS) for event in started]
     changes += [(event, EventStatusChoices.DONE) for event in ended]
+    changes += series_status_changes(events, now)
     if not changes:
         return 0
 
@@ -91,10 +95,49 @@ def update_statuses(now):
     return count
 
 
+def series_status_changes(events, now):
+    """[(event, new status)] for the series in `events` whose status should change at `now`."""
+    changes = []
+    series = events.exclude(rrule='').filter(
+        status__in=EventStatusChoices.ACTIVE, start__lte=now,
+    ).prefetch_related('occurrence_changes')
+    for event in series:
+        current = event.next_occurrence(now)
+        if current is not None and current.is_running(now):
+            if event.status != EventStatusChoices.IN_PROGRESS:
+                changes.append((event, EventStatusChoices.IN_PROGRESS))
+        elif current is None:
+            changes.append((event, EventStatusChoices.DONE))
+        elif event.status == EventStatusChoices.IN_PROGRESS:
+            changes.append((event, _status_before_start(event)))
+    return changes
+
+
+def _status_before_start(event):
+    """
+    The status a series had before this job last set it in progress (from
+    its change log), for between occurrences. Planned when not known.
+    """
+    from django.contrib.contenttypes.models import ContentType
+
+    from core.models import ObjectChange
+
+    change = ObjectChange.objects.filter(
+        changed_object_type=ContentType.objects.get_for_model(Event), changed_object_id=event.pk,
+        user_name=SYSTEM_NAME, postchange_data__status=EventStatusChoices.IN_PROGRESS,
+    ).order_by('-time').first()
+    before = ((change and change.prechange_data) or {}).get('status')
+    if before in (EventStatusChoices.PLANNED, EventStatusChoices.CONFIRMED):
+        return before
+    return EventStatusChoices.PLANNED
+
+
 def _set_status(event, status, request, queue):
     """Save `status` on `event` with a change log entry, and queue its "updated" event for Event Rules."""
     event.snapshot()
     event.status = status
+    # Tells signals.py the status changed on its own: no "Event changed" notice.
+    event._calendar_auto_status = True
     event._changelog_message = _('Status set automatically')
     event.save()
     # Without a signed-in user NetBox writes no change log itself: write it here, under SYSTEM_NAME.

@@ -397,8 +397,18 @@ the last check.
 
 Single events move to *In progress* at their start and *Done* at their end
 (the *Automatic status* setting, on by default); an ongoing event stays *In
-progress* until resolved. The status of a repeating
-event stays as set, because it covers the whole series. Cancel an event,
+progress* until resolved. An event saved after its start is *In progress*
+at once; otherwise the background job changes the status within five
+minutes. A repeating event is *In progress* while one of its occurrences
+runs, goes back to its earlier status (*Planned* or *Confirmed*) between
+occurrences, and is *Done* after its last one. These automatic changes
+send no *Event changed* notice: the start and end notices cover them.
+
+A running single event, or an ongoing one, has an **End now** button by
+its end time. It asks first, with an optional note for the journal, then
+ends the event at that moment (today, for an all-day event) and sets it
+*Done*. People on the event are told of the new end, like any change of
+time. To end one occurrence of a series early, move it instead. Cancel an event,
 rather than deleting it, so people are told; deleting notifies nobody.
 
 ## In Outlook and other calendars

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **End now**: a running or ongoing event has an **End now** button by
+  its end time on the event page. It asks first, with an optional note
+  for the journal, then ends the event at that moment (today, for an
+  all-day event) and sets it *Done*. People on it are told.
+
+- Automatic status: a single event saved after its start is *In
+  progress* at once. Repeating events now follow the clock too: *In
+  progress* while an occurrence runs, back to their earlier status
+  between occurrences, and *Done* after the last one.
+
 - Event page: journal entries, task titles, occurrence reasons and
   object descriptions wrap inside their cards instead of running past the
   edge. Descriptions show in full on more lines rather than cut to one.

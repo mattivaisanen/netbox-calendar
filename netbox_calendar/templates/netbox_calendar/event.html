@@ -88,14 +88,15 @@
             <td>
               <span class="badge text-bg-red"><i class="mdi mdi-progress-clock"></i> {% trans "Ongoing" %}</span>
               <span class="text-secondary">{% blocktrans with days=object.ongoing_days %}day {{ days }}{% endblocktrans %}</span>
+              {% if can_end_now %}{% include 'netbox_calendar/inc/end_now_button.html' %}{% endif %}
             </td>
           </tr>
         {% elif object.all_day %}
           <tr><th scope="row">{% trans "First day" %}</th><td>{{ shown.start|date:"DATE_FORMAT" }}</td></tr>
-          <tr><th scope="row">{% trans "Last day" %}</th><td>{{ shown_last_day|date:"DATE_FORMAT" }}</td></tr>
+          <tr><th scope="row">{% trans "Last day" %}</th><td>{{ shown_last_day|date:"DATE_FORMAT" }} {% if can_end_now %}{% include 'netbox_calendar/inc/end_now_button.html' %}{% endif %}</td></tr>
         {% else %}
           <tr><th scope="row">{% trans "Start" %}</th><td>{{ shown.start|date:"DATETIME_FORMAT" }}</td></tr>
-          <tr><th scope="row">{% trans "End" %}</th><td>{{ shown.end|date:"DATETIME_FORMAT" }}</td></tr>
+          <tr><th scope="row">{% trans "End" %}</th><td>{{ shown.end|date:"DATETIME_FORMAT" }} {% if can_end_now %}{% include 'netbox_calendar/inc/end_now_button.html' %}{% endif %}</td></tr>
           <tr><th scope="row">{% trans "Duration" %}</th><td>{{ object.duration_text }}</td></tr>
         {% endif %}
         <tr>
