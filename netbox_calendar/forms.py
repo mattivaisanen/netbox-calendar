@@ -1035,6 +1035,36 @@ LENGTH, END, ONGOING = 'length', 'end', 'ongoing'
 NEVER, UNTIL, COUNT = 'never', 'until', 'count'
 
 
+def split_names(text):
+    """Names typed one per line or separated by commas, blanks and repeats dropped."""
+    names = []
+    for name in re.split(r'[,\n]', text or ''):
+        name = name.strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+class NamesField(forms.CharField):
+    """A list of names, typed one per line or separated by commas."""
+    widget = forms.Textarea(attrs={'rows': 2})
+
+    def prepare_value(self, value):
+        return '\n'.join(value) if isinstance(value, (list, tuple)) else value
+
+    def to_python(self, value):
+        names = split_names(super().to_python(value))
+        for name in names:
+            if len(name) > 100:
+                raise ValidationError(_('{name} is longer than 100 characters.').format(name=name[:20] + '...'))
+        return names
+
+
+class OtherAffectedForm(forms.Form):
+    """Add names of things not in NetBox from the event page."""
+    names = NamesField(label=_('Other affected'))
+
+
 class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskFieldsMixin, NetBoxModelForm):
     """
     Add or edit an event. Besides the event's own fields it has the objects
@@ -1877,36 +1907,6 @@ class ResolveForm(forms.Form):
             event=event, occurrence=event.start, kind=NoticeChoices.ENDED, offset=0,
         )
         return event
-
-
-def split_names(text):
-    """Names typed one per line or separated by commas, blanks and repeats dropped."""
-    names = []
-    for name in re.split(r'[,\n]', text or ''):
-        name = name.strip()
-        if name and name not in names:
-            names.append(name)
-    return names
-
-
-class NamesField(forms.CharField):
-    """A list of names, typed one per line or separated by commas."""
-    widget = forms.Textarea(attrs={'rows': 2})
-
-    def prepare_value(self, value):
-        return '\n'.join(value) if isinstance(value, (list, tuple)) else value
-
-    def to_python(self, value):
-        names = split_names(super().to_python(value))
-        for name in names:
-            if len(name) > 100:
-                raise ValidationError(_('{name} is longer than 100 characters.').format(name=name[:20] + '...'))
-        return names
-
-
-class OtherAffectedForm(forms.Form):
-    """Add names of things not in NetBox from the event page."""
-    names = NamesField(label=_('Other affected'))
 
 
 class EventJournalForm(JournalEntryForm):
