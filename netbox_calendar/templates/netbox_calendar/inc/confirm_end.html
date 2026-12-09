@@ -1,0 +1,25 @@
+{% load i18n %}
+{# Body of NetBox's pop-up: asks before ending a running event now. #}
+<form action="{{ form_url }}" method="post">
+  {% csrf_token %}
+  <div class="modal-header">
+    <h5 class="modal-title">{% trans "End now" %}</h5>
+  </div>
+  <div class="modal-body">
+    <p>
+      {% if object.all_day %}
+        {% blocktrans with event=object %}End <strong>{{ event }}</strong> today? Today becomes its last day and its status Done.{% endblocktrans %}
+      {% else %}
+        {% blocktrans with event=object %}End <strong>{{ event }}</strong> now? Its end moves to this moment and its status becomes Done.{% endblocktrans %}
+      {% endif %}
+      {% trans "People on the event are told." %}
+    </p>
+    <label for="end-now-note" class="form-label">{% trans "Note" %}</label>
+    <textarea id="end-now-note" name="note" rows="3" class="form-control"
+              placeholder="{% trans 'Why it ended early, if worth telling. Added to the journal.' %}"></textarea>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+    <button type="submit" class="btn btn-danger"><i class="mdi mdi-stop-circle-outline"></i> {% trans "End now" %}</button>
+  </div>
+</form>

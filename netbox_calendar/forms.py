@@ -1883,30 +1883,40 @@ class ResolveForm(forms.Form):
 
     def save(self, user):
         """End the event at the resolve time, and journal the note. Call in a transaction."""
-        from extras.choices import JournalEntryKindChoices
-        from extras.models import JournalEntry
+        return end_event(self.event, self.cleaned_data['resolved'], user, self.cleaned_data['note'])
 
-        event = self.event
-        # For the change log: the event as it was.
-        event.snapshot()
-        event.ongoing = False
-        event.end = self.cleaned_data['resolved']
-        if event.status in EventStatusChoices.ACTIVE:
-            event.status = EventStatusChoices.DONE
-        event.full_clean()
-        event._changelog_message = _('Resolved')
-        event.save()
-        note = self.cleaned_data['note'].strip()
-        if note:
-            JournalEntry.objects.create(
-                assigned_object=event, created_by=user, kind=JournalEntryKindChoices.KIND_SUCCESS,
-                comments=_('Resolved: {note}').format(note=note),
-            )
-        # Resolving tells people already; no "Event ended" notice after it.
-        SentNotice.objects.get_or_create(
-            event=event, occurrence=event.start, kind=NoticeChoices.ENDED, offset=0,
+
+def end_event(event, end, user, note=''):
+    """
+    End `event` at `end`: an ongoing one is resolved, a running one ends
+    early. Its status becomes Done and the note, if any, goes to its
+    journal. People hear of the new end as a change (signals.py), so no
+    "Event ended" notice follows. Call in a transaction.
+    """
+    from extras.choices import JournalEntryKindChoices
+    from extras.models import JournalEntry
+
+    resolved = event.ongoing
+    # For the change log: the event as it was.
+    event.snapshot()
+    event.ongoing = False
+    event.end = end
+    if event.status in EventStatusChoices.ACTIVE:
+        event.status = EventStatusChoices.DONE
+    event.full_clean()
+    event._changelog_message = _('Resolved') if resolved else _('Ended early')
+    event.save()
+    note = (note or '').strip()
+    if note:
+        text = _('Resolved: {note}') if resolved else _('Ended early: {note}')
+        JournalEntry.objects.create(
+            assigned_object=event, created_by=user, kind=JournalEntryKindChoices.KIND_SUCCESS,
+            comments=text.format(note=note),
         )
-        return event
+    SentNotice.objects.get_or_create(
+        event=event, occurrence=event.start, kind=NoticeChoices.ENDED, offset=0,
+    )
+    return event
 
 
 class EventJournalForm(JournalEntryForm):

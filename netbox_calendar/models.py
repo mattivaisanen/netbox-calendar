@@ -277,7 +277,30 @@ class Event(NetBoxModel):
             # An ongoing issue that has started is happening, not planned.
             if self.status in ONGOING_NOT_YET and self.start <= timezone.now():
                 self.status = EventStatusChoices.IN_PROGRESS
+        elif self._started_now():
+            # Saved after its start: in progress at once, not at the next run of the status job.
+            self.status = EventStatusChoices.IN_PROGRESS
         super().save(*args, **kwargs)
+
+    def _started_now(self):
+        """Whether this single event is running but still Planned or Confirmed, with automatic status on."""
+        from .plugin_settings import on
+
+        if self.rrule or self.start is None or self.end is None or self.status not in ONGOING_NOT_YET:
+            return False
+        now = timezone.now()
+        return self.start <= now < self.end and on('auto_status')
+
+    def can_end_now(self, now=None):
+        """
+        Whether "End now" applies: a single event that has started, has not
+        ended and is not cancelled or done. A series ends one occurrence
+        early by moving it instead.
+        """
+        now = now or timezone.now()
+        if self.rrule or self.status not in EventStatusChoices.ACTIVE or self.start > now:
+            return False
+        return self.ongoing or now < self.end
 
     @property
     def owner_name(self):

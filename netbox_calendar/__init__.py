@@ -57,8 +57,8 @@ class NetBoxCalendarConfig(PluginConfig):
         # Show scheduled change requests of netbox-change-approval on the
         # calendar, when that plugin is installed.
         'change_requests': True,
-        # Move single events to "in progress" at their start and "done" at
-        # their end.
+        # Move events to "in progress" at their start and "done" at their
+        # end; a series is "in progress" while one of its occurrences runs.
         'auto_status': True,
         # First day of the week in the month view: 0 Monday ... 6 Sunday.
         'first_weekday': 0,

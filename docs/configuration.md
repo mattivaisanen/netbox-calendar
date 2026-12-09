@@ -18,7 +18,7 @@ setting except `reminder_grace_minutes`, `outlook_client_secret`,
 | `card_models` | devices, VMs, racks, circuits, sites, locations | Object types whose pages show the Events card and the running event banner, as a list of `app_label.model` (comma separated text on the Settings page). Empty: no object page shows them. See [usage.md](usage.md#on-object-pages). |
 | `scope_rollup` | `True` | Events on a site, region, location, rack, cluster, device role, device type, platform or tenant also concern its devices and VMs. |
 | `change_requests` | `True` | Show netbox-change-approval's scheduled change requests on the month view and timeline, when that plugin is installed. |
-| `auto_status` | `True` | Single events move to *In progress* at their start and *Done* at their end. |
+| `auto_status` | `True` | Events move to *In progress* at their start and *Done* at their end; a series is *In progress* while an occurrence runs. |
 | `first_weekday` | `0` | First column of the month view and first day in date pickers: `0` Monday ... `6` Sunday. |
 | `netbox_url` | `''` | NetBox's address as users reach it, such as `https://netbox.corp.internal`. Gives full links in notices, e-mails and the iCal feed. Empty: links are paths only, and feed addresses use the address of the browser that opened the feed page. |
 | `message` | see [notifications.md](notifications.md#the-message) | Jinja2 template of the notice text: `{{ data.message }}` for webhooks. |

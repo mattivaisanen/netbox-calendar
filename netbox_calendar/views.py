@@ -321,7 +321,9 @@ class EventView(generic.ObjectView):
             'reminders_text': forms.describe_minutes(instance.effective_reminders()),
             'reminders_own': instance.reminders is not None,
             'conflicts': conflicts(instance, request.user),
-            'can_edit': can_edit(request.user, instance),
+            'can_edit': (editor := can_edit(request.user, instance)),
+            # "End now" by the end time, for a running single event.
+            'can_end_now': editor and instance.can_end_now(now),
             **task_context(request, instance, shown),
             **journal_context(request, instance),
         }
@@ -888,6 +890,35 @@ class EventResolveView(EventChangeMixin, View):
         with transaction.atomic():
             form.save(request.user)
         messages.success(request, _('Resolved {event}.').format(event=event))
+        return redirect(event.get_absolute_url())
+
+
+class EventEndNowView(EventChangeMixin, View):
+    """
+    End a running or ongoing event now (the "End now" button by its end
+    time). GET asks first, in NetBox's pop-up, with room for a note; POST
+    ends it. An all-day event gets today as its last day.
+    """
+
+    def get(self, request, pk):
+        event = self.get_event(request, pk)
+        if not htmx_partial(request):
+            return redirect(event.get_absolute_url())
+        return render(request, 'netbox_calendar/inc/confirm_end.html', {
+            'object': event, 'form_url': request.path,
+        })
+
+    def post(self, request, pk):
+        event = self.get_event(request, pk)
+        now = timezone.now()
+        if not event.can_end_now(now):
+            messages.info(request, _('This event is not running.'))
+            return redirect(event.get_absolute_url())
+        # Any time within today; an all-day event is rounded to the midnight after it.
+        end = timezone.localtime(now).replace(hour=12, minute=0, second=0, microsecond=0) if event.all_day else now
+        with transaction.atomic():
+            forms.end_event(event, end, request.user, request.POST.get('note', ''))
+        messages.success(request, _('Ended {event}.').format(event=event))
         return redirect(event.get_absolute_url())
 
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **End now**: a running or ongoing event has an **End now** button by
+  its end time on the event page. It asks first, with an optional note
+  for the journal, then ends the event at that moment (today, for an
+  all-day event) and sets it *Done*. People on it are told.
+
+- Automatic status: a single event saved after its start is *In
+  progress* at once. Repeating events now follow the clock too: *In
+  progress* while an occurrence runs, back to their earlier status
+  between occurrences, and *Done* after the last one.
+
 - **Compliance rules** (Calendar → Compliance Rules): devices and VMs
   picked like an event's objects must have an event of a type every so
   often, such as an Upgrade every year for every IP camera. The rule's

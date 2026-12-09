@@ -1,0 +1,7 @@
+{% load i18n %}
+{# "End now" by a running event's end; asks first in NetBox's pop-up. #}
+<button type="button" class="btn btn-sm btn-outline-danger ms-2" title="{% trans 'End the event now' %}"
+        hx-get="{% url 'plugins:netbox_calendar:event_end_now' pk=object.pk %}"
+        hx-target="#htmx-modal-content" data-bs-toggle="modal" data-bs-target="#htmx-modal">
+  <i class="mdi mdi-stop-circle-outline"></i> {% trans "End now" %}
+</button>

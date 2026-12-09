@@ -201,6 +201,9 @@ def event_saved(sender, instance, created, raw=False, **kwargs):
         return
     if 'status' in changed and instance.status == EventStatusChoices.CANCELLED:
         queue(instance.pk, NoticeChoices.CANCELLED)
+    elif changed == ['status'] and getattr(instance, '_calendar_auto_status', False):
+        # Set by the status job: the start and end notices tell people what happened.
+        return
     elif changed != ['status'] or instance.status not in (EventStatusChoices.IN_PROGRESS, EventStatusChoices.DONE):
         # Moving to in progress or done is what the start and end notices are for.
         changes = {WATCHED_FIELDS[name] for name in changed}
