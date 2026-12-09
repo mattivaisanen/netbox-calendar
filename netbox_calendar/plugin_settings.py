@@ -137,7 +137,10 @@ SETTINGS = (
     ),
     Setting(
         'auto_status', _('Automatic status'),
-        _('Events move to "In progress" at their start and "Done" at their end; a series is "In progress" while an occurrence runs.'),
+        _(
+            'Events move to "In progress" at their start and "Done" at their end; '
+            'a series is "In progress" while an occurrence runs.'
+        ),
         KIND_BOOL,
     ),
     Setting(
