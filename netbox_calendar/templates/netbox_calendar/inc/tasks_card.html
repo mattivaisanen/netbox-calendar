@@ -57,7 +57,7 @@ place. For a repeating event each occurrence has its own ticks.
           {% elif row.due_shown == 'datetime' %}{{ row.due_text }}{% endif %}
           {% if row.outside %}<i class="mdi mdi-alert text-warning" title="{% trans 'Outside the event' %}"></i>{% endif %}
         </td>
-        <td class="w-100">
+        <td class="w-100 nbcal-wrap">
           {% if row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
           {% if row.done %}
             <div class="small">

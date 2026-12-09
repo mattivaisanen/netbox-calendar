@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
                 base_field=models.CharField(max_length=100),
                 blank=True,
                 default=list,
-                help_text="Names of things not in NetBox, such as legacy-backup01.",
+                help_text="Names of things not in NetBox.",
                 size=None,
                 verbose_name="other affected",
             ),
