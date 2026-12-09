@@ -340,7 +340,9 @@ An ongoing event:
   or *Confirmed*;
 - cannot repeat, and sends no *Ended* notice.
 
-When the issue is fixed, press **Resolve** on the event page. It asks when
+When the issue is fixed, press **Resolve now** by the end time to resolve
+it at this moment, after a confirmation with room for a note. To give an
+earlier time, press **Resolve** at the top of the event page. It asks when
 it was fixed (default: now; the last day for an all-day event) and for an
 optional note, which goes to the event's journal. The event gets that end,
 its status becomes *Done*, and people on it are told, by e-mail too when
@@ -404,12 +406,16 @@ runs, goes back to its earlier status (*Planned* or *Confirmed*) between
 occurrences, and is *Done* after its last one. These automatic changes
 send no *Event changed* notice: the start and end notices cover them.
 
-A running single event, or an ongoing one, has an **End now** button by
-its end time. It asks first, with an optional note for the journal, then
-ends the event at that moment (today, for an all-day event) and sets it
-*Done*. People on the event are told of the new end, like any change of
-time. To end one occurrence of a series early, move it instead. Cancel an event,
-rather than deleting it, so people are told; deleting notifies nobody.
+A running single event has an **End now** button by its end time, for
+when it finishes earlier than planned. It asks first, with an optional
+note for the journal, then ends the event at that moment (today, for an
+all-day event) and sets it *Done*. People on the event are told of the
+new end, like any change of time. To end one occurrence of a series
+early, move it instead. An ongoing event, whose end was not known, has
+**Resolve now** there instead (see [Ongoing events](#ongoing-events)).
+
+Cancel an event, rather than deleting it, so people are told; deleting
+notifies nobody.
 
 ## In Outlook and other calendars
 

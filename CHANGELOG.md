@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Event page: an ongoing event's button by its end time is **Resolve
+  now** (its end was not known), not **End now**, which is for events
+  that finish before their planned end. The button no longer pushes the
+  End row out of line.
+
 - **End now**: a running or ongoing event has an **End now** button by
   its end time on the event page. It asks first, with an optional note
   for the journal, then ends the event at that moment (today, for an
