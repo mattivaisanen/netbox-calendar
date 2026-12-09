@@ -1,25 +1,32 @@
 {% load i18n %}
-{# Body of NetBox's pop-up: asks before ending a running event now. #}
+{# Body of NetBox's pop-up: asks before ending a running event now, or resolving an ongoing one. #}
 <form action="{{ form_url }}" method="post">
   {% csrf_token %}
   <div class="modal-header">
-    <h5 class="modal-title">{% trans "End now" %}</h5>
+    <h5 class="modal-title">{% if object.ongoing %}{% trans "Resolve now" %}{% else %}{% trans "End now" %}{% endif %}</h5>
   </div>
   <div class="modal-body">
     <p>
-      {% if object.all_day %}
-        {% blocktrans with event=object %}End <strong>{{ event }}</strong> today? Today becomes its last day and its status Done.{% endblocktrans %}
+      {% if object.ongoing %}
+        {% blocktrans with event=object %}Resolve <strong>{{ event }}</strong> now? The issue is fixed: the event gets this moment as its end and its status becomes Done.{% endblocktrans %}
+        {% trans "To give an earlier time, use Resolve at the top of the page." %}
+      {% elif object.all_day %}
+        {% blocktrans with event=object %}End <strong>{{ event }}</strong> today, before its planned last day? Today becomes its last day and its status Done.{% endblocktrans %}
       {% else %}
-        {% blocktrans with event=object %}End <strong>{{ event }}</strong> now? Its end moves to this moment and its status becomes Done.{% endblocktrans %}
+        {% blocktrans with event=object %}End <strong>{{ event }}</strong> now, before its planned end? Its end moves to this moment and its status becomes Done.{% endblocktrans %}
       {% endif %}
       {% trans "People on the event are told." %}
     </p>
     <label for="end-now-note" class="form-label">{% trans "Note" %}</label>
     <textarea id="end-now-note" name="note" rows="3" class="form-control"
-              placeholder="{% trans 'Why it ended early, if worth telling. Added to the journal.' %}"></textarea>
+              placeholder="{% if object.ongoing %}{% trans 'What fixed it, if worth telling. Added to the journal.' %}{% else %}{% trans 'Why it ended early, if worth telling. Added to the journal.' %}{% endif %}"></textarea>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
-    <button type="submit" class="btn btn-danger"><i class="mdi mdi-stop-circle-outline"></i> {% trans "End now" %}</button>
+    {% if object.ongoing %}
+      <button type="submit" class="btn btn-success"><i class="mdi mdi-check-circle-outline"></i> {% trans "Resolve now" %}</button>
+    {% else %}
+      <button type="submit" class="btn btn-danger"><i class="mdi mdi-stop-circle-outline"></i> {% trans "End now" %}</button>
+    {% endif %}
   </div>
 </form>

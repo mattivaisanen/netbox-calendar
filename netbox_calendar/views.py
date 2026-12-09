@@ -895,9 +895,10 @@ class EventResolveView(EventChangeMixin, View):
 
 class EventEndNowView(EventChangeMixin, View):
     """
-    End a running or ongoing event now (the "End now" button by its end
-    time). GET asks first, in NetBox's pop-up, with room for a note; POST
-    ends it. An all-day event gets today as its last day.
+    End a running event now, before its planned end ("End now"), or
+    resolve an ongoing one, whose end was not known ("Resolve now"). The
+    button sits by the end time. GET asks first, in NetBox's pop-up, with
+    room for a note; POST ends it. An all-day event gets today as its last day.
     """
 
     def get(self, request, pk):
@@ -916,9 +917,10 @@ class EventEndNowView(EventChangeMixin, View):
             return redirect(event.get_absolute_url())
         # Any time within today; an all-day event is rounded to the midnight after it.
         end = timezone.localtime(now).replace(hour=12, minute=0, second=0, microsecond=0) if event.all_day else now
+        done = _('Resolved {event}.') if event.ongoing else _('Ended {event}.')
         with transaction.atomic():
             forms.end_event(event, end, request.user, request.POST.get('note', ''))
-        messages.success(request, _('Ended {event}.').format(event=event))
+        messages.success(request, done.format(event=event))
         return redirect(event.get_absolute_url())
 
 
