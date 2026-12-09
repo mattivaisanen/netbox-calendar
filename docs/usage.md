@@ -161,11 +161,20 @@ the **Objects** card shows the rule in words.
   **Show devices** lists them. Editing the event shows a row per kind
   linked; removing an object unlinks it on save.
 - **On the event page:** **Link Objects** adds objects of any kind, with
-  **Exclude** to leave them out. The cross next to an object removes it,
-  after asking to confirm.
+  **Exclude** to leave them out. Objects picked one by one show on one line
+  per type, with a count and the first names; the arrow opens the full list.
+  The cross next to an object removes it, after asking to confirm.
 - **From an object list:** tick the rows, then **Schedule Event** above the
   table. The form opens with those objects included.
 - **From an object page:** **Schedule** on its Events card.
+
+### Not in NetBox
+
+Things the event affects that are not in NetBox, such as a server another
+team runs, can be listed by name. Type them in **Not in NetBox** on the
+event form, one per line or separated by commas, or add them in the
+**Affected Other** card on the event page. They are listed only and match
+no objects. The events list search finds an event by an exact name.
 
 ### On object pages
 

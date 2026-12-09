@@ -210,6 +210,11 @@ class Event(NetBoxModel):
     )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
     comments = models.TextField(verbose_name=_('comments'), blank=True)
+    # Things the event affects that are not in NetBox, by name only.
+    other_affected = ArrayField(
+        base_field=models.CharField(max_length=100), verbose_name=_('other affected'), blank=True, default=list,
+        help_text=_('Names of things not in NetBox, such as legacy-backup01.'),
+    )
 
     rrule = models.CharField(
         verbose_name=_('recurrence'), max_length=500, blank=True,
