@@ -447,7 +447,7 @@ class EventAffectedView(generic.ObjectListView):
     #: No add/import/edit buttons: the list only shows what the event covers.
     actions = ()
     #: Fields the filter box searches (case-insensitive "contains").
-    search_fields = ('name', 'site__name', 'role__name', 'description')
+    search_fields = ('name', 'site__name', 'cluster__name', 'role__name', 'description')
 
     def dispatch(self, request, *args, **kwargs):
         # Only events the reader may view; the objects are restricted by the
@@ -477,14 +477,13 @@ class EventAffectedView(generic.ObjectListView):
 
 
 class EventDevicesView(EventAffectedView):
-    queryset = Device.objects.select_related('site', 'role')
+    queryset = Device.objects.select_related('site', 'cluster', 'role')
     table = tables.AffectedDeviceTable
     affected = staticmethod(affected_devices)
 
 
 class EventVMsView(EventAffectedView):
     queryset = VirtualMachine.objects.select_related('site', 'cluster', 'role')
-    search_fields = (*EventAffectedView.search_fields, 'cluster__name')
     table = tables.AffectedVMTable
     affected = staticmethod(affected_vms)
 

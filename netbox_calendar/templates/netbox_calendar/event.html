@@ -52,6 +52,17 @@
   .nbcal-page .card-header .card-actions { margin-right: 0; }
   /* Affected tables: the Name column is as wide as the label column above, so Site starts on the value line. */
   .nbcal-objects table tr > :first-child { width: 25%; }
+  /*
+   * Devices, VMs and Other share fixed column widths, so their columns
+   * line up from one card to the next. On a narrow card the widths go back
+   * to fitting the content.
+   */
+  .nbcal-objects table { table-layout: fixed; }
+  .nbcal-objects .nbcal-col-site, .nbcal-objects .nbcal-col-cluster { width: 20%; }
+  .nbcal-objects .nbcal-col-role { width: 15%; }
+  @container (max-width: 360px) {
+    .nbcal-objects table { table-layout: auto; }
+  }
   .nbcal-attrs { table-layout: fixed; }
   .nbcal-attrs th[scope="row"] { width: 25%; }
   .nbcal-attrs td { overflow-wrap: break-word; }
@@ -342,11 +353,11 @@
               <tr>
                 <th scope="row">
                   {% if group.exclude %}<i class="mdi mdi-minus-circle-outline text-danger" title="{% trans 'Excluded' %}"></i>{% endif %}
-                  {{ group.name }}
+                  {# The count sits by the kind, as the counts in the card headers do. #}
+                  {{ group.name }}&nbsp;<span class="badge text-bg-secondary nbcal-count ms-1">{{ group.links|length }}</span>
                 </th>
-                {# The count badge sits .5rem from the names, as in the card headers. #}
                 <td class="nbcal-joined" title="{% for link in group.links %}{{ link.object|default:link.object_repr }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-                  <span class="badge text-bg-secondary nbcal-count me-2">{{ group.links|length }}</span>{% for link in group.preview %}{% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                  {% for link in group.preview %}{% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
                   {% if group.more %}<span class="text-secondary">{% blocktrans with more=group.more %}and {{ more }} more{% endblocktrans %}</span>{% endif %}
                 </td>
                 <td class="nbcal-act">
@@ -426,13 +437,36 @@
       {% include 'netbox_calendar/inc/affected_table.html' with title=vms_title total=vms_total url=vms_url %}
     {% endif %}
     {% if object.other_affected or can_edit %}
+      {# Things the event affects that are not in NetBox, by name only; laid out like the tables above. #}
       <div class="card">
-        {# Things the event affects that are not in NetBox, by name only. #}
         <h2 class="card-header">
-          {% trans "Affected Other" %}{% if object.other_affected %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ object.other_affected|length }}</span>{% endif %}
+          {% trans "Affected Other" %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ object.other_affected|length }}</span>
+          {% if can_edit %}
+            <div class="card-actions">
+              <button type="button" class="btn btn-ghost-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#nbcal-other-add" aria-expanded="false">
+                <i class="mdi mdi-plus-thick" aria-hidden="true"></i> {% trans "Add" %}
+              </button>
+            </div>
+          {% endif %}
         </h2>
+        {% if can_edit %}
+          <div class="collapse" id="nbcal-other-add">
+            <div class="card-body border-bottom">
+              <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="text" name="names" class="form-control" required
+                       placeholder="{% trans 'Names, comma-separated' %}"
+                       aria-label="{% trans 'Other affected' %}">
+                <button type="submit" class="btn btn-primary text-nowrap">{% trans "Add" %}</button>
+              </form>
+            </div>
+          </div>
+        {% endif %}
         {% if object.other_affected %}
           <table class="table table-hover">
+            <thead>
+              <tr><th>{% trans "Name" %}</th>{% if can_edit %}<th class="nbcal-act"></th>{% endif %}</tr>
+            </thead>
             {% for name in object.other_affected %}
               <tr>
                 <td class="nbcal-wrap">{{ name }}</td>
@@ -451,17 +485,6 @@
           </table>
         {% else %}
           <div class="card-body text-muted">{% trans "None" %}</div>
-        {% endif %}
-        {% if can_edit %}
-          <div class="card-body border-top">
-            <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-flex gap-2">
-              {% csrf_token %}
-              <input type="text" name="names" class="form-control" required
-                     placeholder="{% trans 'Name of something not in NetBox (comma-separated)' %}"
-                     aria-label="{% trans 'Other affected' %}">
-              <button type="submit" class="btn btn-primary text-nowrap">{% trans "Add" %}</button>
-            </form>
-          </div>
         {% endif %}
       </div>
     {% endif %}
