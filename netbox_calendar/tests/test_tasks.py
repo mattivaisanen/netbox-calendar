@@ -144,3 +144,23 @@ class TaskTests(TestCase):
         response = self.client.post(url('event_task_done', self.event.pk, task.pk),
                                     {'occurrence': (first + timedelta(hours=1)).isoformat(), 'done': '1'})
         self.assertEqual(response.status_code, 404)
+
+    def test_press_on_an_outdated_page_changes_nothing(self):
+        # Another user started the task after this page was loaded (it still shows "none").
+        other = make_user('other')
+        task = EventTask.objects.create(event=self.event, title='Swap PSU')
+        occurrence = self.event.start.isoformat()
+        TaskCompletion.objects.create(task=task, occurrence=self.event.start, started_by=other,
+                                      started_at=timezone.now())
+        response = self.client.post(url('event_task_done', self.event.pk, task.pk),
+                                    {'occurrence': occurrence, 'action': 'start', 'shown': 'none'},
+                                    HTTP_HX_REQUEST='true')
+        self.assertContains(response, 'already started by other')
+
+        # Done meanwhile: an undo from a page still showing it in progress keeps it done.
+        completion = TaskCompletion.objects.get(task=task)
+        completion.done_by, completion.done_at = other, timezone.now()
+        completion.save()
+        self.client.post(url('event_task_done', self.event.pk, task.pk),
+                         {'occurrence': occurrence, 'action': 'undo', 'shown': 'started'})
+        self.assertTrue(TaskCompletion.objects.get(task=task).is_done)

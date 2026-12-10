@@ -19,6 +19,12 @@ back once a later one was started.
       </div>
     {% endif %}
   </h2>
+  {% if task_notice %}
+    {# A press on a task someone else had changed meanwhile: nothing was saved. #}
+    <div class="card-body py-2 small text-warning border-bottom" role="status">
+      <i class="mdi mdi-alert"></i> {{ task_notice }}
+    </div>
+  {% endif %}
   {% if tasks_outside %}
     {# Not an error: prep before and checks after are fine, but often a typo. #}
     <div class="card-body py-2 small text-warning border-bottom">
@@ -55,6 +61,8 @@ back once a later one was started.
                     hx-target="#nbcal_tasks" hx-swap="outerHTML" class="d-flex gap-1">
                 {% csrf_token %}
                 <input type="hidden" name="occurrence" value="{{ task_occurrence.original_start.isoformat }}">
+                {# The state this page shows: a press made on an outdated page changes nothing (EventTaskDoneView). #}
+                <input type="hidden" name="shown" value="{% if row.done %}done{% elif row.started %}started{% else %}none{% endif %}">
                 <button type="submit" name="action" value="{% if row.started %}undo{% else %}start{% endif %}"
                         class="btn btn-sm nbcal-task-btn {% if row.started %}btn-warning{% else %}btn-outline-secondary{% endif %}"
                         title="{% if row.started %}{% trans 'Undo start' %}{% else %}{% trans 'Start' %}{% endif %}"

@@ -641,6 +641,14 @@ class EventChangeMixin(ConditionalLoginRequiredMixin):
             raise PermissionDenied(_('You may not change this event.'))
         return event
 
+    def lock_event(self, event):
+        """
+        `event` read again and locked until the transaction ends, so two
+        users acting on it at once go one after the other, each on what the
+        other saved, rather than both on the page they loaded.
+        """
+        return Event.objects.select_for_update().get(pk=event.pk)
+
 
 def _names(objects):
     """ "<b>a</b>", "<b>a</b> or <b>b</b>", "<b>a</b>, <b>b</b> or <b>c</b>" (HTML)."""
@@ -905,7 +913,11 @@ class EventUnlinkView(EventChangeMixin, View):
 
     def post(self, request, pk, link_pk):
         event = self.get_event(request, pk)
-        link = get_object_or_404(EventObject, pk=link_pk, event=event)
+        link = EventObject.objects.filter(pk=link_pk, event=event).first()
+        if link is None:
+            # Removed by someone else since this page was loaded.
+            messages.info(request, _('Already removed.'))
+            return redirect(event.get_absolute_url())
         link.snapshot()
         link.delete()
         messages.success(request, _('Removed {object}.').format(object=link.object_repr))
@@ -917,21 +929,30 @@ class EventOtherAffectedView(EventChangeMixin, View):
 
     def post(self, request, pk):
         event = self.get_event(request, pk)
-        event.snapshot()
-        if 'remove' in request.POST:
-            name = request.POST['remove']
-            event.other_affected = [other for other in event.other_affected if other != name]
-            message = _('Removed {name}.').format(name=name)
-        else:
+        form = None
+        if 'remove' not in request.POST:
             form = forms.OtherAffectedForm(request.POST)
             if not form.is_valid():
                 for errors in form.errors.values():
                     messages.error(request, ' '.join(errors))
                 return redirect(event.get_absolute_url())
-            new = [name for name in form.cleaned_data['names'] if name not in event.other_affected]
-            event.other_affected = [*event.other_affected, *new]
-            message = _('Added {names}.').format(names=', '.join(new)) if new else _('Already listed.')
-        event.save()
+        with transaction.atomic():
+            # The list as saved now, not as the page showed it: two users adding
+            # at once both keep their names.
+            event = self.lock_event(event)
+            event.snapshot()
+            if form is None:
+                name = request.POST['remove']
+                if name not in event.other_affected:
+                    messages.info(request, _('Already removed.'))
+                    return redirect(event.get_absolute_url())
+                event.other_affected = [other for other in event.other_affected if other != name]
+                message = _('Removed {name}.').format(name=name)
+            else:
+                new = [name for name in form.cleaned_data['names'] if name not in event.other_affected]
+                event.other_affected = [*event.other_affected, *new]
+                message = _('Added {names}.').format(names=', '.join(new)) if new else _('Already listed.')
+            event.save()
         messages.success(request, message)
         return redirect(event.get_absolute_url())
 
@@ -977,7 +998,11 @@ class EventPersonView(EventChangeMixin, View):
 
     def post(self, request, pk, person_pk):
         event = self.get_event(request, pk)
-        person = get_object_or_404(EventPerson, pk=person_pk, event=event)
+        person = EventPerson.objects.filter(pk=person_pk, event=event).first()
+        if person is None:
+            # Removed by someone else while this form was open.
+            messages.info(request, _('This person was removed from the event meanwhile.'))
+            return redirect(event.get_absolute_url())
         person.snapshot()
         form = forms.EventPersonForm(data=request.POST, instance=person)
         if not form.is_valid():
@@ -1008,7 +1033,10 @@ class EventPersonDeleteView(EventChangeMixin, View):
 
     def post(self, request, pk, person_pk):
         event = self.get_event(request, pk)
-        person = get_object_or_404(EventPerson, pk=person_pk, event=event)
+        person = EventPerson.objects.filter(pk=person_pk, event=event).first()
+        if person is None:
+            messages.info(request, _('Already removed.'))
+            return redirect(event.get_absolute_url())
         person.snapshot()
         person.delete()
         return redirect(event.get_absolute_url())
@@ -1038,18 +1066,28 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
         if action not in ('start', 'done', 'undo'):
             raise Http404
         key = occurrence_key(event, occurrence)
-        completion = TaskCompletion.objects.filter(task=task, occurrence=key).first()
-        if event.tasks_in_order:
-            progress = TaskCompletion.objects.filter(task__event=event, occurrence=key)
-            done_pks = {c.task_id for c in progress if c.is_done}
-            waiting, locked = task_order_blocked(
-                event, list(event.tasks.all()), done_pks, {c.task_id for c in progress},
-            )
-            if (action != 'undo' and task.pk in waiting) or (action == 'undo' and task.pk in locked):
-                raise PermissionDenied(_('Tasks of this event are done in order.'))
+        notice = ''
         now = timezone.now()
         with transaction.atomic():
-            if action == 'start' and completion is None:
+            # Lock the event's tasks: two presses on this event run one after the
+            # other, so each sees what the other saved (and the order check holds).
+            list(EventTask.objects.select_for_update().filter(event=event).order_by('pk'))
+            completion = TaskCompletion.objects.filter(task=task, occurrence=key).first()
+            if event.tasks_in_order:
+                progress = TaskCompletion.objects.filter(task__event=event, occurrence=key)
+                done_pks = {c.task_id for c in progress if c.is_done}
+                waiting, locked = task_order_blocked(
+                    event, list(event.tasks.all()), done_pks, {c.task_id for c in progress},
+                )
+                if (action != 'undo' and task.pk in waiting) or (action == 'undo' and task.pk in locked):
+                    raise PermissionDenied(_('Tasks of this event are done in order.'))
+            # The page sends the state it showed. If someone changed the task
+            # since (the page is up to one live refresh behind), the press would
+            # act on a state the user never saw: change nothing and say why.
+            shown = request.POST.get('shown')
+            if shown and shown != task_state(completion):
+                notice = task_changed_text(task, completion)
+            elif action == 'start' and completion is None:
                 TaskCompletion.objects.create(task=task, occurrence=key, started_by=request.user, started_at=now)
             elif action == 'done' and completion is None:
                 TaskCompletion.objects.create(task=task, occurrence=key, done_by=request.user, done_at=now)
@@ -1068,9 +1106,32 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
 
         if htmx_partial(request):
             return render(request, 'netbox_calendar/inc/tasks_card.html', {
-                'object': event, 'can_edit': editor, **task_context(request, event, occurrence, editor),
+                'object': event, 'can_edit': editor, 'task_notice': notice,
+                **task_context(request, event, occurrence, editor),
             })
+        if notice:
+            messages.warning(request, notice)
         return redirect(event.get_absolute_url())
+
+
+def task_state(completion):
+    """A task's progress as the Tasks card sends it back: none, started or done."""
+    if completion is None:
+        return 'none'
+    return 'done' if completion.is_done else 'started'
+
+
+def task_changed_text(task, completion):
+    """Why a press on a task changed nothing: its state now, by whom and when."""
+    if completion is None:
+        return _('{task}: changed by another user, now not started. Nothing saved.').format(task=task.title)
+    if completion.is_done:
+        who, when = completion.done_by, completion.done_at
+        text = _('{task}: already done by {who}, {when}. Nothing saved.')
+    else:
+        who, when = completion.started_by, completion.started_at
+        text = _('{task}: already started by {who}, {when}. Nothing saved.')
+    return text.format(task=task.title, who=display_name(who) or _('another user'), when=short_moment(when))
 
 
 class EventOccurrenceView(EventChangeMixin, View):
@@ -1145,6 +1206,10 @@ class EventResolveView(EventChangeMixin, View):
         if not form.is_valid():
             return render(request, self.template_name, {'object': event, 'form': form})
         with transaction.atomic():
+            # Someone else may have resolved or ended it since the form was opened.
+            if not self.lock_event(event).ongoing:
+                messages.info(request, _('Already resolved.'))
+                return redirect(event.get_absolute_url())
             form.save(request.user)
         messages.success(request, _('Resolved {event}.').format(event=event))
         return redirect(event.get_absolute_url())
@@ -1188,6 +1253,11 @@ class EventEndNowView(EventChangeMixin, View):
         end = timezone.localtime(now).replace(hour=12, minute=0, second=0, microsecond=0) if event.all_day else now
         done = _('Resolved {event}.') if event.ongoing else _('Ended {event}.')
         with transaction.atomic():
+            # Checked again under the lock: two users pressing at once end it once.
+            event = self.lock_event(event)
+            if not event.can_end_now(now):
+                messages.info(request, _('Already ended.'))
+                return redirect(event.get_absolute_url())
             forms.end_event(event, end, request.user, request.POST.get('note', ''))
         messages.success(request, done.format(event=event))
         return redirect(event.get_absolute_url())

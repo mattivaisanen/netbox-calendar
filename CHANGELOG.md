@@ -9,6 +9,18 @@
   Background tabs pause and catch up when shown. The *Live refresh*
   setting (General tab) sets the interval or turns it off.
 
+- Tasks card: a Start, Done or undo press made on a page that is out of
+  date changes nothing and says why ("already started by ..., at ...")
+  instead of acting on a state the user never saw, such as taking back
+  someone else's Done. Two users pressing at the same moment are handled
+  one after the other.
+
+- End now, Resolve and the Affected Other list act on the event as it is
+  saved, not as the page showed it: an event is ended or resolved once,
+  and names added by two users at once are both kept. Removing a link,
+  a person or a name someone else already removed says *Already removed*
+  instead of an error page.
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
