@@ -58,7 +58,7 @@ class EventTable(NetBoxTable):
     objects = tables.TemplateColumn(
         template_code='{% for link in record.links.all|slice:":3" %}{% if link.exclude %}not {% endif %}{{ link.object_repr }}{% if not forloop.last %}, '
                       '{% endif %}{% endfor %}{% if record.links.all|length > 3 %} …{% endif %}',
-        verbose_name=_('Objects'), orderable=False,
+        verbose_name=_('Scope'), orderable=False,
     )
     where = tables.Column(accessor='pk', verbose_name=_('Where'), orderable=False)
     tags = columns.TagColumn(url_name='plugins:netbox_calendar:event_list')

@@ -458,6 +458,9 @@ class TargetFieldsMixin:
     shows a row per kind the event links now. See lookup.py for how the rows
     combine.
     """
+    # Heading of the rows section; the event form calls it Scope.
+    target_heading = _('Objects')
+
     def setup_target_fields(self):
         types = {type_label(content_type): content_type for content_type in linkable_types()}
 
@@ -1259,6 +1262,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     )
     comments = CommentField()
 
+    target_heading = _('Scope')
+
     fieldsets = (
         FieldSet('title', 'event_type', 'status', 'impact', 'event_owner', 'description', 'tags', name=_('Event')),
         # Start, end and repeat in one section; the repeat fields in use are set in __init__().
@@ -1266,8 +1271,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         FieldSet('regions', 'site_groups', 'sites', 'locations', name=_('Where')),
         # The pickers in use are added to this section in __init__().
         # The template draws this section as rows (TargetFieldsMixin.target_rows).
-        FieldSet(name=_('Objects'), html_id='target_fields'),
-        FieldSet('filter_object_type', 'filter_query', name=_('Objects by filter')),
+        FieldSet(name=_('Scope'), html_id='target_fields'),
+        FieldSet('filter_object_type', 'filter_query', name=_('Scope by filter')),
         FieldSet('other_affected', name=_('Not in NetBox')),
         # Drawn as rows of role and users (PeopleFieldsMixin.people_rows).
         FieldSet(name=_('People'), html_id='people_fields'),
@@ -1290,7 +1295,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         instance = self.instance
         self.setup_target_fields()
         self.fieldsets = tuple(
-            FieldSet(*self.target_names, name=_('Objects'), html_id='target_fields')
+            FieldSet(*self.target_names, name=self.target_heading, html_id='target_fields')
             if getattr(fieldset, 'html_id', None) == 'target_fields' else fieldset
             for fieldset in self.fieldsets
         )
@@ -2157,7 +2162,7 @@ class ComplianceRuleForm(TargetFieldsMixin, NetBoxModelForm):
         super().__init__(*args, **kwargs)
         self.setup_target_fields()
         self.fieldsets = tuple(
-            FieldSet(*self.target_names, name=_('Objects'), html_id='target_fields')
+            FieldSet(*self.target_names, name=self.target_heading, html_id='target_fields')
             if getattr(fieldset, 'html_id', None) == 'target_fields' else fieldset
             for fieldset in self.fieldsets
         )
