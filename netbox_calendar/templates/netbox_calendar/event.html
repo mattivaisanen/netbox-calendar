@@ -30,7 +30,7 @@
   .nbcal-objects th, .nbcal-objects .nbcal-name { white-space: nowrap; }
   .nbcal-objects .badge { white-space: normal; text-align: start; }
   .nbcal-objects .nbcal-description { overflow-wrap: anywhere; }
-  .nbcal-objects-box { container-type: inline-size; }
+  .nbcal-objects { container-type: inline-size; }
   @container (max-width: 480px) {
     .nbcal-objects th, .nbcal-objects .nbcal-name { white-space: normal; }
   }
@@ -357,60 +357,15 @@
         <div class="card-footer small text-secondary">{{ targets_text }}</div>
       {% endif %}
     </div>
-    <div class="card">
-      {# Every device the event concerns: those meeting all its criteria, those picked one by one, less excluded ones. #}
-      <h2 class="card-header">
-        {% trans "Affected Devices" %} <span class="badge text-bg-secondary">{{ devices_total }}</span>
-      </h2>
-      <div class="table-responsive nbcal-objects-box">
-      <table class="table table-hover mb-0 nbcal-objects">
-        {% if devices %}
-          <thead>
-            <tr><th>{% trans "Device" %}</th><th>{% trans "Site" %}</th><th>{% trans "Role" %}</th><th>{% trans "Description" %}</th></tr>
-          </thead>
-        {% endif %}
-        {% for device in devices %}
-          <tr>
-            <td class="nbcal-name">{{ device|linkify }}</td>
-            <td>{{ device.site|linkify }}</td>
-            <td>{% badge device.role hex_color=device.role.color %}</td>
-            <td class="nbcal-description">{{ device.description|placeholder }}</td>
-          </tr>
-        {% empty %}
-          <tr><td class="text-secondary">{% trans "No devices." %}</td></tr>
-        {% endfor %}
-        {% if devices_more %}
-          <tr><td colspan="4" class="text-secondary small">{% blocktrans count count=devices_more %}and {{ count }} more device{% plural %}and {{ count }} more devices{% endblocktrans %}</td></tr>
-        {% endif %}
-      </table>
-      </div>
-    </div>
+    {# Every device the event concerns: those meeting all its criteria, those picked one by one, less excluded ones. #}
+    {% url 'plugins:netbox_calendar:event_devices' pk=object.pk as devices_url %}
+    {% trans "Affected Devices" as devices_title %}
+    {% include 'netbox_calendar/inc/affected_table.html' with title=devices_title total=devices_total url=devices_url %}
     {% if vms_total %}
-      <div class="card">
-        {# Every VM the event concerns, worked out like the devices above. #}
-        <h2 class="card-header">
-          {% trans "Affected Virtual Machines" %} <span class="badge text-bg-secondary">{{ vms_total }}</span>
-        </h2>
-        <div class="table-responsive nbcal-objects-box">
-        <table class="table table-hover mb-0 nbcal-objects">
-          <thead>
-            <tr><th>{% trans "Virtual machine" %}</th><th>{% trans "Site" %}</th><th>{% trans "Cluster" %}</th><th>{% trans "Role" %}</th><th>{% trans "Description" %}</th></tr>
-          </thead>
-          {% for vm in vms %}
-            <tr>
-              <td class="nbcal-name">{{ vm|linkify }}</td>
-              <td>{{ vm.site|linkify|placeholder }}</td>
-              <td>{{ vm.cluster|linkify|placeholder }}</td>
-              <td>{% if vm.role %}{% badge vm.role hex_color=vm.role.color %}{% else %}{{ ''|placeholder }}{% endif %}</td>
-              <td class="nbcal-description">{{ vm.description|placeholder }}</td>
-            </tr>
-          {% endfor %}
-          {% if vms_more %}
-            <tr><td colspan="5" class="text-secondary small">{% blocktrans count count=vms_more %}and {{ count }} more virtual machine{% plural %}and {{ count }} more virtual machines{% endblocktrans %}</td></tr>
-          {% endif %}
-        </table>
-        </div>
-      </div>
+      {# Every VM the event concerns, worked out like the devices above. #}
+      {% url 'plugins:netbox_calendar:event_vms' pk=object.pk as vms_url %}
+      {% trans "Affected Virtual Machines" as vms_title %}
+      {% include 'netbox_calendar/inc/affected_table.html' with title=vms_title total=vms_total url=vms_url %}
     {% endif %}
     {% if object.other_affected or can_edit %}
       <div class="card">
