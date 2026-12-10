@@ -1,32 +1,55 @@
 {% load i18n %}
-{# Body of NetBox's pop-up: asks before ending a running event now, or resolving an ongoing one. #}
+{% load helpers %}
+{# Body of NetBox's pop-up: asks before ending a running event now, or resolving an ongoing one. The facts as rows, not prose. #}
 <form action="{{ form_url }}" method="post">
   {% csrf_token %}
   <div class="modal-header">
-    <h5 class="modal-title">{% if object.ongoing %}{% trans "Resolve now" %}{% else %}{% trans "End now" %}{% endif %}</h5>
+    <h5 class="modal-title">{% if object.ongoing %}{% trans "Resolve Event" %}{% else %}{% trans "End Event" %}{% endif %}</h5>
   </div>
   <div class="modal-body">
     <p>
       {% if object.ongoing %}
-        {% blocktrans with event=object %}Resolve <strong>{{ event }}</strong> now? The issue is fixed: the event gets this moment as its end and its status becomes Done.{% endblocktrans %}
-        {% trans "To give an earlier time, use Resolve at the top of the page." %}
-      {% elif object.all_day %}
-        {% blocktrans with event=object %}End <strong>{{ event }}</strong> today, before its planned last day? Today becomes its last day and its status Done.{% endblocktrans %}
+        {% blocktrans with event=object.title %}Resolve <strong>{{ event }}</strong> now and set its status to Done?{% endblocktrans %}
       {% else %}
-        {% blocktrans with event=object %}End <strong>{{ event }}</strong> now, before its planned end? Its end moves to this moment and its status becomes Done.{% endblocktrans %}
+        {% blocktrans with event=object.title %}End <strong>{{ event }}</strong> now and set its status to Done?{% endblocktrans %}
       {% endif %}
-      {% trans "People on the event are told." %}
     </p>
+    {# Pulled out by the cell padding, so labels start on the text line above and below. #}
+    <table class="table table-sm attr-table mb-3" style="margin-inline: -.25rem; width: calc(100% + .5rem);">
+      {% if object.ongoing %}
+        <tr>
+          <th scope="row">{% trans "Started" %}</th>
+          <td>{% if object.all_day %}{{ object.start|date:"DATE_FORMAT" }}{% else %}{{ object.start|date:"DATETIME_FORMAT" }}{% endif %}</td>
+        </tr>
+        <tr><th scope="row">{% trans "Running for" %}</th><td>{{ running_text }}</td></tr>
+        <tr><th scope="row">{% trans "New end" %}</th><td>{{ now|date:"DATETIME_FORMAT" }}</td></tr>
+      {% elif object.all_day %}
+        <tr><th scope="row">{% trans "Planned last day" %}</th><td>{{ object.last_day|date:"DATE_FORMAT" }}</td></tr>
+        <tr><th scope="row">{% trans "New last day" %}</th><td>{{ now|date:"DATE_FORMAT" }}</td></tr>
+        <tr>
+          <th scope="row">{% trans "Ends early by" %}</th>
+          <td>{% blocktrans count days=early_days %}{{ days }} day{% plural %}{{ days }} days{% endblocktrans %}</td>
+        </tr>
+      {% else %}
+        <tr><th scope="row">{% trans "Planned end" %}</th><td>{{ object.end|date:"DATETIME_FORMAT" }}</td></tr>
+        <tr><th scope="row">{% trans "New end" %}</th><td>{{ now|date:"DATETIME_FORMAT" }}</td></tr>
+        <tr><th scope="row">{% trans "Ends early by" %}</th><td>{{ early_text }}</td></tr>
+      {% endif %}
+      <tr>
+        <th scope="row">{% trans "Notified" %}</th>
+        <td>{{ notified|join:", "|placeholder }}</td>
+      </tr>
+    </table>
     <label for="end-now-note" class="form-label">{% trans "Note" %}</label>
     <textarea id="end-now-note" name="note" rows="3" class="form-control"
-              placeholder="{% if object.ongoing %}{% trans 'What fixed it, if worth telling. Added to the journal.' %}{% else %}{% trans 'Why it ended early, if worth telling. Added to the journal.' %}{% endif %}"></textarea>
+              placeholder="{% if object.ongoing %}{% trans 'Resolution (optional, added to the journal)' %}{% else %}{% trans 'Reason for ending early (optional, added to the journal)' %}{% endif %}"></textarea>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
     {% if object.ongoing %}
-      <button type="submit" class="btn btn-success"><i class="mdi mdi-check-circle-outline"></i> {% trans "Resolve now" %}</button>
+      <button type="submit" class="btn btn-success"><i class="mdi mdi-check-circle-outline"></i> {% trans "Resolve Now" %}</button>
     {% else %}
-      <button type="submit" class="btn btn-danger"><i class="mdi mdi-stop-circle-outline"></i> {% trans "End now" %}</button>
+      <button type="submit" class="btn btn-danger"><i class="mdi mdi-stop-circle-outline"></i> {% trans "End Now" %}</button>
     {% endif %}
   </div>
 </form>

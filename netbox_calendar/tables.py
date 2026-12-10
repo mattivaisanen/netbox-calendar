@@ -163,11 +163,14 @@ class ComplianceRuleTable(NetBoxTable):
 class AffectedDeviceTable(NetBoxTable):
     """
     The devices an event concerns, embedded in its event page. Columns sort by
-    clicking their header; the card's search box filters the rows.
+    clicking their header; the card's search box filters the rows. It has the
+    same columns as AffectedVMTable (a host's cluster here), so the two tables
+    on the event page line up column by column.
     """
-    name = tables.Column(linkify=True, attrs={'td': {'class': 'nbcal-name'}})
-    site = tables.Column(linkify=True)
-    role = columns.ColoredLabelColumn()
+    name = tables.Column(linkify=True, attrs={'th': {'class': 'nbcal-col-name'}, 'td': {'class': 'nbcal-name'}})
+    site = tables.Column(linkify=True, attrs={'th': {'class': 'nbcal-col-site'}})
+    cluster = tables.Column(linkify=True, attrs={'th': {'class': 'nbcal-col-cluster'}})
+    role = columns.ColoredLabelColumn(attrs={'th': {'class': 'nbcal-col-role'}})
     description = tables.Column(attrs={'td': {'class': 'nbcal-description'}})
 
     # Only the selection box stays fixed; there is no edit/delete menu here.
@@ -175,23 +178,13 @@ class AffectedDeviceTable(NetBoxTable):
 
     class Meta(NetBoxTable.Meta):
         model = Device
-        fields = ('pk', 'id', 'name', 'site', 'role', 'description')
-        exclude = ('actions',)
-        default_columns = ('name', 'site', 'role', 'description')
-
-
-class AffectedVMTable(NetBoxTable):
-    """The virtual machines an event concerns; works like AffectedDeviceTable."""
-    name = tables.Column(linkify=True, attrs={'td': {'class': 'nbcal-name'}})
-    site = tables.Column(linkify=True)
-    cluster = tables.Column(linkify=True)
-    role = columns.ColoredLabelColumn()
-    description = tables.Column(attrs={'td': {'class': 'nbcal-description'}})
-
-    exempt_columns = ('pk',)
-
-    class Meta(NetBoxTable.Meta):
-        model = VirtualMachine
         fields = ('pk', 'id', 'name', 'site', 'cluster', 'role', 'description')
         exclude = ('actions',)
         default_columns = ('name', 'site', 'cluster', 'role', 'description')
+
+
+class AffectedVMTable(AffectedDeviceTable):
+    """The virtual machines an event concerns; works like AffectedDeviceTable."""
+
+    class Meta(AffectedDeviceTable.Meta):
+        model = VirtualMachine

@@ -2,7 +2,7 @@
 {# By the end time of a running event; asks first in NetBox's pop-up. An ongoing event has no known end: it is resolved, not ended. #}
 {# Compact (no vertical padding) so it sits on the text line of the row. #}
 <button type="button" class="btn btn-sm py-0 px-2 ms-2 align-baseline {% if object.ongoing %}btn-outline-success{% else %}btn-outline-danger{% endif %}"
-        title="{% if object.ongoing %}{% trans 'The issue is fixed: resolve the event now' %}{% else %}{% trans 'End the event now, before its planned end' %}{% endif %}"
+        title="{% if object.ongoing %}{% trans 'Resolve now: end time now, status Done' %}{% else %}{% trans 'End now: end time now, status Done' %}{% endif %}"
         hx-get="{% url 'plugins:netbox_calendar:event_end_now' pk=object.pk %}"
         hx-target="#htmx-modal-content" data-bs-toggle="modal" data-bs-target="#htmx-modal">
   {% if object.ongoing %}

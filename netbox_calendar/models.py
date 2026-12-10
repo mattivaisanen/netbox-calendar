@@ -170,6 +170,15 @@ class EventRole(NetBoxModel):
         return reverse('plugins:netbox_calendar:eventrole', args=[self.pk])
 
 
+
+def span_text(delta):
+    """A length of time as "2 d 1 h 30 min" (whole minutes)."""
+    minutes = max(int(delta.total_seconds() // 60), 0)
+    days, minutes = divmod(minutes, 1440)
+    hours, minutes = divmod(minutes, 60)
+    parts = [f'{days} d' if days else '', f'{hours} h' if hours else '', f'{minutes} min' if minutes else '']
+    return ' '.join(part for part in parts if part) or '0 min'
+
 class Event(NetBoxModel):
     """
     One scheduled event, or a series when `rrule` is set. A series is one
@@ -368,11 +377,7 @@ class Event(NetBoxModel):
     @property
     def duration_text(self):
         """The length as "2 d 1 h 30 min"."""
-        minutes = int(self.duration.total_seconds() // 60)
-        days, minutes = divmod(minutes, 1440)
-        hours, minutes = divmod(minutes, 60)
-        parts = [f'{days} d' if days else '', f'{hours} h' if hours else '', f'{minutes} min' if minutes else '']
-        return ' '.join(part for part in parts if part) or '0 min'
+        return span_text(self.duration)
 
     @property
     def is_recurring(self):

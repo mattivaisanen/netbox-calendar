@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Event page: **Export Affected** in the Scope card saves every affected
+  device, VM and other thing in one CSV, Excel or PDF file.
+
+- Event page: the Affected Devices and Affected Virtual Machines tables
+  have the same columns (a device's cluster too) at the same widths, so
+  they line up; their Name column ends where the label column of the
+  cards above does. The Scope card shows each kind's count next to its
+  name. Affected Other is laid out like the tables above it, with its add
+  box behind an **Add** button in the header.
+
+- Tasks card: Start and Done are smaller. On a narrow card they show only
+  their icons, and who did a task and when shows as an icon whose tooltip
+  has the details, so the task title keeps the room.
+
+- **End now** / **Resolve now** asks with the facts: planned end, new end,
+  how much earlier, and who will be notified. Shorter, plainer wording
+  for tooltips and notes on the event page.
+
 - Event form: paste a list of names into an objects row's picker, one
   per line or separated by commas, semicolons or tabs, and every object
   of that type with one of those names is picked. Names not found are

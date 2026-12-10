@@ -23,15 +23,15 @@ back once a later one was started.
     {# Not an error: prep before and checks after are fine, but often a typo. #}
     <div class="card-body py-2 small text-warning border-bottom">
       <i class="mdi mdi-alert"></i>
-      {% blocktrans count count=tasks_outside %}{{ count }} task falls outside the event's time.{% plural %}{{ count }} tasks fall outside the event's time.{% endblocktrans %}
+      {% blocktrans count count=tasks_outside %}{{ count }} task outside the event time{% plural %}{{ count }} tasks outside the event time{% endblocktrans %}
     </div>
   {% endif %}
   {% if object.rrule and tasks %}
     <div class="card-body py-2 small text-secondary border-bottom">
       {% if object.all_day %}
-        {% blocktrans with when=task_occurrence.start|date:"SHORT_DATE_FORMAT" %}For the occurrence of {{ when }}. Each occurrence has its own progress.{% endblocktrans %}
+        {% blocktrans with when=task_occurrence.start|date:"SHORT_DATE_FORMAT" %}Occurrence: {{ when }} (progress is per occurrence){% endblocktrans %}
       {% else %}
-        {% blocktrans with when=task_occurrence_text %}For the occurrence of {{ when }}. Each occurrence has its own progress.{% endblocktrans %}
+        {% blocktrans with when=task_occurrence_text %}Occurrence: {{ when }} (progress is per occurrence){% endblocktrans %}
       {% endif %}
     </div>
   {% endif %}
@@ -57,13 +57,13 @@ back once a later one was started.
                 <input type="hidden" name="occurrence" value="{{ task_occurrence.original_start.isoformat }}">
                 <button type="submit" name="action" value="{% if row.started %}undo{% else %}start{% endif %}"
                         class="btn btn-sm nbcal-task-btn {% if row.started %}btn-warning{% else %}btn-outline-secondary{% endif %}"
-                        title="{% if row.started %}{% trans 'Stop working on it' %}{% else %}{% trans 'Start working on it' %}{% endif %}"
+                        title="{% if row.started %}{% trans 'Undo start' %}{% else %}{% trans 'Start' %}{% endif %}"
                         {% if row.done or row.waiting %}disabled{% endif %}>
                   <i class="mdi mdi-wrench"></i><span class="nbcal-btn-label">{% if row.started %}{% trans "Working" %}{% else %}{% trans "Start" %}{% endif %}</span>
                 </button>
                 <button type="submit" name="action" value="{% if row.done %}undo{% else %}done{% endif %}"
                         class="btn btn-sm nbcal-task-btn {% if row.done %}btn-success{% else %}btn-outline-secondary{% endif %}"
-                        title="{% if row.done %}{% trans 'Not done after all' %}{% else %}{% trans 'Mark done' %}{% endif %}"
+                        title="{% if row.done %}{% trans 'Undo done' %}{% else %}{% trans 'Mark as done' %}{% endif %}"
                         {% if row.done and row.locked or not row.done and row.waiting %}disabled{% endif %}>
                   <i class="mdi mdi-check"></i><span class="nbcal-btn-label">{% trans "Done" %}</span>
                 </button>
@@ -86,7 +86,7 @@ back once a later one was started.
           </td>
           {% endif %}
           <td>
-            <div class="d-flex flex-wrap align-items-center justify-content-between column-gap-3">
+            <div class="d-flex align-items-center justify-content-between column-gap-3">
               <span class="nbcal-wrap">
               {% if row.task.object %}
                 {# Made for an affected object: the title links to it. #}
@@ -94,22 +94,30 @@ back once a later one was started.
                 {% else %}<a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a>{% endif %}
               {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
               </span>
-              {# Who did it and when (done), who is on it (in progress), else the assignee; drops below the title when there is no room. #}
-              <span class="text-secondary small text-end ms-auto">
+              {# Who did it and when (done), who is on it (in progress), else the assignee. #}
+              {# On a narrow card only the icon shows, with the details as its tooltip, so the title keeps the room. #}
+              <span class="text-secondary small text-end ms-auto text-nowrap nbcal-task-meta">
               {% if row.done %}
-                <span title="{% if row.task.assignee %}{% trans 'Assigned to' %} {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}">
+                {% with who=row.done.done_by.get_full_name|default:row.done.done_by.username %}
+                <span title="{% if who %}{{ who }} · {% endif %}{{ row.done_text }}">
                   <i class="mdi mdi-check text-green"></i>
-                  {% if row.done.done_by %}<span class="text-nowrap">{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} ·</span>{% endif %}
-                  <span class="text-nowrap">{{ row.done_text }}</span>
+                  <span class="nbcal-meta-text">{% if who %}{{ who }} · {% endif %}{{ row.done_text }}</span>
                 </span>
+                {% endwith %}
               {% elif row.started %}
-                <span>
+                {% with who=row.started.started_by.get_full_name|default:row.started.started_by.username %}
+                <span title="{% if who %}{{ who }} · {% endif %}{{ row.started_text }}">
                   <i class="mdi mdi-wrench text-warning"></i>
-                  {% if row.started.started_by %}<span class="text-nowrap">{{ row.started.started_by.get_full_name|default:row.started.started_by.username }} ·</span>{% endif %}
-                  <span class="text-nowrap">{{ row.started_text }}</span>
+                  <span class="nbcal-meta-text">{% if who %}{{ who }} · {% endif %}{{ row.started_text }}</span>
                 </span>
+                {% endwith %}
               {% elif row.task.assignee %}
-                <span class="text-nowrap"><i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}</span>
+                {% with who=row.task.assignee.get_full_name|default:row.task.assignee.username %}
+                <span title="{% trans 'Assignee' %}: {{ who }}">
+                  <i class="mdi mdi-account"></i>
+                  <span class="nbcal-meta-text">{{ who }}</span>
+                </span>
+                {% endwith %}
               {% endif %}
               </span>
             </div>
@@ -135,8 +143,9 @@ back once a later one was started.
 .nbcal-task-btn { --tblr-btn-padding-x: .375rem; --tblr-btn-padding-y: 1px; --tblr-btn-line-height: 1rem; min-width: 4.75rem; }
 .nbcal-task-btn .nbcal-btn-label { margin-left: .25rem; }
 #nbcal_tasks { container-type: inline-size; }
-@container (max-width: 760px) {
+@container (max-width: 680px) {
   .nbcal-task-btn { min-width: 0; }
   .nbcal-task-btn .nbcal-btn-label { display: none; }
+  .nbcal-task-meta .nbcal-meta-text { display: none; }
 }
 </style>

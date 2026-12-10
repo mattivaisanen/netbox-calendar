@@ -28,14 +28,14 @@ from netbox.views import generic
 from utilities.htmx import htmx_partial
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
-from . import agenda, compliance, filtersets, forms, ical, integrations, plugin_settings, recurrence, tables
+from . import agenda, compliance, export, filtersets, forms, ical, integrations, notifications, plugin_settings, recurrence, tables
 from .lookup import (
     DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, visible,
 )
 from .choices import ComplianceStatusChoices, TaskListChoices
 from .models import (
     CalendarConnection, ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
-    TaskCompletion, ended_ids, moment_text, occurrence_key,
+    TaskCompletion, display_name, ended_ids, moment_text, occurrence_key, span_text,
 )
 from .permissions import can_edit, editable
 
@@ -447,7 +447,7 @@ class EventAffectedView(generic.ObjectListView):
     #: No add/import/edit buttons: the list only shows what the event covers.
     actions = ()
     #: Fields the filter box searches (case-insensitive "contains").
-    search_fields = ('name', 'site__name', 'role__name', 'description')
+    search_fields = ('name', 'site__name', 'cluster__name', 'role__name', 'description')
 
     def dispatch(self, request, *args, **kwargs):
         # Only events the reader may view; the objects are restricted by the
@@ -477,14 +477,13 @@ class EventAffectedView(generic.ObjectListView):
 
 
 class EventDevicesView(EventAffectedView):
-    queryset = Device.objects.select_related('site', 'role')
+    queryset = Device.objects.select_related('site', 'cluster', 'role')
     table = tables.AffectedDeviceTable
     affected = staticmethod(affected_devices)
 
 
 class EventVMsView(EventAffectedView):
     queryset = VirtualMachine.objects.select_related('site', 'cluster', 'role')
-    search_fields = (*EventAffectedView.search_fields, 'cluster__name')
     table = tables.AffectedVMTable
     affected = staticmethod(affected_vms)
 
@@ -1093,9 +1092,21 @@ class EventEndNowView(EventChangeMixin, View):
         event = self.get_event(request, pk)
         if not htmx_partial(request):
             return redirect(event.get_absolute_url())
-        return render(request, 'netbox_calendar/inc/confirm_end.html', {
-            'object': event, 'form_url': request.path,
-        })
+        now = timezone.now()
+        users, contacts = notifications.recipients(event, actor=request.user)
+        context = {
+            'object': event, 'form_url': request.path, 'now': now,
+            # Who hears of the new end (as a change notice), as names.
+            'notified': [display_name(user) for user in users] + [name for name, _email in contacts],
+        }
+        if event.ongoing:
+            context['running_text'] = span_text(now - event.start)
+        elif event.all_day:
+            # Today becomes the last day: the days dropped from the plan.
+            context['early_days'] = (event.last_day - timezone.localdate()).days
+        else:
+            context['early_text'] = span_text(event.end - now)
+        return render(request, 'netbox_calendar/inc/confirm_end.html', context)
 
     def post(self, request, pk):
         event = self.get_event(request, pk)
@@ -1164,6 +1175,41 @@ class EventICSView(ConditionalLoginRequiredMixin, View):
                              where=_placer(request.user))
         response = HttpResponse(text, content_type='text/calendar; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="event-{event.pk}.ics"'
+        return response
+
+
+class EventAffectedExportView(ConditionalLoginRequiredMixin, View):
+    """
+    Every affected device, VM and other thing of an event as one file:
+    ?format=csv (default), xlsx or pdf. Only objects the user may view.
+    """
+
+    def get(self, request, pk):
+        event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=pk)
+        kind = request.GET.get('format', 'csv')
+        if kind not in export.FORMATS:
+            raise Http404
+        targets = Targets(event)
+        devices = affected_devices(event, targets).restrict(request.user, 'view').select_related('site', 'cluster', 'role')
+        vms = affected_vms(event, targets).restrict(request.user, 'view').select_related('site', 'cluster', 'role')
+        head = export.headers()
+        # Links with the NetBox address: the netbox_url setting, else the address this request came to.
+        def link(path):
+            url = ical.absolute_url(path)
+            return url if url != path else request.build_absolute_uri(path)
+
+        body = export.rows(devices.order_by('name'), vms.order_by('name'), event.other_affected, link)
+        if kind == 'csv':
+            data = export.to_csv(head, body)
+        elif kind == 'xlsx':
+            data = export.to_xlsx(head, body, event.title)
+        else:
+            subtitle = _('Affected objects: {count}. Exported {when}.').format(
+                count=len(body), when=date_format(timezone.localtime(), 'SHORT_DATETIME_FORMAT'))
+            data = export.to_pdf(head, body, event.title, subtitle)
+        extension, content_type = export.FORMATS[kind]
+        response = HttpResponse(data, content_type=content_type)
+        response['Content-Disposition'] = f'attachment; filename="event-{event.pk}-affected.{extension}"'
         return response
 
 

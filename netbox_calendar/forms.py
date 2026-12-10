@@ -1953,7 +1953,7 @@ class ResolveForm(forms.Form):
     )
     note = forms.CharField(
         label=_('Note'), required=False, widget=forms.Textarea(attrs={'rows': 3}),
-        help_text=_("What fixed it, if worth telling. Added to the event's journal."),
+        help_text=_("Resolution (optional). Added to the event's journal."),
     )
 
     #: A resolve time a few minutes ahead (a slow clock, a slow form) is still taken as now.

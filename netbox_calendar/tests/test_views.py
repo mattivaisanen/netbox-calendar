@@ -39,6 +39,18 @@ class PageTests(TestCase):
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
 
+    def test_export_affected(self):
+        # Devices and things not in NetBox in one file, in each format.
+        self.event.other_affected = ['Backup line']
+        self.event.save()
+        export = url('event_affected_export', self.event.pk)
+        text = self.client.get(export + '?format=csv').content.decode('utf-8-sig')
+        self.assertIn(self.device.name, text)
+        self.assertIn('Backup line', text)
+        self.assertTrue(self.client.get(export + '?format=xlsx').content.startswith(b'PK'))
+        self.assertTrue(self.client.get(export + '?format=pdf').content.startswith(b'%PDF'))
+        self.assertEqual(self.client.get(export + '?format=doc').status_code, 404)
+
     def test_settings_tabs(self):
         # Every setting sits on a tab, and every tab loads.
         on_tabs = {key for tab in plugin_settings.TABS for key in tab.keys}
