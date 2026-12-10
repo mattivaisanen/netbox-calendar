@@ -21,9 +21,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.views.generic import View
 
-from dcim.filtersets import DeviceFilterSet
 from dcim.models import Device
-from virtualization.filtersets import VirtualMachineFilterSet
 from virtualization.models import VirtualMachine
 from extras.models import JournalEntry
 from netbox.views import generic
@@ -402,13 +400,15 @@ def journal_context(request, event):
 class EventAffectedView(generic.ObjectListView):
     """
     The devices (or VMs) an event concerns, as a NetBox table that the event
-    page embeds with HTMX. Headers sort the rows, `q` filters them, and the
-    model's own filterset takes any other filter its list page knows.
+    page embeds with HTMX. Headers sort the rows; `q` keeps the rows where
+    any shown column (name, site, role, ...) contains the text.
     """
     #: Returns the event's objects as a queryset: affected_devices or affected_vms.
     affected = None
     #: No add/import/edit buttons: the list only shows what the event covers.
     actions = ()
+    #: Fields the filter box searches (case-insensitive "contains").
+    search_fields = ('name', 'site__name', 'role__name', 'description')
 
     def dispatch(self, request, *args, **kwargs):
         # Only events the reader may view; the objects are restricted by the
@@ -417,7 +417,15 @@ class EventAffectedView(generic.ObjectListView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self, request):
-        return self.affected(self.event).order_by('name')
+        found = self.affected(self.event).order_by('name')
+        # NetBox's own quick search covers fewer fields (a device's matches
+        # name, serial and asset tag, not its site or role), so search here.
+        if text := request.GET.get('q', '').strip():
+            condition = Q()
+            for field in self.search_fields:
+                condition |= Q(**{f'{field}__icontains': text})
+            found = found.filter(condition)
+        return found
 
     def get(self, request, pk):
         return super().get(request)
@@ -431,14 +439,13 @@ class EventAffectedView(generic.ObjectListView):
 
 class EventDevicesView(EventAffectedView):
     queryset = Device.objects.select_related('site', 'role')
-    filterset = DeviceFilterSet
     table = tables.AffectedDeviceTable
     affected = staticmethod(affected_devices)
 
 
 class EventVMsView(EventAffectedView):
     queryset = VirtualMachine.objects.select_related('site', 'cluster', 'role')
-    filterset = VirtualMachineFilterSet
+    search_fields = (*EventAffectedView.search_fields, 'cluster__name')
     table = tables.AffectedVMTable
     affected = staticmethod(affected_vms)
 
