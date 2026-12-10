@@ -250,7 +250,14 @@ class PageTests(TestCase):
         self.assertEqual(self.event.links.get().object, self.device.role)
         page = self.client.get(url('event', self.event.pk))
         self.assertEqual(page.context['devices_total'], 2)
-        self.assertContains(page, second.name)
+        # The table loads separately (HTMX); its search box filters by name.
+        devices = url('event_devices', self.event.pk)
+        self.assertContains(self.client.get(devices, {'embedded': 'True'}, HTTP_HX_REQUEST='true'), second.name)
+        found = self.client.get(devices, {'embedded': 'True', 'q': second.name}, HTTP_HX_REQUEST='true')
+        self.assertEqual([row.record for row in found.context['table'].rows], [second])
+        # Other columns match too, e.g. the site.
+        found = self.client.get(devices, {'embedded': 'True', 'q': second.site.name.upper()}, HTTP_HX_REQUEST='true')
+        self.assertIn(second, [row.record for row in found.context['table'].rows])
 
         # Unlinking asks first.
         link = self.event.links.get()

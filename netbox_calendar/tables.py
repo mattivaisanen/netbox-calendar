@@ -6,7 +6,9 @@ from django.utils.html import format_html
 from django.utils.timezone import localtime, now
 from django.utils.translation import gettext_lazy as _
 
+from dcim.models import Device
 from netbox.tables import NetBoxTable, columns
+from virtualization.models import VirtualMachine
 
 from .models import ComplianceRule, Event, EventRole, EventType
 
@@ -156,3 +158,40 @@ class ComplianceRuleTable(NetBoxTable):
             'due_soon', 'checked', 'notify_group', 'description', 'tags', 'created', 'last_updated',
         )
         default_columns = ('pk', 'name', 'enabled', 'event_types', 'interval', 'objects', 'not_compliant', 'due_soon')
+
+
+class AffectedDeviceTable(NetBoxTable):
+    """
+    The devices an event concerns, embedded in its event page. Columns sort by
+    clicking their header; the card's search box filters the rows.
+    """
+    name = tables.Column(linkify=True, attrs={'td': {'class': 'nbcal-name'}})
+    site = tables.Column(linkify=True)
+    role = columns.ColoredLabelColumn()
+    description = tables.Column(attrs={'td': {'class': 'nbcal-description'}})
+
+    # Only the selection box stays fixed; there is no edit/delete menu here.
+    exempt_columns = ('pk',)
+
+    class Meta(NetBoxTable.Meta):
+        model = Device
+        fields = ('pk', 'id', 'name', 'site', 'role', 'description')
+        exclude = ('actions',)
+        default_columns = ('name', 'site', 'role', 'description')
+
+
+class AffectedVMTable(NetBoxTable):
+    """The virtual machines an event concerns; works like AffectedDeviceTable."""
+    name = tables.Column(linkify=True, attrs={'td': {'class': 'nbcal-name'}})
+    site = tables.Column(linkify=True)
+    cluster = tables.Column(linkify=True)
+    role = columns.ColoredLabelColumn()
+    description = tables.Column(attrs={'td': {'class': 'nbcal-description'}})
+
+    exempt_columns = ('pk',)
+
+    class Meta(NetBoxTable.Meta):
+        model = VirtualMachine
+        fields = ('pk', 'id', 'name', 'site', 'cluster', 'role', 'description')
+        exclude = ('actions',)
+        default_columns = ('name', 'site', 'cluster', 'role', 'description')
