@@ -240,7 +240,7 @@ def conflicts(event, user):
 
 
 def target_groups(event):
-    """The event's links by kind for the Objects card: criteria, picked ones, then excluded ones."""
+    """The event's links by kind for the Scope card: criteria, picked ones, then excluded ones."""
     groups = {}
     for link in event.links.select_related('object_type'):
         label = forms.type_label(link.object_type)

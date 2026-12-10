@@ -34,8 +34,26 @@
   @container (max-width: 480px) {
     .nbcal-objects th, .nbcal-objects .nbcal-name { white-space: normal; }
   }
-  /* Objects card: a folded group of picked objects stays on one line. */
-  .nbcal-links .nbcal-joined { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /*
+   * One layout for every attribute card on this page (Event, When, Where,
+   * Scope, People): the label column is a quarter of the card wide, so
+   * labels and values line up down each column and across both columns.
+   * A fixed layout keeps that width whatever the values hold; an action
+   * column (.nbcal-act) keeps the room its buttons need.
+   */
+  .nbcal-attrs { table-layout: fixed; }
+  .nbcal-attrs th[scope="row"] { width: 25%; }
+  .nbcal-attrs td { overflow-wrap: break-word; }
+  .nbcal-act { width: 3.5rem; text-align: end; white-space: nowrap; }
+  .nbcal-act-2 { width: 6rem; }
+  /*
+   * Count badges are one size everywhere, in a card header or in a row
+   * (NetBox scales a badge to the text around it, so header badges came
+   * out smaller than row badges).
+   */
+  .nbcal-count { --tblr-badge-font-size: .75rem; }
+  /* Scope card: a folded group of picked objects stays on one line. */
+  .nbcal-joined { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /*
    * Free text (journal entries, reasons, names) wraps inside its card: a long
    * word, path or link breaks instead of making the table wider than the card.
@@ -59,7 +77,7 @@
   <div class="col col-md-6">
     <div class="card">
       <h2 class="card-header">{% trans "Event" %}</h2>
-      <table class="table table-hover attr-table">
+      <table class="table table-hover attr-table nbcal-attrs">
         <tr><th scope="row">{% trans "Title" %}</th><td>{{ object.title }}</td></tr>
         <tr>
           <th scope="row">{% trans "Type" %}</th>
@@ -73,7 +91,7 @@
     </div>
     <div class="card">
       <h2 class="card-header">{% trans "When" %}</h2>
-      <table class="table table-hover attr-table">
+      <table class="table table-hover attr-table nbcal-attrs">
         {# For a series: the occurrence running now or next (or the last one), not when the series began. #}
         {% if shown_state %}
           <tr>
@@ -113,7 +131,7 @@
             {% if object.rrule %}
               {{ object.recurrence_text }}{% if object.is_endless %} <span class="badge text-bg-secondary">{% trans "No end" %}</span>{% endif %}
               <div class="small text-secondary font-monospace">{{ object.rrule }}</div>
-            {% else %}<span class="text-secondary">{% trans "Once" %}</span>{% endif %}
+            {% else %}{% trans "Once" %}{% endif %}
           </td>
         </tr>
         {% if object.rrule %}
@@ -124,38 +142,42 @@
         {% endif %}
         <tr>
           <th scope="row">{% trans "Reminders" %}</th>
-          <td>{{ reminders_text|default:_("none") }} {% if not reminders_own %}<span class="text-secondary small">({% trans "from the event type" %})</span>{% endif %}</td>
+          <td>{{ reminders_text|placeholder }}{% if reminders_text and not reminders_own %} <span class="text-secondary small">({% trans "from the event type" %})</span>{% endif %}</td>
         </tr>
       </table>
     </div>
     <div class="card">
       {# Only where the event happens: these add no devices or objects to it. #}
       <h2 class="card-header">{% trans "Where" %}</h2>
-      <table class="table table-hover attr-table">
-        {% for label, places in where %}
-          <tr>
-            <th scope="row">{{ label }}</th>
-            <td>{% for place in places %}{{ place|linkify }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
-          </tr>
-        {% empty %}
-          <tr><td class="text-secondary">{% trans "No place set." %}</td></tr>
-        {% endfor %}
-      </table>
+      {% if where %}
+        <table class="table table-hover attr-table nbcal-attrs">
+          {% for label, places in where %}
+            <tr>
+              <th scope="row">{{ label }}</th>
+              <td>{% for place in places %}{{ place|linkify }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+            </tr>
+          {% endfor %}
+        </table>
+      {% else %}
+        <div class="card-body text-muted">{% trans "None" %}</div>
+      {% endif %}
     </div>
     {# The checklist for the occurrence shown above. #}
     {% if tasks or can_edit %}{% include 'netbox_calendar/inc/tasks_card.html' %}{% endif %}
     {% if journal is not None or journal_form %}
       {# The newest journal entries, and a form to add one without leaving the event. #}
       <div class="card">
-        <h2 class="card-header d-flex justify-content-between align-items-center">
-          <span>{% trans "Journal" %}{% if journal_total %} <span class="badge text-bg-secondary">{{ journal_total }}</span>{% endif %}</span>
+        <h2 class="card-header">
+          {% trans "Journal" %}{% if journal_total %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ journal_total }}</span>{% endif %}
           {% if journal is not None and journal_total > journal|length %}
-            <a href="{% url 'plugins:netbox_calendar:event_journal' pk=object.pk %}" class="btn btn-sm btn-outline-secondary">
-              {% trans "View All" %}
-            </a>
+            <div class="card-actions">
+              <a href="{% url 'plugins:netbox_calendar:event_journal' pk=object.pk %}" class="btn btn-ghost-primary btn-sm">
+                <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i> {% trans "View All" %}
+              </a>
+            </div>
           {% endif %}
         </h2>
-        {% if journal is not None %}
+        {% if journal %}
           <table class="table table-hover nbcal-journal">
             {% for entry in journal %}
               <tr>
@@ -168,10 +190,10 @@
                   {{ entry.comments|markdown }}
                 </td>
               </tr>
-            {% empty %}
-              <tr><td class="text-secondary">{% trans "No entries yet." %}</td></tr>
             {% endfor %}
           </table>
+        {% elif journal is not None %}
+          <div class="card-body text-muted">{% trans "None" %}</div>
         {% endif %}
         {% if journal_form %}
           <div class="card-body">
@@ -196,37 +218,39 @@
     {% if object.rrule %}
       <div class="card">
         <h2 class="card-header">{% trans "Upcoming Occurrences" %}</h2>
-        <table class="table table-hover">
-          {% for occurrence in upcoming %}
-            <tr>
-              <td>
-                {% if object.all_day %}{{ occurrence.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ occurrence.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
-                {% if occurrence.is_moved %}
-                  <span class="badge text-bg-warning">{% trans "moved" %}</span>
-                  <div class="small text-secondary">
-                    {% if object.all_day %}
-                      {% blocktrans with original=occurrence.original_start|date:"SHORT_DATE_FORMAT" %}From {{ original }}{% endblocktrans %}:
-                    {% else %}
-                      {% blocktrans with original=occurrence.original_start|date:"SHORT_DATETIME_FORMAT" %}From {{ original }}{% endblocktrans %}:
-                    {% endif %}
-                    <span class="nbcal-wrap">{{ occurrence.change.reason }}</span>
-                  </div>
-                {% endif %}
-              </td>
-              <td class="text-end">
-                {% if can_edit %}
-                  {# Skip or move this occurrence, with a reason. #}
-                  <a href="{% url 'plugins:netbox_calendar:event_occurrence' pk=object.pk %}?occurrence={{ occurrence.original_start.isoformat|urlencode }}"
-                     class="btn btn-sm btn-outline-secondary" title="{% trans 'Skip or move this one occurrence' %}">
-                    <i class="mdi mdi-pencil"></i> {% trans "Edit" %}
-                  </a>
-                {% endif %}
-              </td>
-            </tr>
-          {% empty %}
-            <tr><td class="text-secondary">{% trans "None" %}</td></tr>
-          {% endfor %}
-        </table>
+        {% if upcoming %}
+          <table class="table table-hover">
+            {% for occurrence in upcoming %}
+              <tr>
+                <td>
+                  {% if object.all_day %}{{ occurrence.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ occurrence.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
+                  {% if occurrence.is_moved %}
+                    <span class="badge text-bg-warning">{% trans "moved" %}</span>
+                    <div class="small text-secondary">
+                      {% if object.all_day %}
+                        {% blocktrans with original=occurrence.original_start|date:"SHORT_DATE_FORMAT" %}From {{ original }}{% endblocktrans %}:
+                      {% else %}
+                        {% blocktrans with original=occurrence.original_start|date:"SHORT_DATETIME_FORMAT" %}From {{ original }}{% endblocktrans %}:
+                      {% endif %}
+                      <span class="nbcal-wrap">{{ occurrence.change.reason }}</span>
+                    </div>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  {% if can_edit %}
+                    {# Skip or move this occurrence, with a reason. #}
+                    <a href="{% url 'plugins:netbox_calendar:event_occurrence' pk=object.pk %}?occurrence={{ occurrence.original_start.isoformat|urlencode }}"
+                       class="btn btn-sm btn-outline-secondary" title="{% trans 'Skip or move this one occurrence' %}">
+                      <i class="mdi mdi-pencil"></i> {% trans "Edit" %}
+                    </a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </table>
+        {% else %}
+          <div class="card-body text-muted">{% trans "None" %}</div>
+        {% endif %}
       </div>
       {% if occurrence_changes %}
         <div class="card">
@@ -268,45 +292,72 @@
   </div>
   <div class="col col-md-6">
     <div class="card">
-      <h2 class="card-header d-flex justify-content-between align-items-center">
-        {% trans "Objects" %}
+      <h2 class="card-header">
+        {% trans "Scope" %}
         {% if can_edit %}
-          <a href="{% url 'plugins:netbox_calendar:event_link' pk=object.pk %}" class="btn btn-sm btn-primary">
-            <i class="mdi mdi-link-variant-plus"></i> {% trans "Link Objects" %}
-          </a>
+          <div class="card-actions">
+            <a href="{% url 'plugins:netbox_calendar:event_link' pk=object.pk %}" class="btn btn-ghost-primary btn-sm">
+              <i class="mdi mdi-link-variant-plus" aria-hidden="true"></i> {% trans "Link Objects" %}
+            </a>
+          </div>
         {% endif %}
       </h2>
       {# One row per kind: kinds AND together, objects within a kind OR together; excluded rows take objects out. #}
       {# Objects picked one by one fold into one line that opens into the full list. #}
-      <table class="table table-hover nbcal-links">
-        {% for group in target_groups %}
-          {% if group.folded %}
-            <tr>
-              <td class="text-secondary text-nowrap">
-                {% if group.exclude %}<i class="mdi mdi-minus-circle-outline text-danger" title="{% trans 'Excluded' %}"></i>{% endif %}
-                {{ group.name }}
-              </td>
-              <td class="nbcal-joined" title="{% for link in group.links %}{{ link.object|default:link.object_repr }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-                <span class="badge text-bg-secondary">{{ group.links|length }}</span>
-                {% for link in group.preview %}{% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
-                {% if group.more %}<span class="text-secondary">{% blocktrans with more=group.more %}and {{ more }} more{% endblocktrans %}</span>{% endif %}
-              </td>
-              <td class="text-end text-nowrap"{% if not can_edit %} style="width: 1%"{% endif %}>
-                <button type="button" class="btn btn-sm btn-outline-secondary" title="{% trans 'Show all' %}"
-                        data-bs-toggle="collapse" data-bs-target="#nbcal-group-{{ forloop.counter }}" aria-expanded="false">
-                  <i class="mdi mdi-chevron-down" aria-hidden="true"></i>
-                </button>
-              </td>
-            </tr>
-            <tbody class="collapse" id="nbcal-group-{{ forloop.counter }}">
+      {% if target_groups or object.filter_object_type %}
+        <table class="table table-hover attr-table nbcal-attrs">
+          {% for group in target_groups %}
+            {% if group.folded %}
+              <tr>
+                <th scope="row">
+                  {% if group.exclude %}<i class="mdi mdi-minus-circle-outline text-danger" title="{% trans 'Excluded' %}"></i>{% endif %}
+                  {{ group.name }}
+                </th>
+                {# The count badge sits .5rem from the names, as in the card headers. #}
+                <td class="nbcal-joined" title="{% for link in group.links %}{{ link.object|default:link.object_repr }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+                  <span class="badge text-bg-secondary nbcal-count me-2">{{ group.links|length }}</span>{% for link in group.preview %}{% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                  {% if group.more %}<span class="text-secondary">{% blocktrans with more=group.more %}and {{ more }} more{% endblocktrans %}</span>{% endif %}
+                </td>
+                <td class="nbcal-act">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" title="{% trans 'Show all' %}"
+                          data-bs-toggle="collapse" data-bs-target="#nbcal-group-{{ forloop.counter }}" aria-expanded="false">
+                    <i class="mdi mdi-chevron-down" aria-hidden="true"></i>
+                  </button>
+                </td>
+              </tr>
+              <tbody class="collapse" id="nbcal-group-{{ forloop.counter }}">
+                {% for link in group.links %}
+                  <tr>
+                    <th scope="row"></th>
+                    <td>
+                      {% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
+                    </td>
+                    <td class="nbcal-act">
+                      {% if can_edit %}
+                        <a href="{% url 'plugins:netbox_calendar:event_unlink' pk=object.pk link_pk=link.pk %}" class="btn btn-sm btn-outline-danger" title="{% trans 'Unlink' %}">
+                          <i class="mdi mdi-link-variant-off" aria-hidden="true"></i>
+                        </a>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            {% else %}
               {% for link in group.links %}
                 <tr>
-                  <td></td>
+                  <th scope="row">
+                    {% if forloop.first %}
+                      {% if group.exclude %}<i class="mdi mdi-minus-circle-outline text-danger" title="{% trans 'Excluded' %}"></i>{% endif %}
+                      {{ group.name }}
+                      {% if group.criterion and group.links|length > 1 %}<span class="text-secondary">({% trans "any of" %})</span>{% endif %}
+                    {% endif %}
+                  </th>
                   <td>
                     {% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
                   </td>
-                  <td class="text-end text-nowrap">
+                  <td class="nbcal-act">
                     {% if can_edit %}
+                      {# Opens a confirmation page; nothing is removed until it is confirmed. #}
                       <a href="{% url 'plugins:netbox_calendar:event_unlink' pk=object.pk link_pk=link.pk %}" class="btn btn-sm btn-outline-danger" title="{% trans 'Unlink' %}">
                         <i class="mdi mdi-link-variant-off" aria-hidden="true"></i>
                       </a>
@@ -314,45 +365,21 @@
                   </td>
                 </tr>
               {% endfor %}
-            </tbody>
-          {% else %}
-            {% for link in group.links %}
-              <tr>
-                <td class="text-secondary text-nowrap">
-                  {% if forloop.first %}
-                    {% if group.exclude %}<i class="mdi mdi-minus-circle-outline text-danger" title="{% trans 'Excluded' %}"></i>{% endif %}
-                    {{ group.name }}
-                    {% if group.criterion and group.links|length > 1 %}<span class="small">({% trans "any of" %})</span>{% endif %}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
-                </td>
-                <td class="text-end text-nowrap">
-                  {% if can_edit %}
-                    {# Opens a confirmation page; nothing is removed until it is confirmed. #}
-                    <a href="{% url 'plugins:netbox_calendar:event_unlink' pk=object.pk link_pk=link.pk %}" class="btn btn-sm btn-outline-danger" title="{% trans 'Unlink' %}">
-                      <i class="mdi mdi-link-variant-off" aria-hidden="true"></i>
-                    </a>
-                  {% endif %}
-                </td>
-              </tr>
-            {% endfor %}
+            {% endif %}
+          {% endfor %}
+          {% if object.filter_object_type %}
+            <tr>
+              <th scope="row">{% trans "Filter" %}</th>
+              <td colspan="2">
+                {{ object.filter_object_type.name|bettertitle }}: <span class="font-monospace">{{ object.filter_query }}</span>
+                <div class="small text-secondary">{% blocktrans count count=filter_count %}{{ count }} object matches now{% plural %}{{ count }} objects match now{% endblocktrans %}</div>
+              </td>
+            </tr>
           {% endif %}
-        {% endfor %}
-        {% if object.filter_object_type %}
-          <tr>
-            <td class="text-secondary small">{% trans "Filter" %}</td>
-            <td colspan="2">
-              {{ object.filter_object_type.name|bettertitle }}: <span class="font-monospace">{{ object.filter_query }}</span>
-              <div class="small text-secondary">{% blocktrans count count=filter_count %}{{ count }} object matches now{% plural %}{{ count }} objects match now{% endblocktrans %}</div>
-            </td>
-          </tr>
-        {% endif %}
-        {% if not target_groups and not object.filter_object_type %}
-          <tr><td class="text-secondary">{% trans "No objects linked." %}</td></tr>
-        {% endif %}
-      </table>
+        </table>
+      {% else %}
+        <div class="card-body text-muted">{% trans "None" %}</div>
+      {% endif %}
       {% if targets_text %}
         <div class="card-footer small text-secondary">{{ targets_text }}</div>
       {% endif %}
@@ -371,29 +398,31 @@
       <div class="card">
         {# Things the event affects that are not in NetBox, by name only. #}
         <h2 class="card-header">
-          {% trans "Affected Other" %}{% if object.other_affected %} <span class="badge text-bg-secondary">{{ object.other_affected|length }}</span>{% endif %}
+          {% trans "Affected Other" %}{% if object.other_affected %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ object.other_affected|length }}</span>{% endif %}
         </h2>
-        <table class="table table-hover">
-          {% for name in object.other_affected %}
-            <tr>
-              <td class="nbcal-wrap">{{ name }}</td>
-              {% if can_edit %}
-                <td class="text-end text-nowrap">
-                  <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-inline">
-                    {% csrf_token %}
-                    <button type="submit" name="remove" value="{{ name }}" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}">
-                      <i class="mdi mdi-close" aria-hidden="true"></i>
-                    </button>
-                  </form>
-                </td>
-              {% endif %}
-            </tr>
-          {% empty %}
-            <tr><td class="text-secondary">{% trans "None" %}</td></tr>
-          {% endfor %}
-        </table>
+        {% if object.other_affected %}
+          <table class="table table-hover">
+            {% for name in object.other_affected %}
+              <tr>
+                <td class="nbcal-wrap">{{ name }}</td>
+                {% if can_edit %}
+                  <td class="nbcal-act">
+                    <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-inline">
+                      {% csrf_token %}
+                      <button type="submit" name="remove" value="{{ name }}" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}">
+                        <i class="mdi mdi-close" aria-hidden="true"></i>
+                      </button>
+                    </form>
+                  </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </table>
+        {% else %}
+          <div class="card-body text-muted">{% trans "None" %}</div>
+        {% endif %}
         {% if can_edit %}
-          <div class="card-body">
+          <div class="card-body border-top">
             <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-flex gap-2">
               {% csrf_token %}
               <input type="text" name="names" class="form-control" required
@@ -406,47 +435,56 @@
       </div>
     {% endif %}
     <div class="card">
-      <h2 class="card-header d-flex justify-content-between align-items-center">
+      <h2 class="card-header">
         {% trans "People" %}
         {% if can_edit %}
-          <a href="{% url 'plugins:netbox_calendar:event_person_add' pk=object.pk %}" class="btn btn-sm btn-primary">
-            <i class="mdi mdi-account-plus"></i> {% trans "Add People" %}
-          </a>
+          <div class="card-actions">
+            <a href="{% url 'plugins:netbox_calendar:event_person_add' pk=object.pk %}" class="btn btn-ghost-primary btn-sm">
+              <i class="mdi mdi-account-plus" aria-hidden="true"></i> {% trans "Add People" %}
+            </a>
+          </div>
         {% endif %}
       </h2>
-      <table class="table table-hover">
-        {% if object.event_owner %}
-          <tr><td class="text-secondary small">{% trans "Owner" %}</td><td>{{ object.owner_name }}</td><td></td></tr>
-        {% endif %}
-        {% for person in people %}
-          <tr>
-            <td class="text-secondary small">{{ person.role }}</td>
-            <td>
-              {% if person.contact %}
-                {{ person.contact|linkify }}
-              {% elif person.group %}
-                <i class="mdi mdi-account-group text-secondary" title="{% trans 'Group' %}"></i> {{ person.group|linkify }}
-              {% else %}
-                {{ person.person_name }}
-              {% endif %}
-              {% if person.email %}<span class="small text-secondary">{{ person.email }}</span>{% endif %}
-            </td>
-            <td class="text-end text-nowrap">
+      {# Role on the left like the labels of the other cards; edit and remove buttons for editors. #}
+      {% if object.event_owner or people %}
+        <table class="table table-hover attr-table nbcal-attrs">
+          {% if object.event_owner %}
+            <tr>
+              <th scope="row">{% trans "Owner" %}</th>
+              <td>{{ object.owner_name }}</td>
+              {% if can_edit %}<td class="nbcal-act nbcal-act-2"></td>{% endif %}
+            </tr>
+          {% endif %}
+          {% for person in people %}
+            <tr>
+              <th scope="row">{{ person.role }}</th>
+              <td>
+                {% if person.contact %}
+                  {{ person.contact|linkify }}
+                {% elif person.group %}
+                  <i class="mdi mdi-account-group text-secondary" title="{% trans 'Group' %}"></i> {{ person.group|linkify }}
+                {% else %}
+                  {{ person.person_name }}
+                {% endif %}
+                {% if person.email %}<span class="small text-secondary">{{ person.email }}</span>{% endif %}
+              </td>
               {% if can_edit %}
-                <a href="{% url 'plugins:netbox_calendar:event_person_edit' pk=object.pk person_pk=person.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Change role' %}"><i class="mdi mdi-pencil"></i></a>
-                {# Asks for confirmation in NetBox's pop-up before removing. #}
-                <button type="button" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}"
-                        hx-get="{% url 'plugins:netbox_calendar:event_person_delete' pk=object.pk person_pk=person.pk %}"
-                        hx-target="#htmx-modal-content" data-bs-toggle="modal" data-bs-target="#htmx-modal">
-                  <i class="mdi mdi-account-remove"></i>
-                </button>
+                <td class="nbcal-act nbcal-act-2">
+                  <a href="{% url 'plugins:netbox_calendar:event_person_edit' pk=object.pk person_pk=person.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Change role' %}"><i class="mdi mdi-pencil"></i></a>
+                  {# Asks for confirmation in NetBox's pop-up before removing. #}
+                  <button type="button" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}"
+                          hx-get="{% url 'plugins:netbox_calendar:event_person_delete' pk=object.pk person_pk=person.pk %}"
+                          hx-target="#htmx-modal-content" data-bs-toggle="modal" data-bs-target="#htmx-modal">
+                    <i class="mdi mdi-account-remove"></i>
+                  </button>
+                </td>
               {% endif %}
-            </td>
-          </tr>
-        {% empty %}
-          {% if not object.event_owner %}<tr><td class="text-secondary">{% trans "Nobody yet." %}</td></tr>{% endif %}
-        {% endfor %}
-      </table>
+            </tr>
+          {% endfor %}
+        </table>
+      {% else %}
+        <div class="card-body text-muted">{% trans "None" %}</div>
+      {% endif %}
     </div>
     {% include 'inc/panels/custom_fields.html' %}
     {# Comments are set in the edit form; the panel shows only when there are some. #}
@@ -456,3 +494,4 @@
 </div>
 {% plugin_full_width_page object %}
 {% endblock %}
+

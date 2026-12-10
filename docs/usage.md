@@ -43,8 +43,8 @@ object's Events card, or **Schedule Event** above an object list.
 | Repeat | See [Repeating events](#repeating-events). |
 | Where | Regions, site groups, sites and locations where the event happens. Only a place: it adds no devices or other objects. See [Where](#where). |
 | Reminders | *Same as the event type*, *No reminders*, or *Pick for this event*: tick common times (15 minutes to 1 week before) and type any others in **Other times**, such as `3d, 45m`. |
-| Objects | What the event affects: rows of *Include* or *Exclude*, a type and its objects. **Result** says it in words. See [Objects](#objects). |
-| Objects by filter | Rarely needed; see [Events by filter](#events-by-filter). |
+| Scope | What the event affects: rows of *Include* or *Exclude*, a type and its objects. **Result** says it in words. See [Scope](#scope). |
+| Scope by filter | Rarely needed; see [Events by filter](#events-by-filter). |
 
 Times are in NetBox's `TIME_ZONE`.
 
@@ -102,7 +102,7 @@ change stops applying and is marked on the event page.
 ## Where
 
 **Where** says where an event happens: any mix of regions, site groups,
-sites and locations. It is separate from [Objects](#objects): a power
+sites and locations. It is separate from [Scope](#scope): a power
 outage at a site can be placed there without saying that any device in it
 is affected. The event's **Affected Devices** stay what its objects say.
 
@@ -123,7 +123,7 @@ place set, they get the event's objects, as before.
 In the API, `regions`, `site_groups`, `sites` and `locations` are lists of
 IDs when written. In CSV import, `sites` takes site names.
 
-## Objects
+## Scope
 
 Link any NetBox object: devices, interfaces, sites, racks, circuits,
 virtual machines, IP prefixes, and other plugins' models.
@@ -149,7 +149,7 @@ locations, a VLAN the devices and VMs with an interface in it (untagged or
 tagged). VMs match the same way, except on kinds they don't have
 (device type, manufacturer, location, rack). The event page lists the
 result under **Affected Devices** and **Affected Virtual Machines**, and
-the **Objects** card shows the rule in words. Click a column header in those
+the **Scope** card shows the rule in words. Click a column header in those
 tables to sort by it, and type in the **Filter** box to keep the rows where
 the name, site, role, cluster or description contains the text.
 
@@ -275,7 +275,7 @@ left edge drags a row to a new place (or Alt+Up / Alt+Down on it), and the bin
 removes it. Tasks are listed in the order of the rows.
 
 **Add for each affected object** adds a row per device, VM and other
-object the Objects rows cover, and per name under *Not in NetBox*, as
+object the Scope rows cover, and per name under *Not in NetBox*, as
 the form stands. Each row is titled after its object and linked to it
 (the link icon in front of the title). Objects that already have a row
 are skipped, so pressing it again after adding objects only adds the new
@@ -381,7 +381,7 @@ of a given type every so often. Calendar → **Compliance Rules** → **Add**:
 - **Every** and **Unit**: how often, such as 1 year or 6 months.
 - **Warn days**: how long before the due date an object shows as *Due
   soon*. 0 turns the warning off.
-- **Objects**: the same rows as on an event (see [Objects](#objects)).
+- **Objects**: the same rows as on an event (see [Scope](#scope)).
   Rules check devices and VMs; other objects in the rows are ignored.
 - **Notify group** and **Notify users**: who is told.
 

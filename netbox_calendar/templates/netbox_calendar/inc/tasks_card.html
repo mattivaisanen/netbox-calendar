@@ -9,15 +9,14 @@ waits until the ones before it are done, and a done task can't be taken
 back once a later one was started.
 {% endcomment %}
 <div class="card" id="nbcal_tasks">
-  <h2 class="card-header d-flex justify-content-between align-items-center">
-    <span>
-      {% trans "Tasks" %}
-      {% if tasks %}<span class="badge text-bg-{% if tasks_done == tasks|length %}green{% else %}secondary{% endif %}">{{ tasks_done }}/{{ tasks|length }}</span>{% endif %}
-    </span>
+  <h2 class="card-header">
+    {% trans "Tasks" %}{% if tasks %}<span class="badge text-bg-{% if tasks_done == tasks|length %}green{% else %}secondary{% endif %} nbcal-count ms-2">{{ tasks_done }}/{{ tasks|length }}</span>{% endif %}
     {% if can_edit %}
-      <a href="{% url 'plugins:netbox_calendar:event_edit' pk=object.pk %}#task_fields" class="btn btn-sm btn-primary">
-        <i class="mdi mdi-pencil"></i> {% trans "Edit Tasks" %}
-      </a>
+      <div class="card-actions">
+        <a href="{% url 'plugins:netbox_calendar:event_edit' pk=object.pk %}#task_fields" class="btn btn-ghost-primary btn-sm">
+          <i class="mdi mdi-pencil" aria-hidden="true"></i> {% trans "Edit Tasks" %}
+        </a>
+      </div>
     {% endif %}
   </h2>
   {% if tasks_outside %}
@@ -36,76 +35,78 @@ back once a later one was started.
       {% endif %}
     </div>
   {% endif %}
-  <table class="table table-hover align-middle">
-    {% for row in tasks %}
-      {# A row waiting for an earlier task (forced order) is grayed out whole. #}
-      <tr class="{% if row.done %}text-secondary{% endif %}{% if row.waiting and not row.done %} nbcal-task-waiting{% endif %}">
-        <td class="text-nowrap" style="width: 1px;">
-          {% if row.can_tick %}
-            {# Two labelled buttons: Start (lit as Working) and Done. Pressing a lit one takes that step back. #}
-            <form method="post" action="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
-                  hx-post="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
-                  hx-target="#nbcal_tasks" hx-swap="outerHTML" class="d-flex gap-1">
-              {% csrf_token %}
-              <input type="hidden" name="occurrence" value="{{ task_occurrence.original_start.isoformat }}">
-              <button type="submit" name="action" value="{% if row.started %}undo{% else %}start{% endif %}"
-                      class="btn btn-sm nbcal-task-btn {% if row.started %}btn-warning{% else %}btn-outline-secondary{% endif %}"
-                      title="{% if row.started %}{% trans 'Stop working on it' %}{% else %}{% trans 'Start working on it' %}{% endif %}"
-                      {% if row.done or row.waiting %}disabled{% endif %}>
-                <i class="mdi mdi-wrench"></i> {% if row.started %}{% trans "Working" %}{% else %}{% trans "Start" %}{% endif %}
-              </button>
-              <button type="submit" name="action" value="{% if row.done %}undo{% else %}done{% endif %}"
-                      class="btn btn-sm nbcal-task-btn {% if row.done %}btn-success{% else %}btn-outline-secondary{% endif %}"
-                      title="{% if row.done %}{% trans 'Not done after all' %}{% else %}{% trans 'Mark done' %}{% endif %}"
-                      {% if row.done and row.locked or not row.done and row.waiting %}disabled{% endif %}>
-                <i class="mdi mdi-check"></i> {% trans "Done" %}
-              </button>
-            </form>
-          {% else %}
-            {# May not change it: the state as an icon. #}
-            <i class="mdi {% if row.done %}mdi-check text-green{% elif row.started %}mdi-wrench text-warning{% else %}mdi-checkbox-blank-outline{% endif %}"
-               title="{% if row.done %}{% trans 'Done' %}{% elif row.started %}{% trans 'In progress' %}{% else %}{% trans 'Not started' %}{% endif %}"></i>
+  {% if tasks %}
+    <table class="table table-hover align-middle">
+      {% for row in tasks %}
+        {# A row waiting for an earlier task (forced order) is grayed out whole. #}
+        <tr class="{% if row.done %}text-secondary{% endif %}{% if row.waiting and not row.done %} nbcal-task-waiting{% endif %}">
+          <td class="text-nowrap" style="width: 1px;">
+            {% if row.can_tick %}
+              {# Two labelled buttons: Start (lit as Working) and Done. Pressing a lit one takes that step back. #}
+              <form method="post" action="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
+                    hx-post="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
+                    hx-target="#nbcal_tasks" hx-swap="outerHTML" class="d-flex gap-1">
+                {% csrf_token %}
+                <input type="hidden" name="occurrence" value="{{ task_occurrence.original_start.isoformat }}">
+                <button type="submit" name="action" value="{% if row.started %}undo{% else %}start{% endif %}"
+                        class="btn btn-sm nbcal-task-btn {% if row.started %}btn-warning{% else %}btn-outline-secondary{% endif %}"
+                        title="{% if row.started %}{% trans 'Stop working on it' %}{% else %}{% trans 'Start working on it' %}{% endif %}"
+                        {% if row.done or row.waiting %}disabled{% endif %}>
+                  <i class="mdi mdi-wrench"></i> {% if row.started %}{% trans "Working" %}{% else %}{% trans "Start" %}{% endif %}
+                </button>
+                <button type="submit" name="action" value="{% if row.done %}undo{% else %}done{% endif %}"
+                        class="btn btn-sm nbcal-task-btn {% if row.done %}btn-success{% else %}btn-outline-secondary{% endif %}"
+                        title="{% if row.done %}{% trans 'Not done after all' %}{% else %}{% trans 'Mark done' %}{% endif %}"
+                        {% if row.done and row.locked or not row.done and row.waiting %}disabled{% endif %}>
+                  <i class="mdi mdi-check"></i> {% trans "Done" %}
+                </button>
+              </form>
+            {% else %}
+              {# May not change it: the state as an icon. #}
+              <i class="mdi {% if row.done %}mdi-check text-green{% elif row.started %}mdi-wrench text-warning{% else %}mdi-checkbox-blank-outline{% endif %}"
+                 title="{% if row.done %}{% trans 'Done' %}{% elif row.started %}{% trans 'In progress' %}{% else %}{% trans 'Not started' %}{% endif %}"></i>
+            {% endif %}
+          </td>
+          {% if tasks_numbered %}<td class="text-nowrap text-secondary text-end pe-0" style="width: 1px;">{{ forloop.counter }}.</td>{% endif %}
+          {# The time column only when some task has a time, so titles sit next to the box or number. #}
+          {% if tasks_timed %}
+          <td class="text-nowrap" title="{{ row.task.offset_text }}">
+            {# Always 24-hour times. #}
+            {% if row.due_shown == 'time' %}{{ row.due|time:"H:i" }}
+            {% elif row.due_shown == 'date' %}{{ row.due|date:"SHORT_DATE_FORMAT" }}
+            {% elif row.due_shown == 'datetime' %}{{ row.due_text }}{% endif %}
+            {% if row.outside %}<i class="mdi mdi-alert text-warning" title="{% trans 'Outside the event' %}"></i>{% endif %}
+          </td>
           {% endif %}
-        </td>
-        {% if tasks_numbered %}<td class="text-nowrap text-secondary text-end pe-0" style="width: 1px;">{{ forloop.counter }}.</td>{% endif %}
-        {# The time column only when some task has a time, so titles sit next to the box or number. #}
-        {% if tasks_timed %}
-        <td class="text-nowrap" title="{{ row.task.offset_text }}">
-          {# Always 24-hour times. #}
-          {% if row.due_shown == 'time' %}{{ row.due|time:"H:i" }}
-          {% elif row.due_shown == 'date' %}{{ row.due|date:"SHORT_DATE_FORMAT" }}
-          {% elif row.due_shown == 'datetime' %}{{ row.due_text }}{% endif %}
-          {% if row.outside %}<i class="mdi mdi-alert text-warning" title="{% trans 'Outside the event' %}"></i>{% endif %}
-        </td>
-        {% endif %}
-        <td class="w-100 nbcal-wrap">
-          {% if row.task.object %}
-            {# Made for an affected object: the title links to it. #}
-            {% if row.done %}<s><a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a></s>
-            {% else %}<a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a>{% endif %}
-          {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
-        </td>
-        {# Right column, on the same line: who did it and when (done), who is on it (in progress), else the assignee. #}
-        <td class="text-nowrap text-secondary small text-end">
-          {% if row.done %}
-            <span title="{% if row.task.assignee %}{% trans 'Assigned to' %} {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}">
-              <i class="mdi mdi-check text-green"></i>
-              {% if row.done.done_by %}{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} · {% endif %}{{ row.done_text }}
-            </span>
-          {% elif row.started %}
-            <span>
-              <i class="mdi mdi-wrench text-warning"></i>
-              {% if row.started.started_by %}{{ row.started.started_by.get_full_name|default:row.started.started_by.username }} · {% endif %}{{ row.started_text }}
-            </span>
-          {% elif row.task.assignee %}
-            <i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}
-          {% endif %}
-        </td>
-      </tr>
-    {% empty %}
-      <tr><td class="text-secondary">{% trans "No tasks." %}</td></tr>
-    {% endfor %}
-  </table>
+          <td class="w-100 nbcal-wrap">
+            {% if row.task.object %}
+              {# Made for an affected object: the title links to it. #}
+              {% if row.done %}<s><a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a></s>
+              {% else %}<a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a>{% endif %}
+            {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
+          </td>
+          {# Right column, on the same line: who did it and when (done), who is on it (in progress), else the assignee. #}
+          <td class="text-nowrap text-secondary small text-end">
+            {% if row.done %}
+              <span title="{% if row.task.assignee %}{% trans 'Assigned to' %} {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}">
+                <i class="mdi mdi-check text-green"></i>
+                {% if row.done.done_by %}{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} · {% endif %}{{ row.done_text }}
+              </span>
+            {% elif row.started %}
+              <span>
+                <i class="mdi mdi-wrench text-warning"></i>
+                {% if row.started.started_by %}{{ row.started.started_by.get_full_name|default:row.started.started_by.username }} · {% endif %}{{ row.started_text }}
+              </span>
+            {% elif row.task.assignee %}
+              <i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <div class="card-body text-muted">{% trans "None" %}</div>
+  {% endif %}
 </div>
 <style>
 .nbcal-task-waiting { opacity: .5; }
