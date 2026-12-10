@@ -274,9 +274,23 @@ downtime", "Back up the config", "Upgrade", "Check the monitoring".
 The event form's **Tasks** section has a row per task: a title, an
 optional time (a date and time picker, opening at the event's start) and
 an optional assignee. The assignee menu lists the people on the event
-first, then everyone else. **Add** gives another row, the arrows move a
-row up or down, and the bin removes it. Tasks are listed in the order of
-the rows.
+first, then everyone else. **Add** gives another row, the grip on the
+left edge drags a row to a new place (or Alt+Up / Alt+Down on it), and the bin
+removes it. Tasks are listed in the order of the rows.
+
+**Add for each affected object** adds a row per device, VM and other
+object the Objects rows cover, and per name under *Not in NetBox*, as
+the form stands. Each row is titled after its object and linked to it
+(the link icon in front of the title). Objects that already have a row
+are skipped, so pressing it again after adding objects only adds the new
+ones.
+
+The buttons in the footer set the list style: **Ordered** (numbered steps,
+in the form and on the event page) or **Any order**. On an
+ordered list, **Force order** makes the tasks a strict sequence: on the
+event page a task can't be started or done until the ones before it are
+done, and a done task can't be taken back once a later one was started.
+Tasks still waiting are grayed out.
 
 Times are kept relative to the start, so they move with the event and fit
 every occurrence of a repeating event. A time before the start or after
@@ -286,10 +300,12 @@ Assigning a task notifies the assignee (see
 [Notifications](notifications.md)).
 
 The **Tasks** card on the event page lists the tasks with their time and
-assignee, and a tick box for each. Ticking keeps who did it and when, and
-shows in the event's change log. People who may edit the event can tick
-any task; the assignee of a task can tick that task even without edit
-rights. **Edit Tasks** opens the event form at the tasks.
+assignee, and two buttons for each: the wrench marks it **in progress**
+(the row shows who started it and when) and the check marks it **done**
+(the title is struck through and the row shows who did it and when).
+Pressing a lit button takes that step back. Each step shows in the
+event's change log. People who may edit the event can work on any task;
+the assignee of a task can work on that task even without edit rights. **Edit Tasks** opens the event form at the tasks.
 
 **Repeating events:** every occurrence has its own ticks. The card shows
 the occurrence the **When** card shows (the one running now or next), so
@@ -486,7 +502,7 @@ Under `/api/plugins/calendar/`:
 | `events/` | Events. Filters as on the event list, plus `after`, `before` (ISO times) and `object_type` + `object_id` (`?object_type=dcim.device&object_id=7`). A new event's owner is the API user unless `event_owner` is given. |
 | `event-objects/` | Links between events and objects (`event`, `object_type`, `object_id`). |
 | `event-people/` | People on events (`event`, `role`, and one of `user`, `group` or `contact`). |
-| `event-tasks/` | Tasks (`event`, `position`, `title`, `offset` in minutes from the start, negative for before it, `assignee`). |
+| `event-tasks/` | Tasks (`event`, `position`, `title`, `offset` in minutes from the start, negative for before it, `assignee`, optional `object_type` and `object_id`). An event's `task_list` is `unordered` or `ordered`; `tasks_in_order` forces ticking in order. |
 | `task-completions/` | Ticked tasks (`task`, `occurrence`: the original start of the occurrence for a repeating event, empty for a one-off). `done_by` is the API user. Deleting unticks. |
 | `occurrence-changes/` | Skipped or moved occurrences (`event`, `original_start`, `start`, `end`, `reason`). No `start` and `end`: skipped. Deleting brings the occurrence back and needs a `changelog_message` as the reason. |
 | `event-types/`, `event-roles/` | Types and roles. |

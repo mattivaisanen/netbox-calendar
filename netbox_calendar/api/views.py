@@ -3,6 +3,7 @@ REST API: /api/plugins/calendar/. Changing events, their links, people
 and tasks follows the same rule as the web pages (permissions.py).
 """
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from netbox.api.viewsets import NetBoxModelViewSet
@@ -130,7 +131,9 @@ class TaskCompletionViewSet(NetBoxModelViewSet):
 
     def perform_create(self, serializer):
         self._check(serializer)
+        # Made through the API: done now, by the caller.
         serializer.validated_data['done_by'] = self.request.user
+        serializer.validated_data['done_at'] = timezone.now()
         super().perform_create(serializer)
 
     def perform_update(self, serializer):

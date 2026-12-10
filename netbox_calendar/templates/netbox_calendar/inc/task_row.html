@@ -1,21 +1,31 @@
 {% load i18n %}
 {% load helpers %}
 {% comment %}
-One row of the event form's tasks: arrows to move it, the task, its time
+One row of the event form's tasks: a grip on the left edge to drag it, its number (ordered lists), the task, its time
 (a date and time picker, flagged when outside the event), its assignee, and a
 remove button. Fields are named task__<key>__<part> (forms.task_field()).
+A row made for an affected object keeps it in a hidden field and links to it.
 {% endcomment %}
 <div class="calendar-target-row calendar-task-row">
-  <div class="calendar-task-move">
-    <button type="button" class="btn btn-outline-secondary btn-sm" data-calendar-move-row="up" title="{% trans 'Move up' %}">
-      <i class="mdi mdi-chevron-up"></i>
-    </button>
-    <button type="button" class="btn btn-outline-secondary btn-sm" data-calendar-move-row="down" title="{% trans 'Move down' %}">
-      <i class="mdi mdi-chevron-down"></i>
-    </button>
-  </div>
+  {# A slim grip along the row's left edge: drag it to move the row; with the keyboard, Alt+Up / Alt+Down. #}
+  <span class="calendar-task-handle" data-calendar-drag-handle tabindex="0"
+        title="{% trans 'Drag to reorder (Alt+Up / Alt+Down)' %}" aria-label="{% trans 'Reorder' %}">
+  </span>
+  {# The row's number, shown for an ordered list (a CSS counter, so it follows moves). #}
+  <div class="calendar-task-move"><span class="calendar-task-num text-secondary"></span></div>
   <div class="calendar-task-title">
-    {{ row.title }}
+    {{ row.object }}
+    {% if row.linked %}
+      {# Made for an affected object: a link to it in front of the title. #}
+      <div class="input-group">
+        <a href="{{ row.linked.get_absolute_url }}" class="input-group-text" target="_blank" title="{{ row.linked }}">
+          <i class="mdi mdi-link-variant"></i>
+        </a>
+        {{ row.title }}
+      </div>
+    {% else %}
+      {{ row.title }}
+    {% endif %}
     {% for error in row.title.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
   </div>
   <div class="calendar-task-at">

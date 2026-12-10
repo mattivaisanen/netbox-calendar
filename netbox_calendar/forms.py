@@ -31,7 +31,7 @@ from utilities.forms.utils import get_field_value
 from utilities.forms.widgets import DatePicker, DateTimePicker, HTMXSelect
 
 from . import plugin_settings, recurrence
-from .choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices
+from .choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
 from .lookup import DEVICE_MATCHES, EXCLUDABLE, linkable_types  # noqa: F401 (linkable_types used by others too)
 from .models import (
     ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, SentNotice, display_name,
@@ -652,7 +652,7 @@ class PeopleFieldsMixin:
 TASKS_SHOWN = 'tasks_shown'
 TASK_PREFIX = 'task'
 #: The parts of one task row, each its own form field.
-TASK_PARTS = ('title', 'at', 'assignee')
+TASK_PARTS = ('title', 'at', 'assignee', 'object')
 
 
 def task_field(key, part):
@@ -719,6 +719,20 @@ def parse_task_time(text, start):
     return -minutes if relative.group(1) == '-' else minutes
 
 
+def task_object_value(obj):
+    """The hidden "object" part of a task row: "<content type pk>.<object pk>"."""
+    return f'{ContentType.objects.get_for_model(obj).pk}.{obj.pk}'
+
+
+def parse_task_object(value):
+    """(content type, object pk) of a value made by task_object_value(), or (None, None)."""
+    match = re.fullmatch(r'(\d+)\.(\d+)', value or '')
+    if not match:
+        return None, None
+    content_type = ContentType.objects.filter(pk=int(match.group(1))).first()
+    return (content_type, int(match.group(2))) if content_type else (None, None)
+
+
 def task_moment_text(start, offset):
     """A task's time as the picker shows it ("2026-03-02 09:30:00"), in local time."""
     return timezone.localtime(start + timedelta(minutes=offset)).strftime('%Y-%m-%d %H:%M:%S')
@@ -778,6 +792,8 @@ def task_fields(key, assignees=None):
             widget=forms.TextInput(attrs={'placeholder': _('Task')}),
         ),
         task_field(key, 'at'): forms.CharField(required=False, max_length=30, label=_('Time'), widget=picker),
+        # The object the task was made for, if any (task_object_value()); kept as sent.
+        task_field(key, 'object'): forms.CharField(required=False, max_length=50, widget=forms.HiddenInput),
     }
     if assignees is not None:
         fields[task_field(key, 'assignee')] = forms.TypedChoiceField(
@@ -789,14 +805,22 @@ def task_fields(key, assignees=None):
 
 class TaskRowForm(forms.Form):
     """
-    One new, empty row of the event form's tasks section on its own, drawn
-    by the row view when a row is added (inc/task_row.html).
+    One new row of the event form's tasks section on its own, drawn by the
+    row views when rows are added (inc/task_row.html): empty, titled
+    (`title`), or made for an affected object (`obj`).
     """
-    def __init__(self, key, assignees=None, *args, **kwargs):
+    def __init__(self, key, assignees=None, obj=None, title=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields.update(task_fields(key, assignees))
+        if title:
+            self.initial[task_field(key, 'title')] = title
+        if obj is not None:
+            # A row made for an affected object: titled after it and linked to it.
+            self.initial[task_field(key, 'title')] = str(obj)
+            self.initial[task_field(key, 'object')] = task_object_value(obj)
         self.row = {
             'key': key,
+            'linked': obj,
             **{part: self[name] for name in self.fields if (part := parse_task_field(name)[1])},
         }
 
@@ -832,6 +856,8 @@ class TaskFieldsMixin:
                 if task.offset is not None:
                     self.initial[task_field(key, 'at')] = task_moment_text(self.instance.start, task.offset)
                 self.initial[task_field(key, 'assignee')] = task.assignee_id
+                if task.object_type_id and task.object_id:
+                    self.initial[task_field(key, 'object')] = f'{task.object_type_id}.{task.object_id}'
         choices = None
         if self.task_assignees:
             keep = [task.assignee_id for task in tasks if task.assignee_id]
@@ -856,6 +882,10 @@ class TaskFieldsMixin:
         for key in self.task_keys:
             row = {'key': key, **{part: self[task_field(key, part)] for part in TASK_PARTS
                                   if task_field(key, part) in self.fields}}
+            # The linked object, for the link in front of the title (None when gone).
+            content_type, object_pk = parse_task_object(row['object'].value())
+            model = content_type.model_class() if content_type else None
+            row['linked'] = model.objects.filter(pk=object_pk).first() if model else None
             try:
                 offset = parse_task_time(row['at'].value(), start)
             except ValidationError:
@@ -882,7 +912,11 @@ class TaskFieldsMixin:
             except ValidationError as error:
                 self.add_error(task_field(key, 'at'), error)
                 continue
-            self.tasks_wanted.append({'key': key, 'title': title, 'offset': offset, 'assignee': assignee})
+            object_type, object_id = parse_task_object(self.cleaned_data.get(task_field(key, 'object')))
+            self.tasks_wanted.append({
+                'key': key, 'title': title, 'offset': offset, 'assignee': assignee,
+                'object_type': object_type, 'object_id': object_id,
+            })
 
     def save_tasks(self, event):
         """
@@ -894,7 +928,10 @@ class TaskFieldsMixin:
             return
         existing = {str(task.pk): task for task in event.tasks.all()}
         for position, wanted in enumerate(getattr(self, 'tasks_wanted', ()), start=1):
-            values = {'position': position, 'title': wanted['title'], 'offset': wanted['offset']}
+            values = {
+                'position': position, 'title': wanted['title'], 'offset': wanted['offset'],
+                'object_type': wanted['object_type'], 'object_id': wanted['object_id'],
+            }
             if self.task_assignees:
                 values['assignee'] = wanted['assignee']
             task = existing.pop(wanted['key'], None)
@@ -1209,6 +1246,13 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
                     'status=active&tag=core. Objects added later match too.'),
     )
 
+    # Drawn in the tasks section's footer (inc/tasks.html), not in a fieldset.
+    task_list = forms.ChoiceField(
+        choices=TaskListChoices, required=False, label=_('Task list'),
+        widget=forms.RadioSelect,
+    )
+    # A toggle button in the same footer.
+    tasks_in_order = forms.BooleanField(required=False, label=_('Force order'))
     other_affected = NamesField(
         label=_('Other affected'), required=False,
         help_text=_('Things not in NetBox, one per line or separated by commas.'),
@@ -1237,7 +1281,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         model = Event
         fields = (
             'title', 'event_type', 'status', 'impact', 'event_owner', 'description', 'start', 'end', 'all_day', 'rrule',
-            'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'other_affected', 'comments', 'tags',
+            'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'other_affected', 'task_list', 'tasks_in_order', 'comments', 'tags',
         )
 
     def __init__(self, *args, **kwargs):
@@ -1506,6 +1550,18 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
 
     def clean_length(self):
         return parse_length(self.cleaned_data.get('length'))
+
+    def clean_task_list(self):
+        # Left out (by a script, say): keep what the event has.
+        return self.cleaned_data.get('task_list') or self.instance.task_list
+
+    def clean_tasks_in_order(self):
+        # Left out with the whole tasks section (by a script, say): keep what the event has.
+        if TASKS_SHOWN not in self.data:
+            return self.instance.tasks_in_order
+        # Only an ordered list has an order to force.
+        task_list = self.data.get('task_list') or self.instance.task_list
+        return bool(self.cleaned_data.get('tasks_in_order')) and task_list == TaskListChoices.ORDERED
 
     def clean(self):
         super().clean()

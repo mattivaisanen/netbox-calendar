@@ -32,7 +32,7 @@ from . import agenda, compliance, filtersets, forms, ical, integrations, plugin_
 from .lookup import (
     DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, visible,
 )
-from .choices import ComplianceStatusChoices
+from .choices import ComplianceStatusChoices, TaskListChoices
 from .models import (
     CalendarConnection, ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
     TaskCompletion, ended_ids, moment_text, occurrence_key,
@@ -335,6 +335,33 @@ def short_moment(value):
     return f"{date_format(local, 'SHORT_DATE_FORMAT')} {local.strftime('%H:%M')}"
 
 
+def task_order_blocked(event, tasks, done, active=None):
+    """
+    With the event's order forced, which of `tasks` (in listed order) wait
+    and which are locked, as two sets of pks. Waiting: after a task not yet
+    done, so it can't be started or done yet. Locked: done, with a later
+    task already started or done, so it can't be taken back. `done` holds
+    the pks of the tasks done for the occurrence, `active` those started
+    or done (default: `done`).
+    """
+    if not event.tasks_in_order:
+        return set(), set()
+    active = done if active is None else active
+    waiting, locked = set(), set()
+    open_seen = False
+    for task in tasks:
+        if open_seen:
+            waiting.add(task.pk)
+        if task.pk not in done:
+            open_seen = True
+    later_active = False
+    for task in reversed(tasks):
+        if task.pk in done and later_active:
+            locked.add(task.pk)
+        later_active = later_active or task.pk in active
+    return waiting, locked
+
+
 def task_context(request, event, occurrence, editor=None):
     """
     The event's checklist for `occurrence` (the one the event page shows):
@@ -343,18 +370,21 @@ def task_context(request, event, occurrence, editor=None):
     Times are 24-hour, whatever NetBox's TIME_FORMAT says.
     """
     editor = can_edit(request.user, event) if editor is None else editor
-    tasks = list(event.tasks.select_related('assignee'))
-    done = {
+    tasks = list(event.tasks.select_related('assignee').prefetch_related('object'))
+    progress = {
         completion.task_id: completion
         for completion in TaskCompletion.objects.filter(
             task__event=event, occurrence=occurrence_key(event, occurrence),
-        ).select_related('done_by')
+        ).select_related('started_by', 'done_by')
     }
+    done = {pk for pk, completion in progress.items() if completion.is_done}
     first_day = timezone.localtime(occurrence.start).date()
+    waiting, locked = task_order_blocked(event, tasks, done, set(progress))
     rows = []
     for task in tasks:
         due = task.time_for(occurrence)
-        completion = done.get(task.pk)
+        completion = progress.get(task.pk)
+        is_done = completion is not None and completion.is_done
         rows.append({
             'task': task,
             'due': due,
@@ -366,13 +396,22 @@ def task_context(request, event, occurrence, editor=None):
                 else 'time' if timezone.localtime(due).date() == first_day else 'datetime'
             ),
             'outside': due is not None and not (occurrence.start <= due <= occurrence.end),
-            'done': completion,
-            'done_text': short_moment(completion.created) if completion else '',
+            # Done: the completion; in progress: the completion, started but not done.
+            'done': completion if is_done else None,
+            'started': completion if completion is not None and not is_done else None,
+            'done_text': short_moment(completion.done_at) if is_done else '',
+            'started_text': short_moment(completion.started_at) if completion and completion.started_at else '',
             'can_tick': editor or (task.assignee_id is not None and task.assignee_id == request.user.pk),
+            # With the order forced: waits for an earlier task / can't be taken back (a later one moved on).
+            'waiting': task.pk in waiting,
+            'locked': task.pk in locked,
         })
     return {
         'tasks': rows,
+        'tasks_numbered': event.task_list == TaskListChoices.ORDERED,
+        'tasks_timed': any(task.offset is not None for task in tasks),
         'tasks_done': len(done),
+        'tasks_started': len(progress) - len(done),
         'tasks_outside': sum(1 for row in rows if row['outside']),
         'task_occurrence': occurrence,
         'task_occurrence_text': (
@@ -565,6 +604,82 @@ class EventTaskRowView(ConditionalLoginRequiredMixin, View):
         return render(request, 'netbox_calendar/inc/task_row.html', {'row': form.row})
 
 
+def form_targets(request):
+    """
+    The event form's objects rows and filter as sent in the address (HTMX
+    with hx-include="#form_fields"): an unsaved Event with the filter as
+    typed, and its Targets, so the rule reads as it would on save.
+    """
+    types = {forms.type_label(content_type): content_type for content_type in forms.linkable_types()}
+    objects = []
+    for key in request.GET:
+        parsed = forms.parse_target_field(key)
+        if not parsed or parsed[0] not in types:
+            continue
+        label, exclude = parsed
+        pks = [pk for pk in request.GET.getlist(key) if pk.isdigit()]
+        model = types[label].model_class()
+        objects += [(obj, exclude) for obj in model.objects.restrict(request.user, 'view').filter(pk__in=pks)]
+    event = Event()
+    filter_type = request.GET.get('filter_object_type')
+    if filter_type and filter_type.isdigit() and ContentType.objects.filter(pk=filter_type).exists():
+        event.filter_object_type_id = int(filter_type)
+        event.filter_query = request.GET.get('filter_query', '')
+    return event, Targets(event, objects)
+
+
+class EventTaskObjectRowsView(ConditionalLoginRequiredMixin, View):
+    """
+    The event form's "Add for each affected object" (HTMX): one new task
+    row per object the form's objects rows affect (devices, VMs, other
+    objects, then things not in NetBox), titled after it and linked to it.
+    Objects that already have a row are skipped, so pressing it again only
+    adds what is new. A note in the footer says how many were added.
+    """
+    LIMIT = 200
+
+    def get(self, request):
+        if not request.user.has_perm('netbox_calendar.view_event'):
+            raise PermissionDenied
+        event, targets = form_targets(request)
+        objects = list(affected_devices(event, targets).restrict(request.user, 'view').order_by('name'))
+        objects += affected_vms(event, targets).restrict(request.user, 'view').order_by('name')
+        objects += [obj for obj in targets.picked if not isinstance(obj, (Device, VirtualMachine))]
+        if event.filter_object_type_id and not targets.filter_is_criterion and targets.filtered is not None:
+            objects += targets.filtered.restrict(request.user, 'view')
+        names = forms.split_names(request.GET.get('other_affected', ''))
+
+        # What the rows sent already cover: linked objects, and titles for names.
+        have_objects, have_titles = set(), set()
+        for key in request.GET:
+            parsed = forms.parse_task_field(key)
+            if parsed and parsed[1] == 'object':
+                have_objects.add(request.GET[key])
+            elif parsed and parsed[1] == 'title':
+                have_titles.add(request.GET[key].strip())
+
+        event_pk = request.GET.get('event', '')
+        saved = Event.objects.restrict(request.user, 'view').filter(pk=event_pk).first() if event_pk.isdigit() \
+            else None
+        assignees = forms.assignee_choices(saved, request.user) if request.user.has_perm('users.view_user') else None
+        rows = []
+        for obj in objects:
+            if forms.task_object_value(obj) not in have_objects:
+                have_objects.add(forms.task_object_value(obj))
+                rows.append(forms.TaskRowForm(
+                    key=f'n{secrets.randbelow(10 ** 9)}', assignees=assignees, obj=obj,
+                ).row)
+        for name in names:
+            if name not in have_titles:
+                have_titles.add(name)
+                rows.append(forms.TaskRowForm(
+                    key=f'n{secrets.randbelow(10 ** 9)}', assignees=assignees, title=name,
+                ).row)
+        return render(request, 'netbox_calendar/inc/task_object_rows.html', {
+            'rows': rows[:self.LIMIT], 'more': max(len(rows) - self.LIMIT, 0),
+        })
+
+
 class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
     """
     The event form's Result (HTMX): reads the objects rows and the filter
@@ -577,24 +692,7 @@ class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
     def get(self, request):
         if not request.user.has_perm('netbox_calendar.view_event'):
             raise PermissionDenied
-        types = {forms.type_label(content_type): content_type for content_type in forms.linkable_types()}
-        objects = []
-        for key in request.GET:
-            parsed = forms.parse_target_field(key)
-            if not parsed or parsed[0] not in types:
-                continue
-            label, exclude = parsed
-            pks = [pk for pk in request.GET.getlist(key) if pk.isdigit()]
-            model = types[label].model_class()
-            objects += [(obj, exclude) for obj in model.objects.restrict(request.user, 'view').filter(pk__in=pks)]
-
-        # An event not saved, with the filter as typed, so the rule reads as on save.
-        event = Event()
-        filter_type = request.GET.get('filter_object_type')
-        if filter_type and filter_type.isdigit() and ContentType.objects.filter(pk=filter_type).exists():
-            event.filter_object_type_id = int(filter_type)
-            event.filter_query = request.GET.get('filter_query', '')
-        targets = Targets(event, objects)
+        event, targets = form_targets(request)
 
         # The rule as lines (HTML): what is in, then what is left out.
         included = []
@@ -815,14 +913,39 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
             else:
                 occurrence = recurrence.Occurrence(event, moment, moment + event.duration)
 
+        # What to do: start, done or undo (take back the last step). Older
+        # forms send only `done` (ticked) or nothing (unticked).
+        action = request.POST.get('action') or ('done' if request.POST.get('done') else 'undo')
+        if action not in ('start', 'done', 'undo'):
+            raise Http404
         key = occurrence_key(event, occurrence)
-        done = TaskCompletion.objects.filter(task=task, occurrence=key).first()
+        completion = TaskCompletion.objects.filter(task=task, occurrence=key).first()
+        if event.tasks_in_order:
+            progress = TaskCompletion.objects.filter(task__event=event, occurrence=key)
+            done_pks = {c.task_id for c in progress if c.is_done}
+            waiting, locked = task_order_blocked(
+                event, list(event.tasks.all()), done_pks, {c.task_id for c in progress},
+            )
+            if (action != 'undo' and task.pk in waiting) or (action == 'undo' and task.pk in locked):
+                raise PermissionDenied(_('Tasks of this event are done in order.'))
+        now = timezone.now()
         with transaction.atomic():
-            if request.POST.get('done') and done is None:
-                TaskCompletion.objects.create(task=task, occurrence=key, done_by=request.user)
-            elif not request.POST.get('done') and done is not None:
-                done.snapshot()
-                done.delete()
+            if action == 'start' and completion is None:
+                TaskCompletion.objects.create(task=task, occurrence=key, started_by=request.user, started_at=now)
+            elif action == 'done' and completion is None:
+                TaskCompletion.objects.create(task=task, occurrence=key, done_by=request.user, done_at=now)
+            elif action == 'done' and not completion.is_done:
+                completion.snapshot()
+                completion.done_by, completion.done_at = request.user, now
+                completion.save()
+            elif action == 'undo' and completion is not None:
+                completion.snapshot()
+                if completion.is_done and completion.started_at:
+                    # Back to in progress.
+                    completion.done_by = completion.done_at = None
+                    completion.save()
+                else:
+                    completion.delete()
 
         if htmx_partial(request):
             return render(request, 'netbox_calendar/inc/tasks_card.html', {

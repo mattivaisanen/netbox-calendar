@@ -3,7 +3,10 @@
 The event form's tasks (TaskFieldsMixin): rows of "task, time, assignee"
 with an Add button, drawn like the objects and people rows (the rows reuse
 their classes and CSS from inc/targets.html). Rows are listed in the order
-they are saved in; the arrows move a row, the bin button removes it.
+they are saved in; drag a row by its handle to move it, the bin button removes it.
+The footer adds a row, or a row per affected object, and picks whether
+the list is Ordered or Any order (Event.task_list), and whether tasks must
+be ticked off in order (Event.tasks_in_order).
 {% endcomment %}
 <div class="field-group mb-5" id="task_fields">
   <div class="row">
@@ -13,18 +16,40 @@ they are saved in; the arrows move a row, the bin button removes it.
     <div class="col-sm-9 offset-sm-3">
       <div class="calendar-targets">
         <div class="card mb-3">
-          <div id="calendar_task_rows">
+          <div id="calendar_task_rows"{% if form.task_list.value == 'ordered' %} class="nbcal-ordered"{% endif %}>
             {% for row in form.task_rows %}
               {% include 'netbox_calendar/inc/task_row.html' %}
             {% endfor %}
           </div>
-          <div class="card-footer d-flex align-items-center gap-3">
+          <div class="card-footer d-flex flex-wrap align-items-center gap-2">
             <button type="button" class="btn btn-primary"
                     hx-get="{% url 'plugins:netbox_calendar:event_task_row' %}{% if form.instance.pk %}?event={{ form.instance.pk }}{% endif %}"
                     hx-target="#calendar_task_rows" hx-swap="beforeend">
               <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
             </button>
-            <span class="form-text m-0">{% trans "Time is optional. Tasks move with the event; times outside it are flagged." %}</span>
+            {# One row per affected object, read from the objects rows as they are now. #}
+            <button type="button" class="btn btn-outline-primary"
+                    hx-get="{% url 'plugins:netbox_calendar:event_task_object_rows' %}{% if form.instance.pk %}?event={{ form.instance.pk }}{% endif %}"
+                    hx-include="#form_fields" hx-target="#calendar_task_rows" hx-swap="beforeend">
+              <i class="mdi mdi-format-list-checks"></i> {% trans "Add for each affected object" %}
+            </button>
+            <span id="calendar_task_note" class="form-text m-0 flex-grow-1">{% trans "Time is optional. Tasks move with the event." %}</span>
+            {# Force order (form.tasks_in_order): a checkbox, only for an ordered list. #}
+            <div class="form-check m-0" title="{% trans 'Tasks can only be ticked off in their listed order' %}">
+              <input type="checkbox" class="form-check-input" name="{{ form.tasks_in_order.html_name }}"
+                     id="{{ form.tasks_in_order.id_for_label }}" {% if form.tasks_in_order.value %}checked{% endif %}
+                     {% if form.task_list.value != 'ordered' %}disabled{% endif %}>
+              <label class="form-check-label" for="{{ form.tasks_in_order.id_for_label }}">{% trans "Force order" %}</label>
+            </div>
+            {# The list style as two toggle buttons (form.task_list). #}
+            <div class="btn-group" role="group" aria-label="{% trans 'Task list' %}">
+              {% for value, label in form.fields.task_list.choices %}
+                <input type="radio" class="btn-check" name="{{ form.task_list.html_name }}" value="{{ value }}"
+                       id="{{ form.task_list.auto_id }}_{{ value }}" autocomplete="off"
+                       {% if form.task_list.value == value %}checked{% endif %}>
+                <label class="btn btn-outline-primary" for="{{ form.task_list.auto_id }}_{{ value }}">{{ label }}</label>
+              {% endfor %}
+            </div>
           </div>
         </div>
       </div>
@@ -32,13 +57,32 @@ they are saved in; the arrows move a row, the bin button removes it.
   </div>
 </div>
 <style>
-/* A task row: arrows, title, time, assignee, bin. Narrow pages put the time and assignee on a second line. */
+/* A task row: number and drag handle, title, time, assignee, bin. Narrow pages put the time and assignee on a second line. */
 .calendar-target-row.calendar-task-row {
-  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  grid-template-columns: auto minmax(0, 1fr) 2.5rem;
   grid-template-areas: "move title remove" "move at at" "move assignee assignee";
 }
-.calendar-task-move { grid-area: move; display: flex; flex-direction: column; gap: .25rem; }
-.calendar-task-move .btn { height: 1.125rem; padding: 0; line-height: 1; }
+.calendar-task-row { position: relative; }
+.calendar-task-move { grid-area: move; display: flex; align-items: center; height: 2.5rem; }
+/* The grip: a small rounded bar (like a sheet handle, but upright) on the row's left edge, clearer on hover. */
+.calendar-task-handle {
+  position: absolute; left: 0; top: 0; bottom: 0; width: .75rem;
+  display: flex; align-items: center; justify-content: center; cursor: grab;
+}
+.calendar-task-handle::before {
+  content: ""; width: 4px; height: 1.75rem; border-radius: 2px;
+  background: var(--tblr-secondary); opacity: .35;
+}
+.calendar-task-handle:hover::before, .calendar-task-handle:focus::before { opacity: .8; }
+.calendar-task-handle:focus { outline: none; }
+.calendar-task-row.calendar-dragging { opacity: .4; }
+/* Row numbers for an ordered list, counted in the order shown. */
+#calendar_task_rows { counter-reset: nbcal-task; }
+.calendar-task-row { counter-increment: nbcal-task; }
+.calendar-task-num { display: none; min-width: 1.25rem; text-align: end; }
+#calendar_task_rows:not(.nbcal-ordered) .calendar-task-move { display: none; }
+.nbcal-ordered .calendar-task-num { display: block; }
+.nbcal-ordered .calendar-task-num::before { content: counter(nbcal-task) "."; }
 .calendar-task-title { grid-area: title; }
 .calendar-task-at { grid-area: at; }
 .calendar-task-assignee { grid-area: assignee; }
@@ -47,24 +91,76 @@ they are saved in; the arrows move a row, the bin button removes it.
 .calendar-task-assignee .ts-control > .item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (min-width: 1100px) {
   .calendar-target-row.calendar-task-row {
-    grid-template-columns: 2.5rem minmax(0, 1fr) 11.5rem 16rem 2.5rem;
+    grid-template-columns: auto minmax(0, 1fr) 11.5rem 16rem 2.5rem;
     grid-template-areas: "move title at assignee remove";
   }
 }
 </style>
 <script>
-  // Move a task row up or down on its arrow buttons; the order sent is the order saved.
+  // An ordered list numbers the rows; Force order needs one, so it is off and disabled for an any-order list.
+  (function () {
+    const force = document.getElementById('{{ form.tasks_in_order.id_for_label }}');
+    if (!force) { return; }
+    document.querySelectorAll('input[name="{{ form.task_list.html_name }}"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        const ordered = radio.value === 'ordered';
+        document.getElementById('calendar_task_rows').classList.toggle('nbcal-ordered', ordered);
+        force.disabled = !ordered;
+        if (!ordered) { force.checked = false; }
+      });
+    });
+  })();
+  // Reorder task rows by dragging their handle (native drag and drop), or
+  // with Alt+Up / Alt+Down on the handle. The order sent is the order saved.
   if (!window.calendarTaskRows) {
     window.calendarTaskRows = true;
-    document.addEventListener('click', function (event) {
-      const button = event.target.closest('[data-calendar-move-row]');
-      if (!button) { return; }
-      const row = button.closest('.calendar-task-row');
-      if (button.dataset.calendarMoveRow === 'up' && row.previousElementSibling) {
+    let dragged = null;
+    // Only the handle starts a drag, so text in the fields can still be selected.
+    document.addEventListener('pointerdown', function (event) {
+      const row = event.target.closest('.calendar-task-row');
+      if (row) { row.draggable = Boolean(event.target.closest('[data-calendar-drag-handle]')); }
+    });
+    document.addEventListener('dragstart', function (event) {
+      const row = event.target.closest && event.target.closest('.calendar-task-row');
+      if (!row || !row.draggable) { return; }
+      dragged = row;
+      row.classList.add('calendar-dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', '');
+    });
+    // While dragging, the row goes above or below the row under the pointer.
+    // Every spot over the rows accepts the drop, so the browser doesn't animate
+    // the row "flying back" on release; the row only moves when its place changes.
+    document.addEventListener('dragover', function (event) {
+      if (!dragged || !dragged.parentNode.contains(event.target)) { return; }
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      const over = event.target.closest('.calendar-task-row');
+      if (!over || over === dragged) { return; }
+      const box = over.getBoundingClientRect();
+      const before = event.clientY < box.top + box.height / 2 ? over : over.nextSibling;
+      if (before !== dragged && before !== dragged.nextSibling) { over.parentNode.insertBefore(dragged, before); }
+    });
+    document.addEventListener('drop', function (event) {
+      if (dragged) { event.preventDefault(); }
+    });
+    document.addEventListener('dragend', function () {
+      if (!dragged) { return; }
+      dragged.classList.remove('calendar-dragging');
+      dragged.draggable = false;
+      dragged = null;
+    });
+    document.addEventListener('keydown', function (event) {
+      const handle = event.target.closest && event.target.closest('[data-calendar-drag-handle]');
+      if (!handle || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) { return; }
+      event.preventDefault();
+      const row = handle.closest('.calendar-task-row');
+      if (event.key === 'ArrowUp' && row.previousElementSibling) {
         row.parentNode.insertBefore(row, row.previousElementSibling);
-      } else if (button.dataset.calendarMoveRow === 'down' && row.nextElementSibling) {
+      } else if (event.key === 'ArrowDown' && row.nextElementSibling) {
         row.parentNode.insertBefore(row.nextElementSibling, row);
       }
+      handle.focus();
     });
   }
 </script>

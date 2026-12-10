@@ -25,8 +25,9 @@ Outlook or any other calendar app.
   NetBox account, can be added too. Names are shown in full.
 - **Tasks:** a checklist, agenda or runbook per event. Each task can have a
   time (09:30, or 30 minutes before the start) and an assignee, and is
-  ticked off on the event page. A repeating event has a fresh checklist for
-  every occurrence.
+  marked in progress or done on the event page. A repeating event has a fresh checklist for
+  every occurrence. Tasks can be made for each affected object in one go,
+  and listed as ordered steps (optionally enforced) or in any order.
 - **Notifications** go out when an event is scheduled, changed or cancelled,
   before it starts (reminders), when it starts and when it ends: NetBox's
   bell, NetBox Event Rules (webhooks, scripts) and, if you want, e-mail with

@@ -32,7 +32,7 @@ from utilities.fields import ColorField
 
 from . import recurrence
 from .choices import (
-    ComplianceStatusChoices, EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices,
+    ComplianceStatusChoices, EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices,
 )
 
 
@@ -215,6 +215,12 @@ class Event(NetBoxModel):
         base_field=models.CharField(max_length=100), verbose_name=_('other affected'), blank=True, default=list,
         help_text=_('Names of things not in NetBox.'),
     )
+    # Whether the tasks are numbered steps (a runbook) or a plain list.
+    task_list = models.CharField(
+        verbose_name=_('task list'), max_length=20, choices=TaskListChoices, default=TaskListChoices.UNORDERED,
+    )
+    # Tasks must be ticked off in their listed order (unticked in reverse).
+    tasks_in_order = models.BooleanField(verbose_name=_('force task order'), default=False)
 
     rrule = models.CharField(
         verbose_name=_('recurrence'), max_length=500, blank=True,
@@ -735,6 +741,14 @@ class EventTask(ChangeLoggedModel):
         to=settings.AUTH_USER_MODEL, verbose_name=_('assignee'), on_delete=models.SET_NULL, related_name='+',
         blank=True, null=True,
     )
+    # The object the task is about, when made from one of the event's
+    # affected objects. Optional; deleting the object keeps the task.
+    object_type = models.ForeignKey(
+        to='contenttypes.ContentType', verbose_name=_('object type'), on_delete=models.SET_NULL, related_name='+',
+        blank=True, null=True,
+    )
+    object_id = models.PositiveBigIntegerField(verbose_name=_('object ID'), blank=True, null=True)
+    object = GenericForeignKey(ct_field='object_type', fk_field='object_id')
 
     class Meta:
         ordering = ('event', 'position', 'pk')
@@ -775,19 +789,28 @@ def occurrence_key(event, occurrence):
 
 class TaskCompletion(ChangeLoggedModel):
     """
-    A task ticked off, for one occurrence of its event.
+    A task's progress for one occurrence of its event: started (in
+    progress) and/or done.
 
     For a repeating event every occurrence has its own checklist: the row
     is keyed by the occurrence's original start (see occurrence_key()).
-    For an event that happens once `occurrence` is empty. Unticking deletes
-    the row. Who ticked it is kept, and when is `created`.
+    For an event that happens once `occurrence` is empty. A task marked
+    done without being started has no start. Taking back the last step
+    deletes the row. Who did each step and when is kept.
     """
     task = models.ForeignKey(to=EventTask, on_delete=models.CASCADE, related_name='completions')
     occurrence = models.DateTimeField(verbose_name=_('occurrence'), blank=True, null=True)
+    started_by = models.ForeignKey(
+        to=settings.AUTH_USER_MODEL, verbose_name=_('started by'), on_delete=models.SET_NULL, related_name='+',
+        blank=True, null=True,
+    )
+    started_at = models.DateTimeField(verbose_name=_('started at'), blank=True, null=True)
     done_by = models.ForeignKey(
         to=settings.AUTH_USER_MODEL, verbose_name=_('done by'), on_delete=models.SET_NULL, related_name='+',
         blank=True, null=True,
     )
+    # Empty while the task is only in progress.
+    done_at = models.DateTimeField(verbose_name=_('done at'), blank=True, null=True)
 
     class Meta:
         ordering = ('task', 'occurrence')
@@ -800,10 +823,15 @@ class TaskCompletion(ChangeLoggedModel):
             ),
         )
 
+    @property
+    def is_done(self):
+        return self.done_at is not None
+
     def __str__(self):
+        state = 'done' if self.is_done else 'in progress'
         if self.occurrence is None:
-            return f'{self.task}: done'
-        return f'{self.task}: done for {moment_text(self.occurrence, self.task.event.all_day)}'
+            return f'{self.task}: {state}'
+        return f'{self.task}: {state} for {moment_text(self.occurrence, self.task.event.all_day)}'
 
     def get_absolute_url(self):
         return self.task.event.get_absolute_url()
