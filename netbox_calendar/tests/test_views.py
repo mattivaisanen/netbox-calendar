@@ -116,7 +116,7 @@ class PageTests(TestCase):
         html = response.content.decode()
         self.assertEqual(response.context['paste_found'], 2)
         self.assertEqual(response.context['paste_missing'], ['no-such-box'])
-        self.assertIn(f'value="{other.pk}" selected', html)
+        self.assertRegex(html, rf'value="{other.pk}"\s+selected')
         self.assertIn('data-calendar-paste-other', html)
 
     def test_add_people_in_several_roles(self):
