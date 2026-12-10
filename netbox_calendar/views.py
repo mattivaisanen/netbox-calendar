@@ -334,29 +334,31 @@ def short_moment(value):
     return f"{date_format(local, 'SHORT_DATE_FORMAT')} {local.strftime('%H:%M')}"
 
 
-def task_order_blocked(event, tasks, done):
+def task_order_blocked(event, tasks, done, active=None):
     """
-    The pks of `tasks` (in listed order) that can't be ticked or unticked
-    now because the event forces the order: an open task after one not yet
-    done, and a done task before one already done. `done` holds the pks
-    of the tasks done for the occurrence.
+    With the event's order forced, which of `tasks` (in listed order) wait
+    and which are locked, as two sets of pks. Waiting: after a task not yet
+    done, so it can't be started or done yet. Locked: done, with a later
+    task already started or done, so it can't be taken back. `done` holds
+    the pks of the tasks done for the occurrence, `active` those started
+    or done (default: `done`).
     """
     if not event.tasks_in_order:
-        return set()
+        return set(), set()
+    active = done if active is None else active
+    waiting, locked = set(), set()
     open_seen = False
-    blocked = set()
     for task in tasks:
+        if open_seen:
+            waiting.add(task.pk)
         if task.pk not in done:
-            if open_seen:
-                blocked.add(task.pk)
             open_seen = True
-    done_seen = False
+    later_active = False
     for task in reversed(tasks):
-        if task.pk in done:
-            if done_seen:
-                blocked.add(task.pk)
-            done_seen = True
-    return blocked
+        if task.pk in done and later_active:
+            locked.add(task.pk)
+        later_active = later_active or task.pk in active
+    return waiting, locked
 
 
 def task_context(request, event, occurrence, editor=None):
@@ -368,18 +370,20 @@ def task_context(request, event, occurrence, editor=None):
     """
     editor = can_edit(request.user, event) if editor is None else editor
     tasks = list(event.tasks.select_related('assignee').prefetch_related('object'))
-    done = {
+    progress = {
         completion.task_id: completion
         for completion in TaskCompletion.objects.filter(
             task__event=event, occurrence=occurrence_key(event, occurrence),
-        ).select_related('done_by')
+        ).select_related('started_by', 'done_by')
     }
+    done = {pk for pk, completion in progress.items() if completion.is_done}
     first_day = timezone.localtime(occurrence.start).date()
-    blocked = task_order_blocked(event, tasks, done)
+    waiting, locked = task_order_blocked(event, tasks, done, set(progress))
     rows = []
     for task in tasks:
         due = task.time_for(occurrence)
-        completion = done.get(task.pk)
+        completion = progress.get(task.pk)
+        is_done = completion is not None and completion.is_done
         rows.append({
             'task': task,
             'due': due,
@@ -391,17 +395,22 @@ def task_context(request, event, occurrence, editor=None):
                 else 'time' if timezone.localtime(due).date() == first_day else 'datetime'
             ),
             'outside': due is not None and not (occurrence.start <= due <= occurrence.end),
-            'done': completion,
-            'done_text': short_moment(completion.created) if completion else '',
+            # Done: the completion; in progress: the completion, started but not done.
+            'done': completion if is_done else None,
+            'started': completion if completion is not None and not is_done else None,
+            'done_text': short_moment(completion.done_at) if is_done else '',
+            'started_text': short_moment(completion.started_at) if completion and completion.started_at else '',
             'can_tick': editor or (task.assignee_id is not None and task.assignee_id == request.user.pk),
-            # With the order forced: waits for an earlier task, or a later one is already done.
-            'blocked': task.pk in blocked,
+            # With the order forced: waits for an earlier task / can't be taken back (a later one moved on).
+            'waiting': task.pk in waiting,
+            'locked': task.pk in locked,
         })
     return {
         'tasks': rows,
         'tasks_numbered': event.task_list == TaskListChoices.ORDERED,
         'tasks_timed': any(task.offset is not None for task in tasks),
         'tasks_done': len(done),
+        'tasks_started': len(progress) - len(done),
         'tasks_outside': sum(1 for row in rows if row['outside']),
         'task_occurrence': occurrence,
         'task_occurrence_text': (
@@ -947,20 +956,39 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
             else:
                 occurrence = recurrence.Occurrence(event, moment, moment + event.duration)
 
+        # What to do: start, done or undo (take back the last step). Older
+        # forms send only `done` (ticked) or nothing (unticked).
+        action = request.POST.get('action') or ('done' if request.POST.get('done') else 'undo')
+        if action not in ('start', 'done', 'undo'):
+            raise Http404
         key = occurrence_key(event, occurrence)
-        done = TaskCompletion.objects.filter(task=task, occurrence=key).first()
+        completion = TaskCompletion.objects.filter(task=task, occurrence=key).first()
         if event.tasks_in_order:
-            done_pks = set(
-                TaskCompletion.objects.filter(task__event=event, occurrence=key).values_list('task', flat=True)
+            progress = TaskCompletion.objects.filter(task__event=event, occurrence=key)
+            done_pks = {c.task_id for c in progress if c.is_done}
+            waiting, locked = task_order_blocked(
+                event, list(event.tasks.all()), done_pks, {c.task_id for c in progress},
             )
-            if task.pk in task_order_blocked(event, list(event.tasks.all()), done_pks):
-                raise PermissionDenied(_('Tasks of this event are ticked off in order.'))
+            if (action != 'undo' and task.pk in waiting) or (action == 'undo' and task.pk in locked):
+                raise PermissionDenied(_('Tasks of this event are done in order.'))
+        now = timezone.now()
         with transaction.atomic():
-            if request.POST.get('done') and done is None:
-                TaskCompletion.objects.create(task=task, occurrence=key, done_by=request.user)
-            elif not request.POST.get('done') and done is not None:
-                done.snapshot()
-                done.delete()
+            if action == 'start' and completion is None:
+                TaskCompletion.objects.create(task=task, occurrence=key, started_by=request.user, started_at=now)
+            elif action == 'done' and completion is None:
+                TaskCompletion.objects.create(task=task, occurrence=key, done_by=request.user, done_at=now)
+            elif action == 'done' and not completion.is_done:
+                completion.snapshot()
+                completion.done_by, completion.done_at = request.user, now
+                completion.save()
+            elif action == 'undo' and completion is not None:
+                completion.snapshot()
+                if completion.is_done and completion.started_at:
+                    # Back to in progress.
+                    completion.done_by = completion.done_at = None
+                    completion.save()
+                else:
+                    completion.delete()
 
         if htmx_partial(request):
             return render(request, 'netbox_calendar/inc/tasks_card.html', {
