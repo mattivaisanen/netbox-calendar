@@ -38,6 +38,23 @@
 - API: links, people, tasks and occurrence changes are listed only for
   events the caller may view (#59). Task completions keep Force order (#60).
 
+- Export Affected: CSV cells that would run as a formula open as text, and
+  the Excel file stays valid with & or < in the title or control
+  characters in a cell (#62, #63).
+
+- iCal: all-day series write UNTIL as a date, as RFC 5545 requires (#64).
+
+- Bulk import with an id column changes only events the user may edit (#65).
+
+- Calendar sync: the lock outlives the job and only its owner releases it,
+  so a slow sync can't be joined by a second one that duplicates events. A
+  connection removed during a sync no longer stops the hourly job (#66).
+
+- Tasks can't be ticked for an occurrence that was skipped (#67).
+
+- An ongoing event set to Done or Cancelled (bulk edit, API) is resolved,
+  instead of staying ongoing with no way to resolve it (#68).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

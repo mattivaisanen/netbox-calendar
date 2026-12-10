@@ -287,6 +287,14 @@ class Event(NetBoxModel):
         return instance
 
     def save(self, *args, **kwargs):
+        if self.ongoing and self.status in (EventStatusChoices.DONE, EventStatusChoices.CANCELLED):
+            # Set Done or Cancelled some other way than Resolve (bulk edit, API): that
+            # resolves it too, ending it now (or keeping its end, if not started yet).
+            # Left ongoing, its end would keep moving and nothing could resolve it.
+            self.ongoing = False
+            now = timezone.now()
+            if self.start is not None and self.start < now:
+                self.end = now
         if self.ongoing and self.start is not None:
             self.end = ongoing_end(self.start)
             # An ongoing issue that has started is happening, not planned.

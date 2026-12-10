@@ -25,6 +25,7 @@ from dcim.models import Device
 from virtualization.models import VirtualMachine
 from extras.models import JournalEntry
 from netbox.views import generic
+from utilities.exceptions import AbortRequest
 from utilities.htmx import htmx_partial
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
@@ -610,6 +611,13 @@ class EventBulkImportView(generic.BulkImportView):
     queryset = Event.objects.all()
     model_form = forms.EventImportForm
 
+    def save_object(self, object_form, request):
+        # A row with an id changes that event: only allowed on events the user may edit, as in the form.
+        instance = object_form.instance
+        if instance.pk and not editable(Event.objects.filter(pk=instance.pk), request.user).exists():
+            raise AbortRequest(_('You may not change event {id}.').format(id=instance.pk))
+        return super().save_object(object_form, request)
+
 
 @register_model_view(Event, 'bulk_edit', path='edit', detail=False)
 class EventBulkEditView(generic.BulkEditView):
@@ -1065,6 +1073,9 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
         action = request.POST.get('action') or ('done' if request.POST.get('done') else 'undo')
         if action not in ('start', 'done', 'undo'):
             raise Http404
+        if action != 'undo' and event.rrule and recurrence.is_skipped(event, occurrence.original_start):
+            # Skipped after the page was opened: nothing happens then, so nothing to tick.
+            raise PermissionDenied(_('This occurrence was skipped.'))
         key = occurrence_key(event, occurrence)
         notice = ''
         now = timezone.now()

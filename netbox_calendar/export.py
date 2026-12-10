@@ -8,6 +8,7 @@ inline strings, the PDF one table in the built-in Helvetica font.
 """
 import csv
 import io
+import re
 import zipfile
 from xml.sax.saxutils import escape
 
@@ -38,11 +39,29 @@ def rows(devices, vms, others, absolute_url):
     return found
 
 
+#: A cell starting with one of these is run as a formula by Excel and LibreOffice.
+FORMULA_START = ('=', '+', '-', '@', '\t', '\r')
+
+#: Characters XML 1.0 does not allow (control characters but tab, newline and carriage return).
+XML_INVALID = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]')
+
+
+def csv_safe(value):
+    """A CSV cell that opens as text, never as a formula: a leading ' before a risky first character."""
+    value = str(value)
+    return f"'{value}" if value.startswith(FORMULA_START) else value
+
+
+def xml_text(value):
+    """`value` escaped for XML text, without the characters XML can't hold at all."""
+    return escape(XML_INVALID.sub('', str(value)))
+
+
 def to_csv(head, body):
     out = io.StringIO()
     # The byte order mark makes Excel read the file as UTF-8.
-    out.write('﻿')
-    csv.writer(out).writerows([head, *body])
+    out.write('\ufeff')
+    csv.writer(out).writerows([[csv_safe(value) for value in row] for row in [head, *body]])
     return out.getvalue().encode('utf-8')
 
 
@@ -60,7 +79,7 @@ def to_xlsx(head, body, title):
     """A one-sheet workbook: a bold header row with a filter, then the rows."""
     def row_xml(number, values, style):
         cells = ''.join(
-            f'<c r="{_column(i)}{number}" t="inlineStr"{style}><is><t xml:space="preserve">{escape(value)}</t></is></c>'
+            f'<c r="{_column(i)}{number}" t="inlineStr"{style}><is><t xml:space="preserve">{xml_text(value)}</t></is></c>'
             for i, value in enumerate(values)
         )
         return f'<row r="{number}">{cells}</row>'
@@ -78,7 +97,7 @@ def to_xlsx(head, body, title):
         f'<autoFilter ref="A1:{last}"/></worksheet>'
     )
     # Sheet names: at most 31 characters, none of []:*?/\
-    name = ''.join(c for c in title if c not in '[]:*?/\\')[:31] or 'Affected'
+    name = ''.join(c for c in XML_INVALID.sub('', title) if c not in '[]:*?/\\')[:31] or 'Affected'
     files = {
         '[Content_Types].xml': (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -102,7 +121,7 @@ def to_xlsx(head, body, title):
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             f'<sheets><sheet name="{escape(name, {chr(34): "&quot;"})}" sheetId="1" r:id="rId1"/></sheets>'
             '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'
-            f"'{name.replace(chr(39), chr(39) * 2)}'!$A$1:${_column(len(head) - 1)}${len(body) + 1}"
+            f"'{escape(name.replace(chr(39), chr(39) * 2))}'!$A$1:${_column(len(head) - 1)}${len(body) + 1}"
             '</definedName></definedNames></workbook>'
         ),
         'xl/_rels/workbook.xml.rels': (

@@ -151,11 +151,34 @@ def _until_utc(value):
     return aware.astimezone(dt_timezone.utc).strftime('%Y%m%dT%H%M%SZ')
 
 
+def ical_rule(event):
+    """
+    The event's rule as written to iCal. RFC 5545 wants UNTIL to have the
+    same kind of value as DTSTART: an all-day event's DTSTART is a date,
+    so its UNTIL (stored as a UTC time) is written as the local date.
+    """
+    parts = _parts(event.rrule)
+    if event.all_day and parts.get('UNTIL', '').endswith('Z'):
+        try:
+            until = datetime.strptime(parts['UNTIL'], '%Y%m%dT%H%M%SZ').replace(tzinfo=dt_timezone.utc)
+        except ValueError:
+            return event.rrule
+        parts['UNTIL'] = timezone.localtime(until).strftime('%Y%m%d')
+        return _join(parts)
+    return event.rrule
+
+
 def changes(event):
     """{original start: OccurrenceChange} of `event` (uses a prefetch when there is one)."""
     if event.pk is None:
         return {}
     return {change.original_start: change for change in event.occurrence_changes.all()}
+
+
+def is_skipped(event, original_start):
+    """Whether the occurrence of `event` at `original_start` was skipped."""
+    change = changes(event).get(original_start)
+    return change is not None and change.is_skipped
 
 
 def is_occurrence(event, moment):

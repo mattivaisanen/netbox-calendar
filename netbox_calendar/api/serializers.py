@@ -207,6 +207,8 @@ class TaskCompletionSerializer(ChangeLogMessageSerializer, ValidatedModelSeriali
                 raise serializers.ValidationError({'occurrence': 'Leave empty: the event happens once.'})
             if task.event.rrule and not recurrence.is_occurrence(task.event, occurrence):
                 raise serializers.ValidationError({'occurrence': 'The event has no occurrence at this time.'})
+            if task.event.rrule and recurrence.is_skipped(task.event, occurrence):
+                raise serializers.ValidationError({'occurrence': 'This occurrence was skipped.'})
         return super().validate(data)
 
 

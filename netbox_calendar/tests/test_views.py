@@ -52,6 +52,20 @@ class PageTests(TestCase):
         self.assertTrue(self.client.get(export + '?format=pdf').content.startswith(b'%PDF'))
         self.assertEqual(self.client.get(export + '?format=doc').status_code, 404)
 
+    def test_export_files_are_safe(self):
+        import io
+        import zipfile
+        from xml.dom import minidom
+
+        from .. import export
+        # A formula opens as text in the CSV.
+        text = export.to_csv(['Name'], [['=HYPERLINK("x")'], ['-1'], ['core']]).decode('utf-8-sig')
+        self.assertEqual(text.split('\r\n')[1:4], ['"\'=HYPERLINK(""x"")"', "'-1", 'core'])
+        # & and < in the title and control characters in cells still make valid XML.
+        archive = zipfile.ZipFile(io.BytesIO(export.to_xlsx(['a'], [['ctl\x01']], 'R&D <core>')))
+        for part in ('xl/workbook.xml', 'xl/worksheets/sheet1.xml'):
+            minidom.parseString(archive.read(part))
+
     def test_live_refresh(self):
         # The page holds a token; asking with it is a 204 until a journal entry changes things.
         page = self.client.get(url('event', self.event.pk)).content.decode()

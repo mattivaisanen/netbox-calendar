@@ -89,7 +89,7 @@ def payload(event):
         del body['source']
     moved = {}
     if event.rrule:
-        lines = [f'RRULE:{event.rrule}']
+        lines = [f'RRULE:{recurrence.ical_rule(event)}']
         for original, change in sorted(recurrence.changes(event).items()):
             if not recurrence.is_occurrence(event, original):
                 continue
