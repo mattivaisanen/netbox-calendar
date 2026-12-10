@@ -75,18 +75,17 @@ the last one done unticked.
             {% if row.done %}<s><a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a></s>
             {% else %}<a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a>{% endif %}
           {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
-          {% if row.done %}
-            <div class="small">
-              {% if row.done.done_by %}
-                {% blocktrans with who=row.done.done_by.get_full_name|default:row.done.done_by.username when=row.done_text %}Done by {{ who }}, {{ when }}{% endblocktrans %}
-              {% else %}
-                {% blocktrans with when=row.done_text %}Done {{ when }}{% endblocktrans %}
-              {% endif %}
-            </div>
-          {% endif %}
         </td>
-        <td class="text-nowrap text-secondary small">
-          {% if row.task.assignee %}<i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}
+        {# Right column, on the same line: who did it and when for a done task, else the assignee. #}
+        <td class="text-nowrap text-secondary small text-end">
+          {% if row.done %}
+            <span title="{% if row.task.assignee %}{% trans 'Assigned to' %} {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}">
+              <i class="mdi mdi-check text-green"></i>
+              {% if row.done.done_by %}{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} · {% endif %}{{ row.done_text }}
+            </span>
+          {% elif row.task.assignee %}
+            <i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}
+          {% endif %}
         </td>
       </tr>
     {% empty %}
