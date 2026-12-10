@@ -268,8 +268,8 @@ downtime", "Back up the config", "Upgrade", "Check the monitoring".
 The event form's **Tasks** section has a row per task: a title, an
 optional time (a date and time picker, opening at the event's start) and
 an optional assignee. The assignee menu lists the people on the event
-first, then everyone else. **Add** gives another row, the handle on the
-left drags a row to a new place (or Alt+Up / Alt+Down on it), and the bin
+first, then everyone else. **Add** gives another row, the grip on the
+left edge drags a row to a new place (or Alt+Up / Alt+Down on it), and the bin
 removes it. Tasks are listed in the order of the rows.
 
 **Add for each affected object** adds a row per device, VM and other
@@ -280,7 +280,7 @@ are skipped, so pressing it again after adding objects only adds the new
 ones.
 
 The buttons in the footer set the list style: **Ordered** (numbered steps,
-in the form and on the event page) or **Free-form** (any order). On an
+in the form and on the event page) or **Any order**. On an
 ordered list, **Force order** makes the tasks a strict sequence: on the
 event page only the next open task can be ticked, and only the last one
 done can be unticked. Tasks still waiting are grayed out.

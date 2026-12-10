@@ -5,7 +5,7 @@ with an Add button, drawn like the objects and people rows (the rows reuse
 their classes and CSS from inc/targets.html). Rows are listed in the order
 they are saved in; drag a row by its handle to move it, the bin button removes it.
 The footer adds a row, or a row per affected object, and picks whether
-the list is Ordered or Free-form (Event.task_list), and whether tasks must
+the list is Ordered or Any order (Event.task_list), and whether tasks must
 be ticked off in order (Event.tasks_in_order).
 {% endcomment %}
 <div class="field-group mb-5" id="task_fields">
@@ -62,13 +62,21 @@ be ticked off in order (Event.tasks_in_order).
   grid-template-columns: auto minmax(0, 1fr) 2.5rem;
   grid-template-areas: "move title remove" "move at at" "move assignee assignee";
 }
-.calendar-task-move { grid-area: move; display: flex; align-items: center; gap: .5rem; }
-.calendar-task-handle { width: 2.5rem; height: 2.5rem; padding: 0; cursor: grab; }
+.calendar-task-row { position: relative; }
+.calendar-task-move { grid-area: move; display: flex; align-items: center; height: 2.5rem; }
+/* The grip: a muted strip on the row's left edge, clearer on hover. */
+.calendar-task-handle {
+  position: absolute; left: 0; top: 0; bottom: 0; width: .75rem;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--tblr-secondary); opacity: .4; cursor: grab; font-size: .875rem;
+}
+.calendar-task-handle:hover, .calendar-task-handle:focus { opacity: 1; background: var(--tblr-border-color); outline: none; }
 .calendar-task-row.calendar-dragging { opacity: .4; }
 /* Row numbers for an ordered list, counted in the order shown. */
 #calendar_task_rows { counter-reset: nbcal-task; }
 .calendar-task-row { counter-increment: nbcal-task; }
-.calendar-task-num { display: none; min-width: 1.75rem; text-align: end; }
+.calendar-task-num { display: none; min-width: 1.25rem; text-align: end; }
+#calendar_task_rows:not(.nbcal-ordered) .calendar-task-move { display: none; }
 .nbcal-ordered .calendar-task-num { display: block; }
 .nbcal-ordered .calendar-task-num::before { content: counter(nbcal-task) "."; }
 .calendar-task-title { grid-area: title; }
@@ -85,7 +93,7 @@ be ticked off in order (Event.tasks_in_order).
 }
 </style>
 <script>
-  // An ordered list numbers the rows; Force order needs one, so it is off and disabled for a free-form list.
+  // An ordered list numbers the rows; Force order needs one, so it is off and disabled for an any-order list.
   (function () {
     const force = document.getElementById('{{ form.tasks_in_order.id_for_label }}');
     if (!force) { return; }
@@ -117,13 +125,17 @@ be ticked off in order (Event.tasks_in_order).
       event.dataTransfer.setData('text/plain', '');
     });
     // While dragging, the row goes above or below the row under the pointer.
+    // Every spot over the rows accepts the drop, so the browser doesn't animate
+    // the row "flying back" on release; the row only moves when its place changes.
     document.addEventListener('dragover', function (event) {
-      if (!dragged) { return; }
-      const over = event.target.closest && event.target.closest('.calendar-task-row');
-      if (!over || over === dragged || over.parentNode !== dragged.parentNode) { return; }
+      if (!dragged || !dragged.parentNode.contains(event.target)) { return; }
       event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      const over = event.target.closest('.calendar-task-row');
+      if (!over || over === dragged) { return; }
       const box = over.getBoundingClientRect();
-      over.parentNode.insertBefore(dragged, event.clientY < box.top + box.height / 2 ? over : over.nextSibling);
+      const before = event.clientY < box.top + box.height / 2 ? over : over.nextSibling;
+      if (before !== dragged && before !== dragged.nextSibling) { over.parentNode.insertBefore(dragged, before); }
     });
     document.addEventListener('drop', function (event) {
       if (dragged) { event.preventDefault(); }

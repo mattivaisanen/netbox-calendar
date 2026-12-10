@@ -4,7 +4,7 @@
 
 - Tasks: **Add for each affected object** in the event form adds a task
   per affected object, titled after it and linked to it. A task list is
-  **Ordered** (numbered steps) or **Free-form**. An ordered list can
+  **Ordered** (numbered steps) or **Any order**. An ordered list can
   **Force order**: tasks are ticked off only in their listed order, and
   those waiting are grayed out.
 
