@@ -86,19 +86,22 @@ back once a later one was started.
             {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
           </td>
           {# Right column, on the same line: who did it and when (done), who is on it (in progress), else the assignee. #}
-          <td class="text-nowrap text-secondary small text-end">
+          {# One line; on a narrow card it breaks between who and when, so the titles keep their room. #}
+          <td class="text-secondary small text-end nbcal-task-meta">
             {% if row.done %}
               <span title="{% if row.task.assignee %}{% trans 'Assigned to' %} {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}">
                 <i class="mdi mdi-check text-green"></i>
-                {% if row.done.done_by %}{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} · {% endif %}{{ row.done_text }}
+                {% if row.done.done_by %}<span class="text-nowrap">{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} ·</span>{% endif %}
+                <span class="text-nowrap">{{ row.done_text }}</span>
               </span>
             {% elif row.started %}
               <span>
                 <i class="mdi mdi-wrench text-warning"></i>
-                {% if row.started.started_by %}{{ row.started.started_by.get_full_name|default:row.started.started_by.username }} · {% endif %}{{ row.started_text }}
+                {% if row.started.started_by %}<span class="text-nowrap">{{ row.started.started_by.get_full_name|default:row.started.started_by.username }} ·</span>{% endif %}
+                <span class="text-nowrap">{{ row.started_text }}</span>
               </span>
             {% elif row.task.assignee %}
-              <i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}
+              <span class="text-nowrap"><i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}</span>
             {% endif %}
           </td>
         </tr>
@@ -112,4 +115,7 @@ back once a later one was started.
 .nbcal-task-waiting { opacity: .5; }
 /* Start and Done: labelled, the same width whatever their state, so rows don't shift. */
 .nbcal-task-btn { min-width: 6rem; }
+#nbcal_tasks { container-type: inline-size; }
+.nbcal-task-meta { white-space: nowrap; }
+@container (max-width: 760px) { .nbcal-task-meta { white-space: normal; } }
 </style>
