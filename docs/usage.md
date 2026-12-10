@@ -282,8 +282,8 @@ ones.
 The menu in the footer sets the list style: **Ordered** (numbered steps,
 in the form and on the event page) or **Free-form** (any order). On an
 ordered list, **Force order** makes the tasks a strict sequence: on the
-event page only the next open task
-can be ticked, and only the last one done can be unticked; tasks still waiting are grayed out.
+event page only the next open task can be ticked, and only the last one
+done can be unticked. Tasks still waiting are grayed out.
 
 Times are kept relative to the start, so they move with the event and fit
 every occurrence of a repeating event. A time before the start or after
