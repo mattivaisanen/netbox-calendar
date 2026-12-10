@@ -1,0 +1,27 @@
+{% load i18n %}
+{% comment %}
+  An Affected Devices / Virtual Machines card on the event page. The table is
+  NetBox's own embedded list (sortable headers, paging), loaded with HTMX
+  from `url`; the search box in the header reloads it filtered by `q`.
+  Expects: title, total (badge count), url.
+{% endcomment %}
+<div class="card nbcal-objects">
+  <h2 class="card-header">
+    {{ title }} <span class="badge text-bg-secondary">{{ total }}</span>
+    {% if total %}
+      <div class="card-actions">
+        <input type="search" name="q" class="form-control form-control-sm" placeholder="{% trans "Filter" %}"
+               aria-label="{% blocktrans %}Filter {{ title }}{% endblocktrans %}"
+               hx-get="{{ url }}?embedded=True" hx-trigger="keyup changed delay:500ms, search"
+               hx-target="next .htmx-container" hx-select=".htmx-container" hx-swap="outerHTML">
+      </div>
+    {% endif %}
+  </h2>
+  {% if total %}
+    <div class="htmx-container table-responsive"
+         hx-get="{{ url }}?embedded=True" hx-trigger="load"
+         hx-target="this" hx-select=".htmx-container" hx-swap="outerHTML"></div>
+  {% else %}
+    <div class="card-body text-secondary">{% trans "None" %}</div>
+  {% endif %}
+</div>

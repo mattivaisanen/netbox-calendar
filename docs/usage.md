@@ -149,7 +149,9 @@ locations, a VLAN the devices and VMs with an interface in it (untagged or
 tagged). VMs match the same way, except on kinds they don't have
 (device type, manufacturer, location, rack). The event page lists the
 result under **Affected Devices** and **Affected Virtual Machines**, and
-the **Objects** card shows the rule in words.
+the **Objects** card shows the rule in words. Click a column header in those
+tables to sort by it, and type in the **Filter** box to keep the rows where
+the name, site, role, cluster or description contains the text.
 
 ### Adding objects
 
