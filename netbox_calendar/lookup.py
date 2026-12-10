@@ -497,7 +497,7 @@ def describe(event, targets=None, user=None):
         parts.append(_(', and ').join(criteria))
     picked = shown(targets.picked)
     if picked:
-        label = _('Also') if criteria else _('Objects')
+        label = _('Also') if criteria else _('Scope')
         parts.append(f'{label}: {", ".join(_names(picked))}')
     excluded = shown(targets.excluded)
     if excluded:

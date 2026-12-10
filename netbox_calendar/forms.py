@@ -1251,7 +1251,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         instance = self.instance
         self.setup_target_fields()
         self.fieldsets = tuple(
-            FieldSet(*self.target_names, name=_('Objects'), html_id='target_fields')
+            FieldSet(*self.target_names, name=self.target_heading, html_id='target_fields')
             if getattr(fieldset, 'html_id', None) == 'target_fields' else fieldset
             for fieldset in self.fieldsets
         )
@@ -2118,7 +2118,7 @@ class ComplianceRuleForm(TargetFieldsMixin, NetBoxModelForm):
         super().__init__(*args, **kwargs)
         self.setup_target_fields()
         self.fieldsets = tuple(
-            FieldSet(*self.target_names, name=_('Objects'), html_id='target_fields')
+            FieldSet(*self.target_names, name=self.target_heading, html_id='target_fields')
             if getattr(fieldset, 'html_id', None) == 'target_fields' else fieldset
             for fieldset in self.fieldsets
         )
