@@ -5,7 +5,7 @@ with an Add button, drawn like the objects and people rows (the rows reuse
 their classes and CSS from inc/targets.html). Rows are listed in the order
 they are saved in; drag a row by its handle to move it, the bin button removes it.
 The footer adds a row, or a row per affected object, and picks whether
-the list is numbered or bullets (Event.task_list), and whether tasks must
+the list is Ordered or Free-form (Event.task_list), and whether tasks must
 be ticked off in order (Event.tasks_in_order).
 {% endcomment %}
 <div class="field-group mb-5" id="task_fields">
@@ -34,15 +34,22 @@ be ticked off in order (Event.tasks_in_order).
               <i class="mdi mdi-format-list-checks"></i> {% trans "Add for each affected object" %}
             </button>
             <span id="calendar_task_note" class="form-text m-0 flex-grow-1">{% trans "Time is optional. Tasks move with the event." %}</span>
-            {# Force order: a toggle button (Bootstrap btn-check) for form.tasks_in_order, only for an ordered list. #}
-            <input type="checkbox" class="btn-check" name="{{ form.tasks_in_order.html_name }}" id="{{ form.tasks_in_order.id_for_label }}"
-                   autocomplete="off" {% if form.tasks_in_order.value %}checked{% endif %}
-                   {% if form.task_list.value != 'ordered' %}disabled{% endif %}>
-            <label class="btn btn-outline-primary" for="{{ form.tasks_in_order.id_for_label }}"
-                   title="{% trans 'Tasks can only be ticked off in their listed order' %}">
-              <i class="mdi mdi-order-numeric-ascending"></i> {% trans "Force order" %}
-            </label>
-            <div class="calendar-task-list">{{ form.task_list }}</div>
+            {# The list style as two toggle buttons (form.task_list). #}
+            <div class="btn-group" role="group" aria-label="{% trans 'Task list' %}">
+              {% for value, label in form.fields.task_list.choices %}
+                <input type="radio" class="btn-check" name="{{ form.task_list.html_name }}" value="{{ value }}"
+                       id="{{ form.task_list.auto_id }}_{{ value }}" autocomplete="off"
+                       {% if form.task_list.value == value %}checked{% endif %}>
+                <label class="btn btn-outline-primary" for="{{ form.task_list.auto_id }}_{{ value }}">{{ label }}</label>
+              {% endfor %}
+            </div>
+            {# Force order (form.tasks_in_order): a checkbox, only for an ordered list. #}
+            <div class="form-check m-0" title="{% trans 'Tasks can only be ticked off in their listed order' %}">
+              <input type="checkbox" class="form-check-input" name="{{ form.tasks_in_order.html_name }}"
+                     id="{{ form.tasks_in_order.id_for_label }}" {% if form.tasks_in_order.value %}checked{% endif %}
+                     {% if form.task_list.value != 'ordered' %}disabled{% endif %}>
+              <label class="form-check-label" for="{{ form.tasks_in_order.id_for_label }}">{% trans "Force order" %}</label>
+            </div>
           </div>
         </div>
       </div>
@@ -50,9 +57,7 @@ be ticked off in order (Event.tasks_in_order).
   </div>
 </div>
 <style>
-/* The list style menu: as tall as the buttons beside it. */
-.calendar-task-list { width: 9rem; }
-/* A task row: arrows, title, time, assignee, bin. Narrow pages put the time and assignee on a second line. */
+/* A task row: number and drag handle, title, time, assignee, bin. Narrow pages put the time and assignee on a second line. */
 .calendar-target-row.calendar-task-row {
   grid-template-columns: auto minmax(0, 1fr) 2.5rem;
   grid-template-areas: "move title remove" "move at at" "move assignee assignee";
@@ -82,13 +87,15 @@ be ticked off in order (Event.tasks_in_order).
 <script>
   // An ordered list numbers the rows; Force order needs one, so it is off and disabled for a free-form list.
   (function () {
-    const list = document.getElementById('{{ form.task_list.id_for_label }}');
     const force = document.getElementById('{{ form.tasks_in_order.id_for_label }}');
-    if (!list || !force) { return; }
-    list.addEventListener('change', function () {
-      document.getElementById('calendar_task_rows').classList.toggle('nbcal-ordered', list.value === 'ordered');
-      force.disabled = list.value !== 'ordered';
-      if (force.disabled) { force.checked = false; }
+    if (!force) { return; }
+    document.querySelectorAll('input[name="{{ form.task_list.html_name }}"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        const ordered = radio.value === 'ordered';
+        document.getElementById('calendar_task_rows').classList.toggle('nbcal-ordered', ordered);
+        force.disabled = !ordered;
+        if (!ordered) { force.checked = false; }
+      });
     });
   })();
   // Reorder task rows by dragging their handle (native drag and drop), or

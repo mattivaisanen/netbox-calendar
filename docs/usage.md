@@ -285,7 +285,7 @@ the form stands. Each row is titled after its object and linked to it
 are skipped, so pressing it again after adding objects only adds the new
 ones.
 
-The menu in the footer sets the list style: **Ordered** (numbered steps,
+The buttons in the footer set the list style: **Ordered** (numbered steps,
 in the form and on the event page) or **Free-form** (any order). On an
 ordered list, **Force order** makes the tasks a strict sequence: on the
 event page only the next open task can be ticked, and only the last one
