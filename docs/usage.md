@@ -153,6 +153,12 @@ the **Scope** card shows the rule in words. Click a column header in those
 tables to sort by it, and type in the **Filter** box to keep the rows where
 the name, site, role, cluster or description contains the text.
 
+**Export Affected** in the Scope card's header saves every affected
+device, VM and [other thing](#not-in-netbox) in one file: CSV, Excel or
+PDF. Each row has the type, name, site, cluster, role, description and a
+link to the object (the PDF leaves the link out). Only objects you may
+view are included.
+
 ### Adding objects
 
 - **On the event form:** **Add** adds a row. Pick *Include* or *Exclude*,
@@ -181,7 +187,7 @@ the name, site, role, cluster or description contains the text.
 Things the event affects that are not in NetBox, such as a server another
 team runs, can be listed by name. Type them in **Not in NetBox** on the
 event form, one per line or separated by commas, or add them in the
-**Affected Other** card on the event page. They are listed only and match
+**Affected Other** card on the event page (its **Add** button). They are listed only and match
 no objects. The events list search finds an event by an exact name.
 
 ### On object pages
@@ -431,9 +437,10 @@ occurrences, and is *Done* after its last one. These automatic changes
 send no *Event changed* notice: the start and end notices cover them.
 
 A running single event has an **End now** button by its end time, for
-when it finishes earlier than planned. It asks first, with an optional
-note for the journal, then ends the event at that moment (today, for an
-all-day event) and sets it *Done*. People on the event are told of the
+when it finishes earlier than planned. It asks first, showing the
+planned end, the new end, how much earlier that is and who will be
+notified, with an optional note for the journal. It then ends the event
+at that moment (today, for an all-day event) and sets it *Done*. People on the event are told of the
 new end, like any change of time. To end one occurrence of a series
 early, move it instead. An ongoing event, whose end was not known, has
 **Resolve now** there instead (see [Ongoing events](#ongoing-events)).

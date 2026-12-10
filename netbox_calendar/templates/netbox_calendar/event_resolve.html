@@ -9,9 +9,9 @@
   {% csrf_token %}
   <div class="text-secondary mb-3">
     {% if object.all_day %}
-      {% blocktrans with start=object.start|date:"DATE_FORMAT" days=object.ongoing_days %}Ongoing since {{ start }} (day {{ days }}). Resolving gives the event its end; people on it are told.{% endblocktrans %}
+      {% blocktrans with start=object.start|date:"DATE_FORMAT" days=object.ongoing_days %}Ongoing since {{ start }} (day {{ days }}). Resolving sets the end time and notifies the event's people.{% endblocktrans %}
     {% else %}
-      {% blocktrans with start=object.start|date:"DATETIME_FORMAT" days=object.ongoing_days %}Ongoing since {{ start }} (day {{ days }}). Resolving gives the event its end; people on it are told.{% endblocktrans %}
+      {% blocktrans with start=object.start|date:"DATETIME_FORMAT" days=object.ongoing_days %}Ongoing since {{ start }} (day {{ days }}). Resolving sets the end time and notifies the event's people.{% endblocktrans %}
     {% endif %}
   </div>
   {% render_form form %}

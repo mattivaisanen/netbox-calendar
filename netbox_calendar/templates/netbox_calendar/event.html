@@ -7,7 +7,7 @@
   {% if object.ongoing and can_edit %}
     {# Give the ongoing event its end. #}
     <a href="{% url 'plugins:netbox_calendar:event_resolve' pk=object.pk %}" class="btn btn-success"
-       title="{% trans 'The issue is fixed: end the event now, or when it was fixed' %}">
+       title="{% trans 'Set the end time and mark Done' %}">
       <i class="mdi mdi-check-circle-outline"></i> {% trans "Resolve" %}
     </a>
   {% endif %}
@@ -125,7 +125,7 @@
             <td>
               {% if shown_state == 'running' %}<span class="badge text-bg-orange">{% trans "Running now" %}</span>
               {% elif shown_state == 'next' %}<span class="badge text-bg-blue">{% trans "Next" %}</span>
-              {% else %}<span class="text-secondary">{% trans "Last one, the series has ended" %}</span>{% endif %}
+              {% else %}<span class="text-secondary">{% trans "Last occurrence (series ended)" %}</span>{% endif %}
             </td>
           </tr>
         {% endif %}
@@ -297,7 +297,7 @@
                     {% if object.all_day %}{{ change.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ change.start|date:"SHORT_DATETIME_FORMAT" }} - {{ change.end|time:"TIME_FORMAT" }}{% endif %}
                   {% endif %}
                   <div class="small nbcal-wrap">{{ change.reason }}</div>
-                  {% if not active %}<div class="small">{% trans "No longer in the series: the event's time or recurrence changed." %}</div>{% endif %}
+                  {% if not active %}<div class="small">{% trans "Not in the series (time or recurrence changed)" %}</div>{% endif %}
                 </td>
                 <td class="text-end">
                   {% if can_edit %}
@@ -336,13 +336,27 @@
     <div class="card">
       <h2 class="card-header">
         {% trans "Scope" %}
-        {% if can_edit %}
-          <div class="card-actions">
+        <div class="card-actions">
+          {% if devices_total or vms_total or object.other_affected %}
+            {# Every affected device, VM and other thing in one file. #}
+            {% url 'plugins:netbox_calendar:event_affected_export' pk=object.pk as export_url %}
+            <div class="dropdown d-inline-block">
+              <button type="button" class="btn btn-ghost-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="mdi mdi-download" aria-hidden="true"></i> {% trans "Export Affected" %}
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{{ export_url }}?format=csv">CSV</a></li>
+                <li><a class="dropdown-item" href="{{ export_url }}?format=xlsx">Excel</a></li>
+                <li><a class="dropdown-item" href="{{ export_url }}?format=pdf">PDF</a></li>
+              </ul>
+            </div>
+          {% endif %}
+          {% if can_edit %}
             <a href="{% url 'plugins:netbox_calendar:event_link' pk=object.pk %}" class="btn btn-ghost-primary btn-sm">
               <i class="mdi mdi-link-variant-plus" aria-hidden="true"></i> {% trans "Link Objects" %}
             </a>
-          </div>
-        {% endif %}
+          {% endif %}
+        </div>
       </h2>
       {# One row per kind: kinds AND together, objects within a kind OR together; excluded rows take objects out. #}
       {# Objects picked one by one fold into one line that opens into the full list. #}
