@@ -5,7 +5,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import CharField, Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
@@ -382,6 +383,49 @@ def target_picker(label):
     return DynamicModelMultipleChoiceField(
         queryset=model.objects.all(), required=False, label=model._meta.verbose_name_plural.capitalize(),
     )
+
+
+#: The most names one paste resolves; the rest are left out.
+PASTE_LIMIT = 500
+
+#: Fields a pasted name is looked up in, first match wins (a circuit's ID, a tag's slug, ...).
+PASTE_FIELDS = ('name', 'cid', 'model', 'slug')
+
+
+def split_pasted(text):
+    """Names pasted as a list: one per line, or separated by commas, semicolons or tabs."""
+    names = []
+    for name in re.split(r'[,;\t\r\n]', text or ''):
+        name = name.strip()
+        if name and name.lower() not in {n.lower() for n in names}:
+            names.append(name)
+    return names[:PASTE_LIMIT]
+
+
+def resolve_pasted(label, text, user):
+    """
+    The objects of type `label` named in pasted `text`, as (pks, missing):
+    the primary keys found and the names that matched nothing. Names are
+    matched without regard to case, in the first of PASTE_FIELDS the model
+    has that matches. Only objects `user` may view are found. A name shared
+    by several objects (devices of the same name at two sites) finds them all.
+    """
+    model = ContentType.objects.get_by_natural_key(*label.split('.')).model_class()
+    queryset = model.objects.restrict(user, 'view')
+    # Only text fields: a "model" or "name" that is something else is skipped.
+    field_names = {field.name for field in model._meta.get_fields() if isinstance(field, CharField)}
+    wanted = {name.lower(): name for name in split_pasted(text)}
+
+    pks = []
+    for field in PASTE_FIELDS:
+        if field not in field_names or not wanted:
+            continue
+        # One query per field: lower-case both sides and match the whole list at once.
+        rows = queryset.annotate(_pasted=Lower(field)).filter(_pasted__in=list(wanted)).values_list('pk', '_pasted')
+        for pk, found in rows:
+            pks.append(pk)
+            wanted.pop(found, None)
+    return pks, list(wanted.values())
 
 
 class TargetRowForm(forms.Form):

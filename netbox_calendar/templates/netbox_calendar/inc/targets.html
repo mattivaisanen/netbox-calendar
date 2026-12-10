@@ -4,6 +4,7 @@ The event form's objects (TargetFieldsMixin): rows of "include or exclude,
 type, objects" with an Add button, then the Result card. Rows are added,
 redrawn and removed in place, so the rest of the form stays put. The Result
 reloads from event_targets_preview when a field changes or a row goes.
+A list of names pasted into a picker picks all of them (EventTargetRowView).
 {% endcomment %}
 <div class="field-group mb-5" id="target_fields">
   <div class="row">
@@ -24,7 +25,7 @@ reloads from event_targets_preview when a field changes or a row goes.
                     hx-target="#calendar_target_rows" hx-swap="beforeend">
               <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
             </button>
-            <span class="form-text m-0">{% trans "Several objects in one row: any of them. Exclude rows always win." %}</span>
+            <span class="form-text m-0">{% trans "Several objects in one row: any of them. Exclude rows always win. Paste a list of names to pick them all." %}</span>
           </div>
         </div>
         <div id="calendar_target_result"
@@ -61,7 +62,11 @@ reloads from event_targets_preview when a field changes or a row goes.
 .calendar-target-picker .ts-wrapper.multi.has-items .ts-control { padding: 4px 7px 1px !important; min-height: 0; }
 .calendar-target-picker .ts-wrapper.multi .ts-control > div { margin: 1px 4px 2px 0; }
 .calendar-target-picker .ts-control > input { min-width: 2rem !important; }
+/* What a pasted list found: names that wrap inside the row, the button on the same line. */
+.calendar-paste-result { overflow-wrap: anywhere; }
+.calendar-paste-result .btn { margin-left: .25rem; }
 </style>
+{% trans "Added to Not in NetBox." as added_other %}
 <script>
   // Remove a row on its bin button; refresh the Result after a row is removed, added or redrawn.
   if (!window.calendarTargetRows) {
@@ -73,6 +78,46 @@ reloads from event_targets_preview when a field changes or a row goes.
         button.closest('.calendar-target-row').remove();
         refresh();
       }
+    });
+
+    // A list pasted into a picker (several lines, or names with commas,
+    // semicolons or tabs) is sent to the row view, which adds every object
+    // of the row's type with one of those names. A single name is left to
+    // the picker's own search.
+    document.addEventListener('paste', function (event) {
+      const picker = event.target.closest && event.target.closest('.calendar-target-picker');
+      const field = picker && picker.querySelector('input[name="target_paste"]');
+      const text = (event.clipboardData && event.clipboardData.getData('text')) || '';
+      if (!field || !/[,;\t\r\n]/.test(text.trim())) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      field.value = text;
+      field.dispatchEvent(new CustomEvent('calendarPaste'));
+    }, true);
+
+    // "Add to Not in NetBox": the names a paste did not find go to the
+    // form's Not in NetBox box, one per line, skipping names already there.
+    document.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-calendar-paste-other]');
+      const box = document.getElementById('id_other_affected');
+      if (!button || !box) {
+        return;
+      }
+      const names = box.value.split(/[,\n]/).map(function (name) { return name.trim(); }).filter(Boolean);
+      const known = names.map(function (name) { return name.toLowerCase(); });
+      button.closest('.calendar-paste-result').querySelectorAll('[data-calendar-missing]').forEach(function (item) {
+        const name = item.textContent.trim();
+        if (known.indexOf(name.toLowerCase()) === -1) {
+          names.push(name);
+          known.push(name.toLowerCase());
+        }
+      });
+      box.value = names.join('\n');
+      box.rows = Math.max(box.rows, Math.min(names.length, 10));
+      box.dispatchEvent(new Event('change', {bubbles: true}));
+      button.replaceWith(document.createTextNode('{{ added_other|escapejs }}'));
     });
     document.addEventListener('htmx:afterSettle', function (event) {
       if (event.target.closest && event.target.closest('#calendar_target_rows')) {

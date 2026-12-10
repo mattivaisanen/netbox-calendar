@@ -106,6 +106,19 @@ class PageTests(TestCase):
         self.assertTrue(event.rrule.startswith('FREQ=MONTHLY;BYDAY='))
         self.assertEqual(event.links.get().object, self.device)
 
+    def test_paste_names_into_an_objects_row(self):
+        # A pasted list picks every device it names, case aside; unknown names are listed.
+        other = make_device('core-2')
+        response = self.client.get(url('event_target_row'), {
+            'target_mode': 'include', 'target_type': 'dcim.device',
+            'target_paste': f'{self.device.name.upper()}\n{other.name}; no-such-box\n',
+        })
+        html = response.content.decode()
+        self.assertEqual(response.context['paste_found'], 2)
+        self.assertEqual(response.context['paste_missing'], ['no-such-box'])
+        self.assertIn(f'value="{other.pk}" selected', html)
+        self.assertIn('data-calendar-paste-other', html)
+
     def test_add_people_in_several_roles(self):
         # People are added on the event page, several per role.
         engineer, lead = make_user('engineer'), make_user('lead')

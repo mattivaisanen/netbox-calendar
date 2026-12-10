@@ -3,7 +3,9 @@
 One row of the event form's objects: include or exclude, a type, the objects
 of that type, and a remove button. Changing the mode or type redraws just
 this row (EventTargetRowView); the picker keeps its objects when only the
-mode changes.
+mode changes. A list of names pasted into the picker goes to the same view
+in target_paste (see the paste handler in targets.html), and the redrawn row
+says how many were added and which names were not found.
 {% endcomment %}
 <div class="calendar-target-row">
   <div class="calendar-target-mode">
@@ -32,6 +34,27 @@ mode changes.
     {% if picker %}
       {{ picker }}
       {% for error in picker.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
+      <input type="hidden" name="target_paste" value=""
+             hx-get="{% url 'plugins:netbox_calendar:event_target_row' %}" hx-trigger="calendarPaste"
+             hx-include="closest .calendar-target-row" hx-target="closest .calendar-target-row" hx-swap="outerHTML">
+      {% if pasted %}
+        <div class="form-text calendar-paste-result">
+          {% blocktrans trimmed count counter=paste_found %}
+            Added {{ counter }} object.
+          {% plural %}
+            Added {{ counter }} objects.
+          {% endblocktrans %}
+          {% if paste_missing %}
+            <span class="text-danger">{% trans "Not found:" %}</span>
+            {% for name in paste_missing %}<span data-calendar-missing>{{ name }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% if not exclude %}
+              <button type="button" class="btn btn-sm btn-ghost-primary" data-calendar-paste-other>
+                <i class="mdi mdi-plus"></i> {% trans "Add to Not in NetBox" %}
+              </button>
+            {% endif %}
+          {% endif %}
+        </div>
+      {% endif %}
     {% else %}
       <input type="text" class="form-control" disabled placeholder="{% trans 'Choose a type first' %}">
     {% endif %}
