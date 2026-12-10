@@ -20,7 +20,7 @@ A list of names pasted into a picker picks all of them (EventTargetRowView).
             {% endfor %}
           </div>
           <div class="card-footer d-flex align-items-center gap-3">
-            <button type="button" class="btn btn-primary"
+            <button type="button" class="btn btn-primary flex-shrink-0"
                     hx-get="{% url 'plugins:netbox_calendar:event_target_row' %}"
                     hx-target="#calendar_target_rows" hx-swap="beforeend">
               <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
@@ -58,8 +58,9 @@ A list of names pasted into a picker picks all of them (EventTargetRowView).
     grid-template-areas: "mode type picker remove";
   }
 }
-/* A picker with objects is as tall as the menus beside it, and long names don't push the search box onto a line of its own. */
-.calendar-target-picker .ts-wrapper.multi.has-items .ts-control { padding: 4px 7px 1px !important; min-height: 0; }
+/* A picker with objects is as tall as the menus beside it, keeps clear of its arrow on the right, */
+/* and long names don't push the search box onto a line of its own. */
+.calendar-target-picker .ts-wrapper.multi.has-items .ts-control { padding: 4px 2.25rem 1px 7px !important; min-height: 0; }
 .calendar-target-picker .ts-wrapper.multi .ts-control > div { margin: 1px 4px 2px 0; }
 .calendar-target-picker .ts-control > input { min-width: 2rem !important; }
 /* What a pasted list found: names that wrap inside the row, the button on the same line. */
@@ -117,7 +118,10 @@ A list of names pasted into a picker picks all of them (EventTargetRowView).
       box.value = names.join('\n');
       box.rows = Math.max(box.rows, Math.min(names.length, 10));
       box.dispatchEvent(new Event('change', {bubbles: true}));
-      button.replaceWith(document.createTextNode('{{ added_other|escapejs }}'));
+      const done = document.createElement('span');
+      done.className = 'ms-1';
+      done.textContent = '{{ added_other|escapejs }}';
+      button.replaceWith(done);
     });
     document.addEventListener('htmx:afterSettle', function (event) {
       if (event.target.closest && event.target.closest('#calendar_target_rows')) {
