@@ -20,19 +20,19 @@
 {% block content %}
 <style>
   /*
-   * Affected objects tables stay inside their card. The object name keeps one
-   * line while there is room; site, role and cluster wrap between words and
-   * the description also breaks long words or links. When the card gets
-   * narrow (small window or phone) the names and headers wrap too, and
-   * .table-responsive scrolls whatever still does not fit inside the card.
+   * Affected objects tables stay inside their card. Site, role and cluster
+   * wrap between words; names and descriptions also break long words, so the
+   * Name column keeps its 25% (see below). Headers wrap only on a narrow card,
+   * and .table-responsive scrolls whatever still does not fit inside it.
    */
   .nbcal-objects td { overflow-wrap: break-word; }
-  .nbcal-objects th, .nbcal-objects .nbcal-name { white-space: nowrap; }
+  .nbcal-objects th { white-space: nowrap; }
+  .nbcal-objects .nbcal-name { overflow-wrap: anywhere; }
   .nbcal-objects .badge { white-space: normal; text-align: start; }
   .nbcal-objects .nbcal-description { overflow-wrap: anywhere; }
   .nbcal-objects { container-type: inline-size; }
   @container (max-width: 480px) {
-    .nbcal-objects th, .nbcal-objects .nbcal-name { white-space: normal; }
+    .nbcal-objects th { white-space: normal; }
   }
   /*
    * One layout for every attribute card on this page (Event, When, Where,
@@ -48,6 +48,8 @@
   .nbcal-page .card table tr > :first-child { padding-left: .75rem; }
   .nbcal-page .card table tr > :last-child { padding-right: .75rem; }
   .nbcal-page .card .htmx-container > .p-2 { padding-inline: .75rem !important; }
+  /* Header buttons end on the same right line as the content below (NetBox pulls them .5rem outward). */
+  .nbcal-page .card-header .card-actions { margin-right: 0; }
   /* Affected tables: the Name column is as wide as the label column above, so Site starts on the value line. */
   .nbcal-objects table tr > :first-child { width: 25%; }
   .nbcal-attrs { table-layout: fixed; }
