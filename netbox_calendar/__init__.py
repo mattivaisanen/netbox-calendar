@@ -15,7 +15,7 @@ class NetBoxCalendarConfig(PluginConfig):
         'Schedule upgrades, downtime, maintenance and other events on NetBox objects, '
         'with calendar views, reminders, an iCal feed and Outlook, Google and CalDAV sync.'
     )
-    version = '0.1.1'
+    version = '0.1.2'
     author = 'Matti'
     base_url = 'calendar'
     # The oldest NetBox release the tests run on.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
   device, VM and other thing in one CSV, Excel or PDF file.
