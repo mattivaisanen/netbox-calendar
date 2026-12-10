@@ -1205,7 +1205,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     # Drawn in the tasks section's footer (inc/tasks.html), not in a fieldset.
     task_list = forms.ChoiceField(
         choices=TaskListChoices, required=False, label=_('Task list'),
-        widget=forms.Select(attrs={'title': _('Ordered: numbered steps. Free-form: any order.')}),
+        widget=forms.RadioSelect,
     )
     # A toggle button in the same footer.
     tasks_in_order = forms.BooleanField(required=False, label=_('Force order'))
