@@ -52,6 +52,10 @@
    * out smaller than row badges).
    */
   .nbcal-count { --tblr-badge-font-size: .75rem; }
+  /* In a header the badge (20px) must not make the header taller than its 16px text line. */
+  .card-header .nbcal-count { margin-block: -.125rem; }
+  /* The Filter box in a header is as tall as the header buttons (28px). */
+  .card-header .nbcal-filter { height: 1.75rem; padding-block: 0; }
   /* Scope card: a folded group of picked objects stays on one line. */
   .nbcal-joined { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /*
@@ -129,7 +133,7 @@
           <th scope="row">{% trans "Repeats" %}</th>
           <td>
             {% if object.rrule %}
-              {{ object.recurrence_text }}{% if object.is_endless %} <span class="badge text-bg-secondary">{% trans "No end" %}</span>{% endif %}
+              {{ object.recurrence_text }}{% if object.is_endless %}<span class="badge text-bg-secondary ms-2">{% trans "No end" %}</span>{% endif %}
               <div class="small text-secondary font-monospace">{{ object.rrule }}</div>
             {% else %}{% trans "Once" %}{% endif %}
           </td>
@@ -287,7 +291,23 @@
         </div>
       {% endif %}
     {% endif %}
-    {% include 'inc/panels/tags.html' %}
+    <div class="card">
+      {# NetBox's tags panel, with the muted None every other card on this page uses. #}
+      <h2 class="card-header">{% trans "Tags" %}</h2>
+      {% with tags=object.tags.all %}
+        {% if tags %}
+          <div class="card-body">
+            {% with url=object|validated_viewname:"list" %}
+              {% for tag in tags %}
+                {% tag tag url %}
+              {% endfor %}
+            {% endwith %}
+          </div>
+        {% else %}
+          <div class="card-body text-muted">{% trans "None" %}</div>
+        {% endif %}
+      {% endwith %}
+    </div>
     {% plugin_left_page object %}
   </div>
   <div class="col col-md-6">
