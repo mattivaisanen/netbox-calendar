@@ -64,13 +64,17 @@ be ticked off in order (Event.tasks_in_order).
 }
 .calendar-task-row { position: relative; }
 .calendar-task-move { grid-area: move; display: flex; align-items: center; height: 2.5rem; }
-/* The grip: a muted strip on the row's left edge, clearer on hover. */
+/* The grip: a small rounded bar (like a sheet handle, but upright) on the row's left edge, clearer on hover. */
 .calendar-task-handle {
   position: absolute; left: 0; top: 0; bottom: 0; width: .75rem;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--tblr-secondary); opacity: .4; cursor: grab; font-size: .875rem;
+  display: flex; align-items: center; justify-content: center; cursor: grab;
 }
-.calendar-task-handle:hover, .calendar-task-handle:focus { opacity: 1; background: var(--tblr-border-color); outline: none; }
+.calendar-task-handle::before {
+  content: ""; width: 4px; height: 1.75rem; border-radius: 2px;
+  background: var(--tblr-secondary); opacity: .35;
+}
+.calendar-task-handle:hover::before, .calendar-task-handle:focus::before { opacity: .8; }
+.calendar-task-handle:focus { outline: none; }
 .calendar-task-row.calendar-dragging { opacity: .4; }
 /* Row numbers for an ordered list, counted in the order shown. */
 #calendar_task_rows { counter-reset: nbcal-task; }
