@@ -86,19 +86,22 @@ back once a later one was started.
             {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
           </td>
           {# Right column, on the same line: who did it and when (done), who is on it (in progress), else the assignee. #}
-          <td class="text-nowrap text-secondary small text-end">
+          {# Wraps between who and when on a narrow card, so the titles keep their room. #}
+          <td class="text-secondary small text-end">
             {% if row.done %}
               <span title="{% if row.task.assignee %}{% trans 'Assigned to' %} {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}">
                 <i class="mdi mdi-check text-green"></i>
-                {% if row.done.done_by %}{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} · {% endif %}{{ row.done_text }}
+                {% if row.done.done_by %}<span class="text-nowrap">{{ row.done.done_by.get_full_name|default:row.done.done_by.username }} ·</span>{% endif %}
+                <span class="text-nowrap">{{ row.done_text }}</span>
               </span>
             {% elif row.started %}
               <span>
                 <i class="mdi mdi-wrench text-warning"></i>
-                {% if row.started.started_by %}{{ row.started.started_by.get_full_name|default:row.started.started_by.username }} · {% endif %}{{ row.started_text }}
+                {% if row.started.started_by %}<span class="text-nowrap">{{ row.started.started_by.get_full_name|default:row.started.started_by.username }} ·</span>{% endif %}
+                <span class="text-nowrap">{{ row.started_text }}</span>
               </span>
             {% elif row.task.assignee %}
-              <i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}
+              <span class="text-nowrap"><i class="mdi mdi-account"></i> {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}</span>
             {% endif %}
           </td>
         </tr>
