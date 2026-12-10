@@ -87,11 +87,11 @@ class ComplianceStatusChoices(ChoiceSet):
 
 
 class TaskListChoices(ChoiceSet):
-    """How an event's tasks are listed (Event.task_list): numbered steps or a plain list."""
+    """How an event's tasks are listed (Event.task_list): steps in an order, or free-form."""
     UNORDERED = 'unordered'
     ORDERED = 'ordered'
 
     CHOICES = (
-        (UNORDERED, _('Bullets')),
-        (ORDERED, _('Numbered')),
+        (UNORDERED, _('Free-form')),
+        (ORDERED, _('Ordered')),
     )
