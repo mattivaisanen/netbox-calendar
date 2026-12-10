@@ -34,6 +34,13 @@ be ticked off in order (Event.tasks_in_order).
               <i class="mdi mdi-format-list-checks"></i> {% trans "Add for each affected object" %}
             </button>
             <span id="calendar_task_note" class="form-text m-0 flex-grow-1">{% trans "Time is optional. Tasks move with the event." %}</span>
+            {# Force order (form.tasks_in_order): a checkbox, only for an ordered list. #}
+            <div class="form-check m-0" title="{% trans 'Tasks can only be ticked off in their listed order' %}">
+              <input type="checkbox" class="form-check-input" name="{{ form.tasks_in_order.html_name }}"
+                     id="{{ form.tasks_in_order.id_for_label }}" {% if form.tasks_in_order.value %}checked{% endif %}
+                     {% if form.task_list.value != 'ordered' %}disabled{% endif %}>
+              <label class="form-check-label" for="{{ form.tasks_in_order.id_for_label }}">{% trans "Force order" %}</label>
+            </div>
             {# The list style as two toggle buttons (form.task_list). #}
             <div class="btn-group" role="group" aria-label="{% trans 'Task list' %}">
               {% for value, label in form.fields.task_list.choices %}
@@ -42,13 +49,6 @@ be ticked off in order (Event.tasks_in_order).
                        {% if form.task_list.value == value %}checked{% endif %}>
                 <label class="btn btn-outline-primary" for="{{ form.task_list.auto_id }}_{{ value }}">{{ label }}</label>
               {% endfor %}
-            </div>
-            {# Force order (form.tasks_in_order): a checkbox, only for an ordered list. #}
-            <div class="form-check m-0" title="{% trans 'Tasks can only be ticked off in their listed order' %}">
-              <input type="checkbox" class="form-check-input" name="{{ form.tasks_in_order.html_name }}"
-                     id="{{ form.tasks_in_order.id_for_label }}" {% if form.tasks_in_order.value %}checked{% endif %}
-                     {% if form.task_list.value != 'ordered' %}disabled{% endif %}>
-              <label class="form-check-label" for="{{ form.tasks_in_order.id_for_label }}">{% trans "Force order" %}</label>
             </div>
           </div>
         </div>
