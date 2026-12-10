@@ -1249,7 +1249,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     # Drawn in the tasks section's footer (inc/tasks.html), not in a fieldset.
     task_list = forms.ChoiceField(
         choices=TaskListChoices, required=False, label=_('Task list'),
-        widget=forms.Select(attrs={'title': _('Number the tasks, or list them as bullets')}),
+        widget=forms.Select(attrs={'title': _('Ordered: numbered steps. Free-form: any order.')}),
     )
     # A toggle button in the same footer.
     tasks_in_order = forms.BooleanField(required=False, label=_('Force order'))
@@ -1559,7 +1559,9 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         # Left out with the whole tasks section (by a script, say): keep what the event has.
         if TASKS_SHOWN not in self.data:
             return self.instance.tasks_in_order
-        return self.cleaned_data.get('tasks_in_order')
+        # Only an ordered list has an order to force.
+        task_list = self.data.get('task_list') or self.instance.task_list
+        return bool(self.cleaned_data.get('tasks_in_order')) and task_list == TaskListChoices.ORDERED
 
     def clean(self):
         super().clean()

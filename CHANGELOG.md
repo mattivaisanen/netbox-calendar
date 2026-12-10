@@ -8,10 +8,10 @@
   listed under the row, with **Add to Not in NetBox** to copy them there.
 
 - Tasks: **Add for each affected object** in the event form adds a task
-  per affected object, titled after it and linked to it. A task list can
-  be **Numbered** or **Bullets**; numbered lists show each step's number
-  on the event page. **Force order** lets tasks be ticked off only in
-  their listed order.
+  per affected object, titled after it and linked to it. A task list is
+  **Ordered** (numbered steps) or **Free-form**. An ordered list can
+  **Force order**: tasks are ticked off only in their listed order, and
+  those waiting are grayed out.
 
 - Event page: an ongoing event's button by its end time is **Resolve
   now** (its end was not known), not **End now**, which is for events

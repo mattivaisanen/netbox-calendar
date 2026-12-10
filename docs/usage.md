@@ -285,10 +285,11 @@ the form stands. Each row is titled after its object and linked to it
 are skipped, so pressing it again after adding objects only adds the new
 ones.
 
-The menu in the footer sets the list style: **Bullets** (a plain list) or
-**Numbered** (steps, numbered on the event page). **Force order** makes
-the tasks a strict sequence: on the event page only the next open task
-can be ticked, and only the last one done can be unticked.
+The menu in the footer sets the list style: **Ordered** (numbered steps,
+in the form and on the event page) or **Free-form** (any order). On an
+ordered list, **Force order** makes the tasks a strict sequence: on the
+event page only the next open task can be ticked, and only the last one
+done can be unticked. Tasks still waiting are grayed out.
 
 Times are kept relative to the start, so they move with the event and fit
 every occurrence of a repeating event. A time before the start or after

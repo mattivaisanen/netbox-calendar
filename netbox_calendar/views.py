@@ -401,6 +401,7 @@ def task_context(request, event, occurrence, editor=None):
     return {
         'tasks': rows,
         'tasks_numbered': event.task_list == TaskListChoices.ORDERED,
+        'tasks_timed': any(task.offset is not None for task in tasks),
         'tasks_done': len(done),
         'tasks_outside': sum(1 for row in rows if row['outside']),
         'task_occurrence': occurrence,
