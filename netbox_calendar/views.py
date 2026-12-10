@@ -496,6 +496,10 @@ class EventTargetRowView(ConditionalLoginRequiredMixin, View):
     One row of the event form's objects section (HTMX): a new, empty row,
     or a row redrawn after its mode or type changed. Objects already picked
     stay when only the mode changes.
+
+    A list of names pasted into the picker comes as `target_paste`: the
+    objects of the row's type with those names are added to the picker, and
+    the names that matched nothing are listed under it.
     """
     def get(self, request):
         if not request.user.has_perm('netbox_calendar.view_event'):
@@ -507,9 +511,20 @@ class EventTargetRowView(ConditionalLoginRequiredMixin, View):
             parsed = forms.parse_target_field(key)
             if parsed and parsed[0] == label:
                 values += [pk for pk in request.GET.getlist(key) if pk.isdigit()]
+
         form = forms.TargetRowForm(exclude=exclude, label=label, values=values)
+        pasted = request.GET.get('target_paste', '')
+        found, missing = 0, []
+        if form.picker and pasted.strip():
+            pks, missing = forms.resolve_pasted(form.label, pasted, request.user)
+            new = [str(pk) for pk in pks if str(pk) not in values]
+            found = len(new)
+            # Drawn again with the found objects added to those picked before.
+            form = forms.TargetRowForm(exclude=exclude, label=label, values=values + new)
+
         return render(request, 'netbox_calendar/inc/target_row.html', {
             'exclude': form.exclude, 'label': form.label, 'picker': form.picker, 'type_groups': form.type_groups,
+            'pasted': bool(pasted.strip() and form.picker), 'paste_found': found, 'paste_missing': missing,
         })
 
 

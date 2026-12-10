@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Event form: paste a list of names into an objects row's picker, one
+  per line or separated by commas, semicolons or tabs, and every object
+  of that type with one of those names is picked. Names not found are
+  listed under the row, with **Add to Not in NetBox** to copy them there.
+
 - Event page: an ongoing event's button by its end time is **Resolve
   now** (its end was not known), not **End now**, which is for events
   that finish before their planned end. The button no longer pushes the

@@ -157,6 +157,12 @@ the **Objects** card shows the rule in words.
   then a type, then the objects; the bin button removes the row. The type
   menu lists kinds that pick devices and VMs (*Devices and VMs by* site,
   role, tag, ...) apart from *Specific objects* (a device, a circuit, ...).
+  To pick many objects at once, paste a list of names into a row's picker,
+  one per line or separated by commas, semicolons or tabs (a column copied
+  from a spreadsheet works). Every object of the row's type with one of
+  those names is added, case aside; a circuit is found by its ID. Names
+  that match nothing are listed under the row, and **Add to Not in
+  NetBox** copies them to [Not in NetBox](#not-in-netbox).
   **Result** says in words what the rows cover and counts the devices;
   **Show devices** lists them. Editing the event shows a row per kind
   linked; removing an object unlinks it on save.
