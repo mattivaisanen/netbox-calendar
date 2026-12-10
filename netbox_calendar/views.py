@@ -21,7 +21,9 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.views.generic import View
 
+from dcim.filtersets import DeviceFilterSet
 from dcim.models import Device
+from virtualization.filtersets import VirtualMachineFilterSet
 from virtualization.models import VirtualMachine
 from extras.models import JournalEntry
 from netbox.views import generic
@@ -266,9 +268,9 @@ def target_groups(event):
 #: How many names a folded group of picked objects shows on its line.
 GROUP_PREVIEW = 3
 
-
-#: How many affected devices the event page lists.
+#: How many affected devices (and VMs) an event checks for conflicts.
 DEVICES_SHOWN = 100
+
 
 #: How many of the newest journal entries the event page lists; the Journal tab has them all.
 JOURNAL_SHOWN = 5
@@ -305,12 +307,9 @@ class EventView(generic.ObjectView):
                 ) if (places := visible(list(manager.all()), request.user))
             ],
             'targets_text': describe(instance, targets, user=request.user),
-            'devices': devices.select_related('site', 'role', 'device_type').order_by('name')[:DEVICES_SHOWN],
+            # The tables themselves load from EventDevicesView / EventVMsView.
             'devices_total': devices_total,
-            'devices_more': max(devices_total - DEVICES_SHOWN, 0),
-            'vms': vms.select_related('site', 'cluster', 'role').order_by('name')[:DEVICES_SHOWN],
             'vms_total': vms_total,
-            'vms_more': max(vms_total - DEVICES_SHOWN, 0),
             'filter_count': (filtered_objects(instance).count() if instance.filter_object_type_id else None),
             'people': instance.people.select_related('role', 'user', 'group', 'contact'),
             'upcoming': upcoming,
@@ -428,6 +427,50 @@ def journal_context(request, event):
         form.fields['comments'].widget.attrs.update(rows=3, placeholder=_('Add a journal entry'))
         context['journal_form'] = form
     return context
+
+
+class EventAffectedView(generic.ObjectListView):
+    """
+    The devices (or VMs) an event concerns, as a NetBox table that the event
+    page embeds with HTMX. Headers sort the rows, `q` filters them, and the
+    model's own filterset takes any other filter its list page knows.
+    """
+    #: Returns the event's objects as a queryset: affected_devices or affected_vms.
+    affected = None
+    #: No add/import/edit buttons: the list only shows what the event covers.
+    actions = ()
+
+    def dispatch(self, request, *args, **kwargs):
+        # Only events the reader may view; the objects are restricted by the
+        # parent class like any NetBox list (view permission on the model).
+        self.event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=kwargs['pk'])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_queryset(self, request):
+        return self.affected(self.event).order_by('name')
+
+    def get(self, request, pk):
+        return super().get(request)
+
+    def get_table(self, data, request, bulk_actions=True):
+        table = super().get_table(data, request, bulk_actions=False)
+        # Sort and page links come back here, not to the model's list page.
+        table.htmx_url = request.path
+        return table
+
+
+class EventDevicesView(EventAffectedView):
+    queryset = Device.objects.select_related('site', 'role')
+    filterset = DeviceFilterSet
+    table = tables.AffectedDeviceTable
+    affected = staticmethod(affected_devices)
+
+
+class EventVMsView(EventAffectedView):
+    queryset = VirtualMachine.objects.select_related('site', 'cluster', 'role')
+    filterset = VirtualMachineFilterSet
+    table = tables.AffectedVMTable
+    affected = staticmethod(affected_vms)
 
 
 @register_model_view(Event, 'add', detail=False)
