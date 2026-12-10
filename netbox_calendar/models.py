@@ -32,7 +32,7 @@ from utilities.fields import ColorField
 
 from . import recurrence
 from .choices import (
-    ComplianceStatusChoices, EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices,
+    ComplianceStatusChoices, EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices,
 )
 
 
@@ -215,6 +215,12 @@ class Event(NetBoxModel):
         base_field=models.CharField(max_length=100), verbose_name=_('other affected'), blank=True, default=list,
         help_text=_('Names of things not in NetBox.'),
     )
+    # Whether the tasks are numbered steps (a runbook) or a plain list.
+    task_list = models.CharField(
+        verbose_name=_('task list'), max_length=20, choices=TaskListChoices, default=TaskListChoices.UNORDERED,
+    )
+    # Tasks must be ticked off in their listed order (unticked in reverse).
+    tasks_in_order = models.BooleanField(verbose_name=_('force task order'), default=False)
 
     rrule = models.CharField(
         verbose_name=_('recurrence'), max_length=500, blank=True,
@@ -735,6 +741,14 @@ class EventTask(ChangeLoggedModel):
         to=settings.AUTH_USER_MODEL, verbose_name=_('assignee'), on_delete=models.SET_NULL, related_name='+',
         blank=True, null=True,
     )
+    # The object the task is about, when made from one of the event's
+    # affected objects. Optional; deleting the object keeps the task.
+    object_type = models.ForeignKey(
+        to='contenttypes.ContentType', verbose_name=_('object type'), on_delete=models.SET_NULL, related_name='+',
+        blank=True, null=True,
+    )
+    object_id = models.PositiveBigIntegerField(verbose_name=_('object ID'), blank=True, null=True)
+    object = GenericForeignKey(ct_field='object_type', fk_field='object_id')
 
     class Meta:
         ordering = ('event', 'position', 'pk')

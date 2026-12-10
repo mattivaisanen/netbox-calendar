@@ -11,7 +11,7 @@ from tenancy.api.serializers import ContactSerializer
 from users.api.serializers import GroupSerializer, UserSerializer
 
 from .. import recurrence
-from ..choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices
+from ..choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
 from ..lookup import EXCLUDABLE, linkable_types
 from ..models import (
     ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
@@ -52,6 +52,7 @@ class EventSerializer(NetBoxModelSerializer):
     event_type = EventTypeSerializer(nested=True)
     status = ChoiceField(choices=EventStatusChoices, required=False)
     impact = ChoiceField(choices=ImpactChoices, required=False)
+    task_list = ChoiceField(choices=TaskListChoices, required=False)
     event_owner = UserSerializer(nested=True, required=False, allow_null=True)
     filter_object_type = ContentTypeField(queryset=linkable_object_types(), required=False, allow_null=True)
     recurrence = serializers.SerializerMethodField(read_only=True)
@@ -77,7 +78,7 @@ class EventSerializer(NetBoxModelSerializer):
             'id', 'url', 'display_url', 'display', 'title', 'event_type', 'status', 'impact', 'start', 'end',
             'all_day', 'ongoing', 'event_owner', 'description', 'comments', 'rrule', 'recurrence', 'occurrence_changes',
             'reminders', 'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'links',
-            'other_affected', 'tags', 'custom_fields', 'created',
+            'other_affected', 'task_list', 'tasks_in_order', 'tags', 'custom_fields', 'created',
             'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'title', 'start', 'end', 'ongoing', 'status')
@@ -165,15 +166,18 @@ class EventTaskSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
     """
     One task of an event's checklist: its place in the list (`position`),
     and an optional time as minutes from the start of each occurrence
-    (`offset`, negative for before it).
+    (`offset`, negative for before it). `object_type` and `object_id`
+    optionally link the task to the object it is about.
     """
     event = EventSerializer(nested=True)
     assignee = UserSerializer(nested=True, required=False, allow_null=True)
+    object_type = ContentTypeField(queryset=linkable_object_types(), required=False, allow_null=True)
+    object = GFKSerializerField(read_only=True)
 
     class Meta:
         model = EventTask
-        fields = ('id', 'url', 'display', 'event', 'position', 'title', 'offset', 'assignee', 'created',
-                  'last_updated')
+        fields = ('id', 'url', 'display', 'event', 'position', 'title', 'offset', 'assignee', 'object_type',
+                  'object_id', 'object', 'created', 'last_updated')
         brief_fields = ('id', 'url', 'display', 'event', 'position', 'title', 'offset')
 
 

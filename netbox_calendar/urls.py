@@ -20,6 +20,7 @@ urlpatterns = [
     path('events/target-row/', views.EventTargetRowView.as_view(), name='event_target_row'),
     path('events/person-row/', views.EventPersonRowView.as_view(), name='event_person_row'),
     path('events/task-row/', views.EventTaskRowView.as_view(), name='event_task_row'),
+    path('events/task-object-rows/', views.EventTaskObjectRowsView.as_view(), name='event_task_object_rows'),
     path('events/targets-preview/', views.EventTargetsPreviewView.as_view(), name='event_targets_preview'),
     path('events/<int:pk>/link/', views.EventLinkView.as_view(), name='event_link'),
     path('events/<int:pk>/unlink/<int:link_pk>/', views.EventUnlinkView.as_view(), name='event_unlink'),
