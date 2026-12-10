@@ -274,9 +274,9 @@ downtime", "Back up the config", "Upgrade", "Check the monitoring".
 The event form's **Tasks** section has a row per task: a title, an
 optional time (a date and time picker, opening at the event's start) and
 an optional assignee. The assignee menu lists the people on the event
-first, then everyone else. **Add** gives another row, the arrows move a
-row up or down, and the bin removes it. Tasks are listed in the order of
-the rows.
+first, then everyone else. **Add** gives another row, the handle on the
+left drags a row to a new place (or Alt+Up / Alt+Down on it), and the bin
+removes it. Tasks are listed in the order of the rows.
 
 **Add for each affected object** adds a row per device, VM and other
 object the Objects rows cover, and per name under *Not in NetBox*, as

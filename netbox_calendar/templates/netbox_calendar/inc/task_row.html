@@ -1,7 +1,7 @@
 {% load i18n %}
 {% load helpers %}
 {% comment %}
-One row of the event form's tasks: its number (ordered lists), arrows to move it, the task, its time
+One row of the event form's tasks: its number (ordered lists), a handle to drag it, the task, its time
 (a date and time picker, flagged when outside the event), its assignee, and a
 remove button. Fields are named task__<key>__<part> (forms.task_field()).
 A row made for an affected object keeps it in a hidden field and links to it.
@@ -10,14 +10,11 @@ A row made for an affected object keeps it in a hidden field and links to it.
   <div class="calendar-task-move">
     {# The row's number, shown for an ordered list (a CSS counter, so it follows moves). #}
     <span class="calendar-task-num text-secondary"></span>
-    <div class="calendar-task-arrows">
-      <button type="button" class="btn btn-outline-secondary btn-sm" data-calendar-move-row="up" title="{% trans 'Move up' %}">
-        <i class="mdi mdi-chevron-up"></i>
-      </button>
-      <button type="button" class="btn btn-outline-secondary btn-sm" data-calendar-move-row="down" title="{% trans 'Move down' %}">
-        <i class="mdi mdi-chevron-down"></i>
-      </button>
-    </div>
+    {# Drag the handle to move the row; with the keyboard, Alt+Up / Alt+Down. #}
+    <span class="btn btn-outline-secondary btn-icon calendar-task-handle" data-calendar-drag-handle tabindex="0"
+          title="{% trans 'Drag to reorder (Alt+Up / Alt+Down)' %}" aria-label="{% trans 'Reorder' %}">
+      <i class="mdi mdi-drag"></i>
+    </span>
   </div>
   <div class="calendar-task-title">
     {{ row.object }}
