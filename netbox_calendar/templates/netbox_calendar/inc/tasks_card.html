@@ -36,29 +36,29 @@ back once a later one was started.
       {% endif %}
     </div>
   {% endif %}
-  <table class="table table-hover">
+  <table class="table table-hover align-middle">
     {% for row in tasks %}
       {# A row waiting for an earlier task (forced order) is grayed out whole. #}
       <tr class="{% if row.done %}text-secondary{% endif %}{% if row.waiting and not row.done %} nbcal-task-waiting{% endif %}">
         <td class="text-nowrap" style="width: 1px;">
           {% if row.can_tick %}
-            {# Two buttons: Start (in progress) and Done. Pressing a lit one takes that step back. #}
+            {# Two labelled buttons: Start (lit as Working) and Done. Pressing a lit one takes that step back. #}
             <form method="post" action="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
                   hx-post="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
-                  hx-target="#nbcal_tasks" hx-swap="outerHTML" class="btn-group btn-group-sm">
+                  hx-target="#nbcal_tasks" hx-swap="outerHTML" class="d-flex gap-1">
               {% csrf_token %}
               <input type="hidden" name="occurrence" value="{{ task_occurrence.original_start.isoformat }}">
               <button type="submit" name="action" value="{% if row.started %}undo{% else %}start{% endif %}"
-                      class="btn btn-icon {% if row.started %}btn-warning{% else %}btn-ghost-secondary{% endif %}"
+                      class="btn btn-sm nbcal-task-btn {% if row.started %}btn-warning{% else %}btn-outline-secondary{% endif %}"
                       title="{% if row.started %}{% trans 'Stop working on it' %}{% else %}{% trans 'Start working on it' %}{% endif %}"
                       {% if row.done or row.waiting %}disabled{% endif %}>
-                <i class="mdi mdi-wrench"></i>
+                <i class="mdi mdi-wrench"></i> {% if row.started %}{% trans "Working" %}{% else %}{% trans "Start" %}{% endif %}
               </button>
               <button type="submit" name="action" value="{% if row.done %}undo{% else %}done{% endif %}"
-                      class="btn btn-icon {% if row.done %}btn-success{% else %}btn-ghost-secondary{% endif %}"
-                      title="{% if row.done %}{% trans 'Not done after all' %}{% else %}{% trans 'Done' %}{% endif %}"
+                      class="btn btn-sm nbcal-task-btn {% if row.done %}btn-success{% else %}btn-outline-secondary{% endif %}"
+                      title="{% if row.done %}{% trans 'Not done after all' %}{% else %}{% trans 'Mark done' %}{% endif %}"
                       {% if row.done and row.locked or not row.done and row.waiting %}disabled{% endif %}>
-                <i class="mdi mdi-check"></i>
+                <i class="mdi mdi-check"></i> {% trans "Done" %}
               </button>
             </form>
           {% else %}
@@ -107,4 +107,8 @@ back once a later one was started.
     {% endfor %}
   </table>
 </div>
-<style>.nbcal-task-waiting { opacity: .5; }</style>
+<style>
+.nbcal-task-waiting { opacity: .5; }
+/* Start and Done: labelled, the same width whatever their state, so rows don't shift. */
+.nbcal-task-btn { min-width: 6rem; }
+</style>
