@@ -29,7 +29,7 @@ from extras.events import EventContext, flush_events
 from extras.models import Notification, Subscription
 from tenancy.models import ContactAssignment
 
-from . import ical, message_template
+from . import ical, message_template, recurrence
 from .event_types import EVENT_TYPES
 from .lookup import Targets, affected_devices, affected_vms, describe, linked_objects
 from .models import EventObject, display_name
@@ -264,7 +264,7 @@ def occurrence_times(event, info):
     if info['action'] == MOVED:
         return datetime.fromisoformat(info['start']), datetime.fromisoformat(info['end'])
     start = datetime.fromisoformat(info['original_start'])
-    return start, start + event.duration
+    return start, recurrence.occurrence_end(event, start)
 
 
 def event_data(event, kind, users, contacts, start, end, actor=None, offset=None, occurrence=None,

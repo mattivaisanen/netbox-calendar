@@ -21,6 +21,23 @@
   a person or a name someone else already removed says *Already removed*
   instead of an error page.
 
+- Event form: saving is refused when someone changed the event after the
+  form was opened (End now, Resolve, status, another editor). Tasks,
+  people and links added on the event page meanwhile are never deleted by
+  an older form, nor links to objects the editor may not view (#54, #55).
+
+- Automatic status reads each event again, locked, before saving it, so it
+  no longer undoes a cancel or edit made at the same moment (#56).
+
+- Repeating events keep the clock times of the first occurrence across
+  daylight saving changes; all-day series no longer gain or lose a day (#57).
+
+- A rule with an end may have at most 10,000 occurrences, and lists no
+  longer expand a whole series per row (#58).
+
+- API: links, people, tasks and occurrence changes are listed only for
+  events the caller may view (#59). Task completions keep Force order (#60).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

@@ -15,11 +15,13 @@ from django.utils.translation import ngettext
 from core.models import ObjectType
 from dcim.models import Location, Region, Site, SiteGroup
 from extras.forms import JournalEntryForm
+from netbox.context import current_request
 from netbox.forms import (
     NetBoxModelBulkEditForm, NetBoxModelFilterSetForm, NetBoxModelForm, NetBoxModelImportForm,
 )
 from tenancy.models import Contact
 from users.models import Group
+from utilities.exceptions import AbortRequest
 from utilities.forms import add_blank_choice
 from utilities.forms.fields import (
     ColorField, CommentField, ContentTypeChoiceField, CSVChoiceField, CSVModelChoiceField, CSVModelMultipleChoiceField,
@@ -34,11 +36,30 @@ from . import plugin_settings, recurrence
 from .choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
 from .lookup import DEVICE_MATCHES, EXCLUDABLE, linkable_types  # noqa: F401 (linkable_types used by others too)
 from .models import (
-    ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, SentNotice, display_name,
+    ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, SentNotice, TaskCompletion, display_name,
     ongoing_end,
 )
 
 User = get_user_model()
+
+
+def form_editor(form):
+    """
+    The user saving `form`: the one the edit view put on the instance, else
+    the user of the current request. None outside a request (a script).
+    """
+    editor = getattr(form.instance, '_calendar_editor', None)
+    if editor is None:
+        request = current_request.get()
+        editor = getattr(request, 'user', None)
+    return editor
+
+
+def viewable(user, obj):
+    """Whether `user` may view `obj`. Without a user (a script) everything is."""
+    if user is None:
+        return True
+    return type(obj).objects.restrict(user, 'view').filter(pk=obj.pk).exists()
 
 
 class InlineCheckboxes(forms.CheckboxSelectMultiple):
@@ -449,7 +470,31 @@ class TargetRowForm(forms.Form):
             self.picker = self[name]
 
 
-class TargetFieldsMixin:
+class LoadedAtMixin:
+    """
+    When the edit form was opened, sent back with it (the hidden `loaded_at`
+    field of forms that have one). Saving a form is then told apart from
+    what others did on the object in the meantime.
+    """
+    #: The hidden field holding the moment the form was opened.
+    LOADED_AT = 'loaded_at'
+
+    @property
+    def loaded_at(self):
+        """When the form was opened (an aware datetime), or None when not known."""
+        try:
+            value = datetime.fromisoformat(self.data.get(self.LOADED_AT) or '')
+        except (TypeError, ValueError):
+            return None
+        return timezone.make_aware(value) if timezone.is_naive(value) else value
+
+    def added_since_loaded(self, row):
+        """Whether `row` (a link, person or task) was added after the form was opened."""
+        loaded_at = self.loaded_at
+        return loaded_at is not None and row.created is not None and row.created > loaded_at
+
+
+class TargetFieldsMixin(LoadedAtMixin):
     """
     The event form's objects: a list of rows, each "include or exclude, one
     type of object, the objects". One picker field per type and mode in use
@@ -512,11 +557,14 @@ class TargetFieldsMixin:
         """
         Make the event's (or compliance rule's) links match the pickers: link what was added, unlink
         what was taken out, switch what moved between included and excluded.
-        Links to objects deleted since are kept (the event page shows them).
+        Links to objects deleted since are kept (the event page shows them),
+        and so are links to objects the editor may not view: the pickers
+        never showed them, so leaving them out does not mean "unlink".
         """
         if OBJECTS_SHOWN not in self.data and not self.target_names:
             # Sent without the objects section (by a script, say): leave the links be.
             return
+        editor = form_editor(self)
         wanted = {}
         for name in self.target_names:
             _label, exclude = parse_target_field(name)
@@ -530,7 +578,9 @@ class TargetFieldsMixin:
                     link.snapshot()
                     link.exclude = exclude
                     link.save()
-            elif link.object is not None:
+            elif link.object is not None and viewable(editor, link.object) and not self.added_since_loaded(link):
+                # Only what the editor could see in the pickers can be taken out; a
+                # link added by someone else after the form was opened stays.
                 link.snapshot()
                 link.delete()
         for (type_id, object_id), (obj, exclude) in wanted.items():
@@ -580,7 +630,7 @@ class PersonRowForm(forms.Form):
             self.picker = self[name]
 
 
-class PeopleFieldsMixin:
+class PeopleFieldsMixin(LoadedAtMixin):
     """
     The event form's people: rows of "role, users in it", drawn like the
     objects rows. One users picker per role in use (named by
@@ -643,7 +693,7 @@ class PeopleFieldsMixin:
             key = (person.role_id, person.user_id)
             if key in wanted:
                 wanted.discard(key)
-            else:
+            elif not self.added_since_loaded(person):
                 person.snapshot()
                 person.delete()
         for role_pk, user_pk in wanted:
@@ -828,7 +878,7 @@ class TaskRowForm(forms.Form):
         }
 
 
-class TaskFieldsMixin:
+class TaskFieldsMixin(LoadedAtMixin):
     """
     The event form's tasks: a checklist, agenda or runbook for the event.
     Each row is a title, an optional time and an optional assignee; rows
@@ -946,6 +996,9 @@ class TaskFieldsMixin:
                     setattr(task, name, value)
                 task.save()
         for task in existing.values():
+            if self.added_since_loaded(task):
+                # Added on the event page after the form was opened: not this form's to delete.
+                continue
             task.snapshot()
             task.delete()
 
@@ -1236,6 +1289,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
 
     # Marks that the objects section was sent; its rows' pickers are added in __init__().
     objects_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
+    # When the form was opened: saving refuses if someone changed the event since (save()).
+    loaded_at = forms.CharField(required=False, widget=forms.HiddenInput)
     # Marks that the people section was sent; its rows' pickers are added in __init__().
     people_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
     # Marks that the tasks section was sent; its rows' fields are added in __init__().
@@ -1315,6 +1370,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         })
 
         if instance.pk and not self.is_bound:
+            self.initial.setdefault('loaded_at', timezone.now().isoformat())
             # Show the repeat fields for the stored rule, unless the form is re-rendered with new values.
             if 'repeat' not in self.initial:
                 simple = recurrence.parse_simple(instance.rrule, instance.start)
@@ -1674,11 +1730,43 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
                 data[field] = list(data[name])
 
     def save(self, *args, **kwargs):
+        if self.instance.pk:
+            self.refuse_if_changed()
         event = super().save(*args, **kwargs)
         self.save_targets(event)
         self.save_people(event)
         self.save_tasks(event)
         return event
+
+    def refuse_if_changed(self):
+        """
+        Stop the save (AbortRequest: the view shows the message on the form)
+        when the event, its links, people, tasks or occurrences changed
+        after the form was opened: End now, Resolve, the status job or
+        another editor. Saving the old copy would quietly undo their work.
+        Runs in the view's save transaction, with the event row locked so
+        nothing changes it between this check and the save.
+        """
+        loaded_at = self.loaded_at
+        if loaded_at is None:
+            # Opened before this check existed, or sent by a script: nothing to compare.
+            return
+        from core.models import ObjectChange
+
+        event = Event.objects.select_for_update().filter(pk=self.instance.pk).first()
+        changed = event is not None and event.last_updated is not None and event.last_updated > loaded_at
+        if not changed:
+            # Links, people, tasks and occurrence changes log under the event; ticked tasks don't conflict.
+            event_type = ContentType.objects.get_for_model(Event)
+            changed = ObjectChange.objects.filter(
+                Q(changed_object_type=event_type, changed_object_id=self.instance.pk)
+                | Q(related_object_type=event_type, related_object_id=self.instance.pk),
+                time__gt=loaded_at,
+            ).exclude(changed_object_type=ContentType.objects.get_for_model(TaskCompletion)).exists()
+        if changed:
+            raise AbortRequest(_(
+                'Someone changed this event after you opened the form. Reload the page and make your changes again.'
+            ))
 
 
 class EventFilterForm(NetBoxModelFilterSetForm):
@@ -1883,7 +1971,7 @@ class OccurrenceForm(forms.Form):
             # Open with the occurrence as it is now.
             change = self.change
             start = change.start if change is not None and change.is_moved else original_start
-            end = change.end if change is not None and change.is_moved else original_start + event.duration
+            end = change.end if change is not None and change.is_moved else recurrence.occurrence_end(event, original_start)
             if event.all_day:
                 start, end = timezone.localtime(start).date(), timezone.localtime(end - timedelta(seconds=1)).date()
             else:

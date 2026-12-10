@@ -494,7 +494,7 @@ def occurrence_from(event, value):
     change = event.occurrence_changes.filter(original_start=moment, start__isnull=False).first()
     if change is not None:
         return recurrence.Occurrence(event, change.start, change.end, moment, change)
-    return recurrence.Occurrence(event, moment, moment + event.duration)
+    return recurrence.Occurrence(event, moment, recurrence.occurrence_end(event, moment))
 
 
 class EventLiveView(ConditionalLoginRequiredMixin, View):

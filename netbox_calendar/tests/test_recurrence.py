@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from .. import recurrence
 from ..models import Event, EventType, OccurrenceChange, all_day_bounds, ended_ids
@@ -54,9 +55,24 @@ class RuleTests(TestCase):
         self.assertEqual(
             recurrence.normalize('FREQ=DAILY;UNTIL=20260320', start), 'FREQ=DAILY;UNTIL=20260320T215959Z',
         )
-        for bad in ('FREQ=SECONDLY', 'FREQ=DAILY;COUNT=2;UNTIL=20260320', 'FREQ=DAILY;UNTIL=20260101', 'nonsense'):
+        too_long = ('FREQ=HOURLY;UNTIL=20360101', f'FREQ=DAILY;COUNT={recurrence.MAX_SERIES + 1}')
+        for bad in ('FREQ=SECONDLY', 'FREQ=DAILY;COUNT=2;UNTIL=20260320', 'FREQ=DAILY;UNTIL=20260101', 'nonsense',
+                    *too_long):
             with self.subTest(rule=bad), self.assertRaises(ValueError):
                 recurrence.normalize(bad, start)
+
+
+@override_settings(TIME_ZONE='Europe/Helsinki')
+class DaylightSavingTests(TestCase):
+    def test_occurrences_keep_the_clock_span_of_the_first(self):
+        # A week of whole days across the end of summer time (25 Oct 2026), every 4 weeks.
+        event = Event(start=local(2026, 10, 19), end=local(2026, 10, 26), all_day=True, rrule='FREQ=WEEKLY;INTERVAL=4')
+        second = recurrence.occurrences(event, local(2026, 11, 1), local(2026, 12, 1))[0]
+        self.assertEqual((second.start, second.end), (local(2026, 11, 16), local(2026, 11, 23)))
+        # A night shift across the change stays 22:00 to 06:00.
+        event = Event(start=local(2026, 10, 24, 22), end=local(2026, 10, 25, 6), rrule='FREQ=WEEKLY')
+        second = recurrence.occurrences(event, local(2026, 10, 26), local(2026, 11, 2))[0]
+        self.assertEqual(timezone.localtime(second.end), local(2026, 11, 1, 6))
 
 
 @override_settings(TIME_ZONE='Europe/Helsinki')

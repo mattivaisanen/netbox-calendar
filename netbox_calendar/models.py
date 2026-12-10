@@ -427,7 +427,7 @@ class Event(NetBoxModel):
     @property
     def is_endless(self):
         """Whether this is a series that repeats with no end (no UNTIL or COUNT)."""
-        return bool(self.rrule) and recurrence.latest_end(self) is None
+        return recurrence.is_endless(self.rrule)
 
     def shown_occurrence(self, now=None):
         """
@@ -447,8 +447,8 @@ class Event(NetBoxModel):
         found = self.next_occurrence(now)
         if found is None:
             # Over: the last occurrence the rule gives (moves of it are not looked up).
-            end = recurrence.latest_end(self) or self.end
-            found = recurrence.Occurrence(self, end - self.duration, end)
+            start, end = recurrence.last_occurrence(self) or (self.start, self.end)
+            found = recurrence.Occurrence(self, start, end)
         if now is None:
             self._shown_occurrence = found
         return found
@@ -695,7 +695,7 @@ class OccurrenceChange(ChangeLoggedModel):
                 self.start, self.end = all_day_bounds(self.start, self.end)
             if self.end <= self.start:
                 raise ValidationError({'end': _('The end must be after the start.')})
-            if self.start == self.original_start and self.end == self.original_start + self.event.duration:
+            if self.start == self.original_start and self.end == recurrence.occurrence_end(self.event, self.original_start):
                 raise ValidationError(_('These are the original times. Bring the occurrence back instead.'))
         if not (self.reason or '').strip():
             raise ValidationError({'reason': _('Give a reason.')})

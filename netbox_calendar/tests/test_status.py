@@ -36,6 +36,17 @@ class AutoStatusTests(TestCase):
         self.assertEqual(Event.objects.get(pk=event.pk).status, EventStatusChoices.CONFIRMED)
 
 
+    def test_job_reads_the_event_again_before_saving(self):
+        # The job's query saw a running series, but it was cancelled before the job saved it.
+        event = make_event(hours_from_now=-1, minutes=120, rrule='FREQ=DAILY')
+        stale = Event.objects.get(pk=event.pk)
+        Event.objects.filter(pk=event.pk).update(status=EventStatusChoices.CANCELLED, title='Renamed')
+        with mock.patch.object(jobs, 'series_status_changes', return_value=[(stale, EventStatusChoices.IN_PROGRESS)]):
+            self.assertEqual(jobs.update_statuses(timezone.now()), 0)
+        stored = Event.objects.get(pk=event.pk)
+        self.assertEqual((stored.status, stored.title), (EventStatusChoices.CANCELLED, 'Renamed'))
+
+
 class EndNowTests(TestCase):
     def test_end_now_ends_a_running_event(self):
         owner = make_user('owner', is_superuser=True)

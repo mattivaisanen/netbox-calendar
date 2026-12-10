@@ -164,3 +164,55 @@ class TaskTests(TestCase):
         self.client.post(url('event_task_done', self.event.pk, task.pk),
                          {'occurrence': occurrence, 'action': 'undo', 'shown': 'started'})
         self.assertTrue(TaskCompletion.objects.get(task=task).is_done)
+
+
+class StaleFormTests(TestCase):
+    """An edit form opened before someone else changed the event can't undo their work."""
+
+    def setUp(self):
+        self.admin = make_user('admin', is_superuser=True)
+        self.client.force_login(self.admin)
+        self.event = make_event(owner=self.admin, hours_from_now=2)
+
+    def post(self, loaded_at):
+        start = timezone.localtime(self.event.start).strftime('%Y-%m-%d %H:%M:%S')
+        return self.client.post(url('event_edit', self.event.pk), {
+            'title': 'New title', 'event_type': self.event.event_type.pk, 'status': 'planned', 'impact': 'none',
+            'start': start, 'event_owner': self.admin.pk, 'tasks_shown': '1', 'loaded_at': loaded_at,
+        })
+
+    def test_tasks_added_meanwhile_are_kept(self):
+        loaded_at = self.client.get(url('event_edit', self.event.pk)).context['form'].initial['loaded_at']
+        task = EventTask.objects.create(event=self.event, title='Added on the event page')
+        self.assertEqual(self.post(loaded_at).status_code, 302)
+        self.assertTrue(EventTask.objects.filter(pk=task.pk).exists())
+
+    def test_event_changed_meanwhile_is_refused(self):
+        loaded_at = self.client.get(url('event_edit', self.event.pk)).context['form'].initial['loaded_at']
+        self.event.snapshot()
+        self.event.status = 'cancelled'
+        self.event.save()
+        response = self.post(loaded_at)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Reload the page', str(response.context['form'].non_field_errors()))
+        self.assertEqual(self.event.__class__.objects.get(pk=self.event.pk).status, 'cancelled')
+
+
+class TaskOrderAPITests(TestCase):
+    def test_api_keeps_forced_order(self):
+        admin = make_user('admin', is_superuser=True)
+        self.client.force_login(admin)
+        event = make_event(owner=admin, hours_from_now=2, tasks_in_order=True)
+        first = EventTask.objects.create(event=event, title='One', position=1)
+        second = EventTask.objects.create(event=event, title='Two', position=2)
+        api = reverse('plugins-api:netbox_calendar-api:taskcompletion-list')
+        post = lambda task: self.client.post(  # noqa: E731
+            api, {'task': task.pk}, content_type='application/json', HTTP_ACCEPT='application/json',
+        )
+        self.assertEqual(post(second).status_code, 400)
+        self.assertEqual(post(first).status_code, 201)
+        self.assertEqual(post(second).status_code, 201)
+        # The first can't be taken back once the second is done.
+        done = TaskCompletion.objects.get(task=first)
+        response = self.client.delete(f'{api}{done.pk}/', HTTP_ACCEPT='application/json')
+        self.assertEqual(response.status_code, 400)

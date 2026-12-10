@@ -12,6 +12,7 @@ rule in words.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone as dt_timezone
+from itertools import islice
 
 from dateutil import rrule as du
 from django.utils import formats, timezone
@@ -21,6 +22,9 @@ from django.utils.translation import gettext as _, ngettext
 ALLOWED_FREQS = ('HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY')
 # The most occurrences ever expanded in one go, as a safety net.
 MAX_OCCURRENCES = 5000
+# The most occurrences a rule with an end (COUNT or UNTIL) may have: finding
+# its last one walks the whole series.
+MAX_SERIES = 10000
 
 WEEKDAYS = ('MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU')
 
@@ -67,6 +71,24 @@ def _rule(text, start):
     return du.rrulestr(f'RRULE:{text}', dtstart=_local(start))
 
 
+def wall_span(event):
+    """
+    How long each occurrence lasts on the clock: the local time from the
+    event's start to its end, ignoring daylight saving changes in between.
+    A 07:00-15:00 shift stays 07:00-15:00 in every week, and an all-day
+    event keeps ending at midnight, even when its first occurrence crossed
+    a change and so lasted an hour more or less in real time.
+    """
+    return _local(event.end).replace(tzinfo=None) - _local(event.start).replace(tzinfo=None)
+
+
+def occurrence_end(event, start):
+    """When the occurrence of `event` starting at `start` ends (same clock span as the first)."""
+    local = _local(start)
+    # Wall-clock arithmetic on naive local time, then back to an aware time.
+    return timezone.make_aware(local.replace(tzinfo=None) + wall_span(event), local.tzinfo)
+
+
 def _parts(text):
     """{'FREQ': 'WEEKLY', ...} of a rule."""
     parts = {}
@@ -110,6 +132,9 @@ def normalize(text, start):
         raise ValueError(_('Not a valid recurrence rule: {error}').format(error=error))
     if rule.after(_local(start), inc=True) is None:
         raise ValueError(_('This rule never happens after the start.'))
+    if ('COUNT' in parts or 'UNTIL' in parts) and next(islice(rule, MAX_SERIES, None), None) is not None:
+        raise ValueError(_('The rule has more than {count} occurrences. Repeat less often, end it sooner, '
+                           'or leave out the end.').format(count=MAX_SERIES))
     return text
 
 
@@ -150,7 +175,6 @@ def occurrences(event, after, before, limit=None):
     Skipped ones are left out and moved ones are at their new time. At most
     `limit` (and never more than MAX_OCCURRENCES).
     """
-    duration = event.end - event.start
     if not event.rrule:
         if event.start < before and event.end > after:
             return [Occurrence(event, event.start, event.end)]
@@ -163,13 +187,17 @@ def occurrences(event, after, before, limit=None):
     found = []
     limit = min(limit or MAX_OCCURRENCES, MAX_OCCURRENCES)
     # An occurrence overlaps when it starts before `before` and ends after `after`.
-    for count, start in enumerate(rule.xafter(_local(after - duration), inc=False)):
+    # Look back an hour more than the span: a daylight saving change can make one that long.
+    look_back = wall_span(event) + timedelta(hours=1)
+    for count, start in enumerate(rule.xafter(_local(after - look_back), inc=False)):
         if start >= before or len(found) >= limit or count >= MAX_OCCURRENCES:
             break
         if start in changed:
             # Skipped, or moved: a moved one is added below at its new time.
             continue
-        found.append(Occurrence(event, start, start + duration))
+        end = occurrence_end(event, start)
+        if end > after:
+            found.append(Occurrence(event, start, end))
     for change in changed.values():
         if change.is_moved and change.start < before and change.end > after \
                 and is_occurrence(event, change.original_start):
@@ -298,18 +326,42 @@ def describe(text, start):
     return words
 
 
+def is_endless(text):
+    """Whether rule `text` repeats forever (no COUNT or UNTIL). Reads the rule, expands nothing."""
+    parts = _parts(text)
+    return bool(text) and 'COUNT' not in parts and 'UNTIL' not in parts
+
+
+def last_occurrence(event):
+    """
+    (start, end) of the last occurrence the rule gives, or None for a
+    series without an end. Finding it walks the whole series, so the
+    answer is kept on the event (for its rule and times) for the rest of
+    the request. Moves of the last occurrence are not looked up.
+    """
+    if not event.rrule:
+        return event.start, event.end
+    if is_endless(event.rrule):
+        return None
+    key = (event.rrule, event.start, event.end)
+    cached = getattr(event, '_last_occurrence', None)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    last = None
+    try:
+        for last in _rule(event.rrule, event.start):
+            pass
+    except (ValueError, TypeError):
+        last = None
+    found = (last, occurrence_end(event, last)) if last is not None else (event.start, event.end)
+    event._last_occurrence = (key, found)
+    return found
+
+
 def latest_end(event):
     """When the last occurrence ends, or None for a series without an end."""
-    if not event.rrule:
-        return event.end
-    parts = _parts(event.rrule)
-    if 'COUNT' not in parts and 'UNTIL' not in parts:
-        return None
-    try:
-        starts = list(_rule(event.rrule, event.start))[-1:]
-    except (ValueError, TypeError):
-        return event.end
-    return (starts[0] + (event.end - event.start)) if starts else event.end
+    found = last_occurrence(event)
+    return found[1] if found else None
 
 
 def window(days_before=0, days_after=0, now=None):
