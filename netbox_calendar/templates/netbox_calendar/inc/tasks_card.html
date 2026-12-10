@@ -86,8 +86,8 @@ back once a later one was started.
             {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
           </td>
           {# Right column, on the same line: who did it and when (done), who is on it (in progress), else the assignee. #}
-          {# Wraps between who and when on a narrow card, so the titles keep their room. #}
-          <td class="text-secondary small text-end">
+          {# One line; on a narrow card it breaks between who and when, so the titles keep their room. #}
+          <td class="text-secondary small text-end nbcal-task-meta">
             {% if row.done %}
               <span title="{% if row.task.assignee %}{% trans 'Assigned to' %} {{ row.task.assignee.get_full_name|default:row.task.assignee.username }}{% endif %}">
                 <i class="mdi mdi-check text-green"></i>
@@ -115,4 +115,7 @@ back once a later one was started.
 .nbcal-task-waiting { opacity: .5; }
 /* Start and Done: labelled, the same width whatever their state, so rows don't shift. */
 .nbcal-task-btn { min-width: 6rem; }
+#nbcal_tasks { container-type: inline-size; }
+.nbcal-task-meta { white-space: nowrap; }
+@container (max-width: 760px) { .nbcal-task-meta { white-space: normal; } }
 </style>
