@@ -2,7 +2,8 @@
 {% comment %}
 The event page's Tasks card: the checklist for the occurrence the page
 shows. Ticking a box posts to event_task_done and the card is redrawn in
-place. For a repeating event each occurrence has its own ticks.
+place. For a repeating event each occurrence has its own ticks. A
+numbered list (Event.task_list) shows each task's number.
 {% endcomment %}
 <div class="card" id="nbcal_tasks">
   <h2 class="card-header d-flex justify-content-between align-items-center">
@@ -50,6 +51,7 @@ place. For a repeating event each occurrence has its own ticks.
                title="{% if row.done %}{% trans 'Done' %}{% else %}{% trans 'Not done' %}{% endif %}"></i>
           {% endif %}
         </td>
+        {% if tasks_numbered %}<td class="text-nowrap text-secondary" style="width: 1px;">{{ forloop.counter }}.</td>{% endif %}
         <td class="text-nowrap" title="{{ row.task.offset_text }}">
           {# Always 24-hour times. #}
           {% if row.due_shown == 'time' %}{{ row.due|time:"H:i" }}
@@ -58,7 +60,11 @@ place. For a repeating event each occurrence has its own ticks.
           {% if row.outside %}<i class="mdi mdi-alert text-warning" title="{% trans 'Outside the event' %}"></i>{% endif %}
         </td>
         <td class="w-100 nbcal-wrap">
-          {% if row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
+          {% if row.task.object %}
+            {# Made for an affected object: the title links to it. #}
+            {% if row.done %}<s><a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a></s>
+            {% else %}<a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a>{% endif %}
+          {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
           {% if row.done %}
             <div class="small">
               {% if row.done.done_by %}

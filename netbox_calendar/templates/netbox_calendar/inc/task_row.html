@@ -4,6 +4,7 @@
 One row of the event form's tasks: arrows to move it, the task, its time
 (a date and time picker, flagged when outside the event), its assignee, and a
 remove button. Fields are named task__<key>__<part> (forms.task_field()).
+A row made for an affected object keeps it in a hidden field and links to it.
 {% endcomment %}
 <div class="calendar-target-row calendar-task-row">
   <div class="calendar-task-move">
@@ -15,7 +16,18 @@ remove button. Fields are named task__<key>__<part> (forms.task_field()).
     </button>
   </div>
   <div class="calendar-task-title">
-    {{ row.title }}
+    {{ row.object }}
+    {% if row.linked %}
+      {# Made for an affected object: a link to it in front of the title. #}
+      <div class="input-group">
+        <a href="{{ row.linked.get_absolute_url }}" class="input-group-text" target="_blank" title="{{ row.linked }}">
+          <i class="mdi mdi-link-variant"></i>
+        </a>
+        {{ row.title }}
+      </div>
+    {% else %}
+      {{ row.title }}
+    {% endif %}
     {% for error in row.title.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
   </div>
   <div class="calendar-task-at">

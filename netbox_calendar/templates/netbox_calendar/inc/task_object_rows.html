@@ -1,0 +1,16 @@
+{% load i18n %}
+{% comment %}
+The rows added by the tasks section's "Add for each affected object"
+(EventTaskObjectRowsView), and a note in the footer saying how many.
+{% endcomment %}
+{% for row in rows %}
+  {% include 'netbox_calendar/inc/task_row.html' %}
+{% endfor %}
+<span id="calendar_task_note" class="form-text m-0 flex-grow-1" hx-swap-oob="true">
+  {% if rows %}
+    {% blocktrans count counter=rows|length %}Added {{ counter }} task.{% plural %}Added {{ counter }} tasks.{% endblocktrans %}
+    {% if more %}{% blocktrans %}Press again for {{ more }} more.{% endblocktrans %}{% endif %}
+  {% else %}
+    {% trans "No affected objects without a task." %}
+  {% endif %}
+</span>

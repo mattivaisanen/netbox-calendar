@@ -32,7 +32,7 @@ from . import agenda, compliance, filtersets, forms, ical, integrations, plugin_
 from .lookup import (
     DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, visible,
 )
-from .choices import ComplianceStatusChoices
+from .choices import ComplianceStatusChoices, TaskListChoices
 from .models import (
     CalendarConnection, ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
     TaskCompletion, ended_ids, moment_text, occurrence_key,
@@ -343,7 +343,7 @@ def task_context(request, event, occurrence, editor=None):
     Times are 24-hour, whatever NetBox's TIME_FORMAT says.
     """
     editor = can_edit(request.user, event) if editor is None else editor
-    tasks = list(event.tasks.select_related('assignee'))
+    tasks = list(event.tasks.select_related('assignee').prefetch_related('object'))
     done = {
         completion.task_id: completion
         for completion in TaskCompletion.objects.filter(
@@ -372,6 +372,7 @@ def task_context(request, event, occurrence, editor=None):
         })
     return {
         'tasks': rows,
+        'tasks_numbered': event.task_list == TaskListChoices.ORDERED,
         'tasks_done': len(done),
         'tasks_outside': sum(1 for row in rows if row['outside']),
         'task_occurrence': occurrence,
@@ -550,6 +551,82 @@ class EventTaskRowView(ConditionalLoginRequiredMixin, View):
         return render(request, 'netbox_calendar/inc/task_row.html', {'row': form.row})
 
 
+def form_targets(request):
+    """
+    The event form's objects rows and filter as sent in the address (HTMX
+    with hx-include="#form_fields"): an unsaved Event with the filter as
+    typed, and its Targets, so the rule reads as it would on save.
+    """
+    types = {forms.type_label(content_type): content_type for content_type in forms.linkable_types()}
+    objects = []
+    for key in request.GET:
+        parsed = forms.parse_target_field(key)
+        if not parsed or parsed[0] not in types:
+            continue
+        label, exclude = parsed
+        pks = [pk for pk in request.GET.getlist(key) if pk.isdigit()]
+        model = types[label].model_class()
+        objects += [(obj, exclude) for obj in model.objects.restrict(request.user, 'view').filter(pk__in=pks)]
+    event = Event()
+    filter_type = request.GET.get('filter_object_type')
+    if filter_type and filter_type.isdigit() and ContentType.objects.filter(pk=filter_type).exists():
+        event.filter_object_type_id = int(filter_type)
+        event.filter_query = request.GET.get('filter_query', '')
+    return event, Targets(event, objects)
+
+
+class EventTaskObjectRowsView(ConditionalLoginRequiredMixin, View):
+    """
+    The event form's "Add for each affected object" (HTMX): one new task
+    row per object the form's objects rows affect (devices, VMs, other
+    objects, then things not in NetBox), titled after it and linked to it.
+    Objects that already have a row are skipped, so pressing it again only
+    adds what is new. A note in the footer says how many were added.
+    """
+    LIMIT = 200
+
+    def get(self, request):
+        if not request.user.has_perm('netbox_calendar.view_event'):
+            raise PermissionDenied
+        event, targets = form_targets(request)
+        objects = list(affected_devices(event, targets).restrict(request.user, 'view').order_by('name'))
+        objects += affected_vms(event, targets).restrict(request.user, 'view').order_by('name')
+        objects += [obj for obj in targets.picked if not isinstance(obj, (Device, VirtualMachine))]
+        if event.filter_object_type_id and not targets.filter_is_criterion and targets.filtered is not None:
+            objects += targets.filtered.restrict(request.user, 'view')
+        names = forms.split_names(request.GET.get('other_affected', ''))
+
+        # What the rows sent already cover: linked objects, and titles for names.
+        have_objects, have_titles = set(), set()
+        for key in request.GET:
+            parsed = forms.parse_task_field(key)
+            if parsed and parsed[1] == 'object':
+                have_objects.add(request.GET[key])
+            elif parsed and parsed[1] == 'title':
+                have_titles.add(request.GET[key].strip())
+
+        event_pk = request.GET.get('event', '')
+        saved = Event.objects.restrict(request.user, 'view').filter(pk=event_pk).first() if event_pk.isdigit() \
+            else None
+        assignees = forms.assignee_choices(saved, request.user) if request.user.has_perm('users.view_user') else None
+        rows = []
+        for obj in objects:
+            if forms.task_object_value(obj) not in have_objects:
+                have_objects.add(forms.task_object_value(obj))
+                rows.append(forms.TaskRowForm(
+                    key=f'n{secrets.randbelow(10 ** 9)}', assignees=assignees, obj=obj,
+                ).row)
+        for name in names:
+            if name not in have_titles:
+                have_titles.add(name)
+                rows.append(forms.TaskRowForm(
+                    key=f'n{secrets.randbelow(10 ** 9)}', assignees=assignees, title=name,
+                ).row)
+        return render(request, 'netbox_calendar/inc/task_object_rows.html', {
+            'rows': rows[:self.LIMIT], 'more': max(len(rows) - self.LIMIT, 0),
+        })
+
+
 class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
     """
     The event form's Result (HTMX): reads the objects rows and the filter
@@ -562,24 +639,7 @@ class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
     def get(self, request):
         if not request.user.has_perm('netbox_calendar.view_event'):
             raise PermissionDenied
-        types = {forms.type_label(content_type): content_type for content_type in forms.linkable_types()}
-        objects = []
-        for key in request.GET:
-            parsed = forms.parse_target_field(key)
-            if not parsed or parsed[0] not in types:
-                continue
-            label, exclude = parsed
-            pks = [pk for pk in request.GET.getlist(key) if pk.isdigit()]
-            model = types[label].model_class()
-            objects += [(obj, exclude) for obj in model.objects.restrict(request.user, 'view').filter(pk__in=pks)]
-
-        # An event not saved, with the filter as typed, so the rule reads as on save.
-        event = Event()
-        filter_type = request.GET.get('filter_object_type')
-        if filter_type and filter_type.isdigit() and ContentType.objects.filter(pk=filter_type).exists():
-            event.filter_object_type_id = int(filter_type)
-            event.filter_query = request.GET.get('filter_query', '')
-        targets = Targets(event, objects)
+        event, targets = form_targets(request)
 
         # The rule as lines (HTML): what is in, then what is left out.
         included = []

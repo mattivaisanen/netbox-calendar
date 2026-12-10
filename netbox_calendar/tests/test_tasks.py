@@ -8,7 +8,7 @@ from django.utils import timezone
 from .. import forms
 from ..forms import parse_task_time
 from ..models import EventTask, TaskCompletion
-from .utils import grant, make_event, make_user
+from .utils import grant, make_device, make_event, make_user
 
 
 def url(name, *args):
@@ -36,7 +36,7 @@ class TaskTests(TestCase):
         self.client.force_login(self.admin)
         self.event = make_event(owner=self.admin, hours_from_now=2, rrule='FREQ=WEEKLY')
 
-    def post_form(self, rows):
+    def post_form(self, rows, **extra):
         """Save the event form with task rows given as (key, title, time, assignee pk or '')."""
         data = {
             'title': self.event.title, 'event_type': self.event.event_type.pk, 'status': 'planned',
@@ -45,6 +45,7 @@ class TaskTests(TestCase):
         }
         for key, title, at, assignee in rows:
             data.update({f'task__{key}__title': title, f'task__{key}__at': at, f'task__{key}__assignee': assignee})
+        data.update(extra)
         return self.client.post(url('event_edit', self.event.pk), data)
 
     def test_form_adds_orders_changes_and_removes_tasks(self):
@@ -75,6 +76,24 @@ class TaskTests(TestCase):
         response = self.post_form([('n1', 'Announce', 'soon', '')])
         self.assertEqual(response.status_code, 200)
         self.assertIn('task__n1__at', response.context['form'].errors)
+
+    def test_rows_for_affected_objects_link_and_are_not_repeated(self):
+        device = make_device()
+        params = {'include__dcim__device': [device.pk], 'other_affected': 'Cooling unit'}
+        rows = self.client.get(url('event_task_object_rows'), params).context['rows']
+        self.assertEqual([(row['title'].value(), row['linked']) for row in rows],
+                         [(device.name, device), ('Cooling unit', None)])
+        # Rows already in the form are skipped.
+        params.update({'task__n1__object': rows[0]['object'].value(), 'task__n2__title': 'Cooling unit'})
+        self.assertEqual(self.client.get(url('event_task_object_rows'), params).context['rows'], [])
+
+        # Saving keeps the link, and the list style.
+        response = self.post_form([('n1', device.name, '', '')], task__n1__object=rows[0]['object'].value(),
+                                  task_list='ordered')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.event.tasks.get().object, device)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.task_list, 'ordered')
 
     def test_ticks_are_per_occurrence_and_by_editor_or_assignee(self):
         helper, other = make_user('helper'), make_user('other')

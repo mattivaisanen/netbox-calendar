@@ -84,3 +84,14 @@ class ComplianceStatusChoices(ChoiceSet):
 
     #: Statuses that are told about (once per object, when it gets there).
     NOTIFY = (MISSING, DUE)
+
+
+class TaskListChoices(ChoiceSet):
+    """How an event's tasks are listed (Event.task_list): numbered steps or a plain list."""
+    UNORDERED = 'unordered'
+    ORDERED = 'ordered'
+
+    CHOICES = (
+        (UNORDERED, _('Bullets')),
+        (ORDERED, _('Numbered')),
+    )

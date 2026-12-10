@@ -4,6 +4,8 @@ The event form's tasks (TaskFieldsMixin): rows of "task, time, assignee"
 with an Add button, drawn like the objects and people rows (the rows reuse
 their classes and CSS from inc/targets.html). Rows are listed in the order
 they are saved in; the arrows move a row, the bin button removes it.
+The footer adds a row, or a row per affected object, and picks whether
+the list is numbered or bullets (Event.task_list).
 {% endcomment %}
 <div class="field-group mb-5" id="task_fields">
   <div class="row">
@@ -18,13 +20,20 @@ they are saved in; the arrows move a row, the bin button removes it.
               {% include 'netbox_calendar/inc/task_row.html' %}
             {% endfor %}
           </div>
-          <div class="card-footer d-flex align-items-center gap-3">
+          <div class="card-footer d-flex flex-wrap align-items-center gap-2">
             <button type="button" class="btn btn-primary"
                     hx-get="{% url 'plugins:netbox_calendar:event_task_row' %}{% if form.instance.pk %}?event={{ form.instance.pk }}{% endif %}"
                     hx-target="#calendar_task_rows" hx-swap="beforeend">
               <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
             </button>
-            <span class="form-text m-0">{% trans "Time is optional. Tasks move with the event; times outside it are flagged." %}</span>
+            {# One row per affected object, read from the objects rows as they are now. #}
+            <button type="button" class="btn btn-outline-primary"
+                    hx-get="{% url 'plugins:netbox_calendar:event_task_object_rows' %}{% if form.instance.pk %}?event={{ form.instance.pk }}{% endif %}"
+                    hx-include="#form_fields" hx-target="#calendar_task_rows" hx-swap="beforeend">
+              <i class="mdi mdi-format-list-checks"></i> {% trans "Add for each affected object" %}
+            </button>
+            <span id="calendar_task_note" class="form-text m-0 flex-grow-1">{% trans "Time is optional. Tasks move with the event." %}</span>
+            <div class="calendar-task-list">{{ form.task_list }}</div>
           </div>
         </div>
       </div>
@@ -32,6 +41,8 @@ they are saved in; the arrows move a row, the bin button removes it.
   </div>
 </div>
 <style>
+/* The list style menu: as tall as the buttons beside it. */
+.calendar-task-list { width: 9rem; }
 /* A task row: arrows, title, time, assignee, bin. Narrow pages put the time and assignee on a second line. */
 .calendar-target-row.calendar-task-row {
   grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
