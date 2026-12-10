@@ -95,11 +95,11 @@ class TaskTests(TestCase):
         self.event.refresh_from_db()
         self.assertEqual(self.event.task_list, 'ordered')
 
-        # Forced order: only the next open task can be ticked, only the last done one unticked.
+        # Forced order: tasks after an open one wait; a done one is locked once a later one moved on.
         from ..views import task_order_blocked
         self.event.tasks_in_order = True
         tasks = [EventTask(pk=pk) for pk in (1, 2, 3, 4)]
-        self.assertEqual(task_order_blocked(self.event, tasks, done={1, 2}), {1, 4})
+        self.assertEqual(task_order_blocked(self.event, tasks, done={1, 2}, active={1, 2, 3}), ({4}, {1, 2}))
 
     def test_ticks_are_per_occurrence_and_by_editor_or_assignee(self):
         helper, other = make_user('helper'), make_user('other')
@@ -126,6 +126,17 @@ class TaskTests(TestCase):
         self.client.post(url('event_task_done', self.event.pk, task.pk),
                          {'occurrence': second.isoformat(), 'done': '1'})
         self.assertEqual(TaskCompletion.objects.count(), 2)
+
+        # Started, then done, then taken back to in progress.
+        self.client.force_login(self.admin)
+        task_two = EventTask.objects.create(event=self.event, title='Upgrade')
+        for action in ('start', 'done', 'undo'):
+            self.client.post(url('event_task_done', self.event.pk, task_two.pk),
+                             {'occurrence': first.isoformat(), 'action': action})
+        progress = TaskCompletion.objects.get(task=task_two)
+        self.assertEqual((progress.started_by, progress.is_done), (self.admin, False))
+        progress.delete()
+        self.client.force_login(helper)
 
         # Unticking removes it; a time that is no occurrence is not found.
         self.client.post(url('event_task_done', self.event.pk, task.pk), {'occurrence': second.isoformat()})

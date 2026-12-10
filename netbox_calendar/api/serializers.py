@@ -185,14 +185,18 @@ class TaskCompletionSerializer(ChangeLogMessageSerializer, ValidatedModelSeriali
     """
     A task ticked off. For a repeating event `occurrence` is the original
     start of the occurrence it was done for; for a one-off event it is
-    empty. `done_by` is whoever creates it.
+    empty. `done_by` is whoever creates it. A task started on the event
+    page but not done yet has `started_by`/`started_at` and no `done_at`.
     """
     task = EventTaskSerializer(nested=True)
+    started_by = UserSerializer(nested=True, read_only=True)
     done_by = UserSerializer(nested=True, read_only=True)
 
     class Meta:
         model = TaskCompletion
-        fields = ('id', 'url', 'display', 'task', 'occurrence', 'done_by', 'created', 'last_updated')
+        fields = ('id', 'url', 'display', 'task', 'occurrence', 'started_by', 'started_at', 'done_by', 'done_at',
+                  'created', 'last_updated')
+        read_only_fields = ('started_at', 'done_at')
         brief_fields = ('id', 'url', 'display', 'task', 'occurrence')
 
     def validate(self, data):

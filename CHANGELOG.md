@@ -8,6 +8,11 @@
   **Force order**: tasks are ticked off only in their listed order, and
   those waiting are grayed out.
 
+- Event page Tasks card: the tick box is replaced by two buttons,
+  **Start** (in progress, shown with who started it and when) and
+  **Done**. Who did a task and when now shows on the same line as the
+  title.
+
 - Event page: an ongoing event's button by its end time is **Resolve
   now** (its end was not known), not **End now**, which is for events
   that finish before their planned end. The button no longer pushes the

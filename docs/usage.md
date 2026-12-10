@@ -282,8 +282,9 @@ ones.
 The buttons in the footer set the list style: **Ordered** (numbered steps,
 in the form and on the event page) or **Any order**. On an
 ordered list, **Force order** makes the tasks a strict sequence: on the
-event page only the next open task can be ticked, and only the last one
-done can be unticked. Tasks still waiting are grayed out.
+event page a task can't be started or done until the ones before it are
+done, and a done task can't be taken back once a later one was started.
+Tasks still waiting are grayed out.
 
 Times are kept relative to the start, so they move with the event and fit
 every occurrence of a repeating event. A time before the start or after
@@ -293,10 +294,12 @@ Assigning a task notifies the assignee (see
 [Notifications](notifications.md)).
 
 The **Tasks** card on the event page lists the tasks with their time and
-assignee, and a tick box for each. Ticking keeps who did it and when, and
-shows in the event's change log. People who may edit the event can tick
-any task; the assignee of a task can tick that task even without edit
-rights. **Edit Tasks** opens the event form at the tasks.
+assignee, and two buttons for each: the wrench marks it **in progress**
+(the row shows who started it and when) and the check marks it **done**
+(the title is struck through and the row shows who did it and when).
+Pressing a lit button takes that step back. Each step shows in the
+event's change log. People who may edit the event can work on any task;
+the assignee of a task can work on that task even without edit rights. **Edit Tasks** opens the event form at the tasks.
 
 **Repeating events:** every occurrence has its own ticks. The card shows
 the occurrence the **When** card shows (the one running now or next), so
