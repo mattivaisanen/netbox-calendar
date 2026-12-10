@@ -3,7 +3,7 @@
 The event form's tasks (TaskFieldsMixin): rows of "task, time, assignee"
 with an Add button, drawn like the objects and people rows (the rows reuse
 their classes and CSS from inc/targets.html). Rows are listed in the order
-they are saved in; the arrows move a row, the bin button removes it.
+they are saved in; drag a row by its handle to move it, the bin button removes it.
 The footer adds a row, or a row per affected object, and picks whether
 the list is numbered or bullets (Event.task_list), and whether tasks must
 be ticked off in order (Event.tasks_in_order).
@@ -58,14 +58,14 @@ be ticked off in order (Event.tasks_in_order).
   grid-template-areas: "move title remove" "move at at" "move assignee assignee";
 }
 .calendar-task-move { grid-area: move; display: flex; align-items: center; gap: .5rem; }
-.calendar-task-arrows { display: flex; flex-direction: column; gap: .25rem; width: 2.5rem; }
+.calendar-task-handle { width: 2.5rem; height: 2.5rem; padding: 0; cursor: grab; }
+.calendar-task-row.calendar-dragging { opacity: .4; }
 /* Row numbers for an ordered list, counted in the order shown. */
 #calendar_task_rows { counter-reset: nbcal-task; }
 .calendar-task-row { counter-increment: nbcal-task; }
 .calendar-task-num { display: none; min-width: 1.75rem; text-align: end; }
 .nbcal-ordered .calendar-task-num { display: block; }
 .nbcal-ordered .calendar-task-num::before { content: counter(nbcal-task) "."; }
-.calendar-task-move .btn { height: 1.125rem; padding: 0; line-height: 1; }
 .calendar-task-title { grid-area: title; }
 .calendar-task-at { grid-area: at; }
 .calendar-task-assignee { grid-area: assignee; }
@@ -91,18 +91,53 @@ be ticked off in order (Event.tasks_in_order).
       if (force.disabled) { force.checked = false; }
     });
   })();
-  // Move a task row up or down on its arrow buttons; the order sent is the order saved.
+  // Reorder task rows by dragging their handle (native drag and drop), or
+  // with Alt+Up / Alt+Down on the handle. The order sent is the order saved.
   if (!window.calendarTaskRows) {
     window.calendarTaskRows = true;
-    document.addEventListener('click', function (event) {
-      const button = event.target.closest('[data-calendar-move-row]');
-      if (!button) { return; }
-      const row = button.closest('.calendar-task-row');
-      if (button.dataset.calendarMoveRow === 'up' && row.previousElementSibling) {
+    let dragged = null;
+    // Only the handle starts a drag, so text in the fields can still be selected.
+    document.addEventListener('pointerdown', function (event) {
+      const row = event.target.closest('.calendar-task-row');
+      if (row) { row.draggable = Boolean(event.target.closest('[data-calendar-drag-handle]')); }
+    });
+    document.addEventListener('dragstart', function (event) {
+      const row = event.target.closest && event.target.closest('.calendar-task-row');
+      if (!row || !row.draggable) { return; }
+      dragged = row;
+      row.classList.add('calendar-dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', '');
+    });
+    // While dragging, the row goes above or below the row under the pointer.
+    document.addEventListener('dragover', function (event) {
+      if (!dragged) { return; }
+      const over = event.target.closest && event.target.closest('.calendar-task-row');
+      if (!over || over === dragged || over.parentNode !== dragged.parentNode) { return; }
+      event.preventDefault();
+      const box = over.getBoundingClientRect();
+      over.parentNode.insertBefore(dragged, event.clientY < box.top + box.height / 2 ? over : over.nextSibling);
+    });
+    document.addEventListener('drop', function (event) {
+      if (dragged) { event.preventDefault(); }
+    });
+    document.addEventListener('dragend', function () {
+      if (!dragged) { return; }
+      dragged.classList.remove('calendar-dragging');
+      dragged.draggable = false;
+      dragged = null;
+    });
+    document.addEventListener('keydown', function (event) {
+      const handle = event.target.closest && event.target.closest('[data-calendar-drag-handle]');
+      if (!handle || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) { return; }
+      event.preventDefault();
+      const row = handle.closest('.calendar-task-row');
+      if (event.key === 'ArrowUp' && row.previousElementSibling) {
         row.parentNode.insertBefore(row, row.previousElementSibling);
-      } else if (button.dataset.calendarMoveRow === 'down' && row.nextElementSibling) {
+      } else if (event.key === 'ArrowDown' && row.nextElementSibling) {
         row.parentNode.insertBefore(row.nextElementSibling, row);
       }
+      handle.focus();
     });
   }
 </script>
