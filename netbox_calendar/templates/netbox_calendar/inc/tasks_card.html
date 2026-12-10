@@ -40,7 +40,8 @@ back once a later one was started.
       {% for row in tasks %}
         {# A row waiting for an earlier task (forced order) is grayed out whole. #}
         <tr class="{% if row.done %}text-secondary{% endif %}{% if row.waiting and not row.done %} nbcal-task-waiting{% endif %}">
-          <td class="text-nowrap" style="width: 1px;">
+          {# As wide as the label column of the cards above, so numbers and titles start where their values do. #}
+          <td class="text-nowrap nbcal-task-act">
             {% if row.can_tick %}
               {# Two labelled buttons: Start (lit as Working) and Done. Pressing a lit one takes that step back. #}
               <form method="post" action="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
@@ -113,8 +114,9 @@ back once a later one was started.
 </div>
 <style>
 .nbcal-task-waiting { opacity: .5; }
-/* Start and Done: labelled, the same width whatever their state, so rows don't shift. */
-.nbcal-task-btn { min-width: 6rem; }
+/* Start and Done: compact, and the same width whatever their state, so rows don't shift. */
+.nbcal-task-btn { --tblr-btn-padding-x: .375rem; --tblr-btn-padding-y: .125rem; min-width: 4.75rem; }
+.nbcal-task-act { width: 25%; }
 #nbcal_tasks { container-type: inline-size; }
 .nbcal-task-meta { white-space: nowrap; }
 @container (max-width: 760px) { .nbcal-task-meta { white-space: normal; } }
