@@ -41,6 +41,15 @@
    * A fixed layout keeps that width whatever the values hold; an action
    * column (.nbcal-act) keeps the room its buttons need.
    */
+  /*
+   * Every card's content starts and ends on the header's inset (.75rem):
+   * table edge cells, card bodies, footers and NetBox's table paginator.
+   */
+  .nbcal-page .card table tr > :first-child { padding-left: .75rem; }
+  .nbcal-page .card table tr > :last-child { padding-right: .75rem; }
+  .nbcal-page .card .htmx-container > .p-2 { padding-inline: .75rem !important; }
+  /* Affected tables: the Name column is as wide as the label column above, so Site starts on the value line. */
+  .nbcal-objects table tr > :first-child { width: 25%; }
   .nbcal-attrs { table-layout: fixed; }
   .nbcal-attrs th[scope="row"] { width: 25%; }
   .nbcal-attrs td { overflow-wrap: break-word; }
@@ -77,7 +86,7 @@
     {% endif %}
   </div>
 {% endfor %}
-<div class="row mb-3">
+<div class="row mb-3 nbcal-page">
   <div class="col col-md-6">
     <div class="card">
       <h2 class="card-header">{% trans "Event" %}</h2>
