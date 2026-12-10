@@ -1,0 +1,9 @@
+{% comment %}
+Keeps the event page's Tasks and Journal cards current: asks EventLiveView
+every live_seconds whether they changed, only while the tab is shown, and
+at once when the tab is shown again. Unchanged: a 204, and nothing happens.
+{% endcomment %}
+<div id="nbcal_live" class="d-none"
+     hx-get="{% url 'plugins:netbox_calendar:event_live' pk=object.pk %}?occurrence={{ task_occurrence.original_start.isoformat|urlencode }}&amp;v={{ live_token }}"
+     hx-trigger="every {{ live_seconds }}s [document.visibilityState === 'visible'], visibilitychange[document.visibilityState === 'visible'] from:document"
+     hx-swap="outerHTML"></div>

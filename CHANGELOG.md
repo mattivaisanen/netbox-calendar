@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3 (2026-12-11)
+
+- Event page: the **Tasks** and **Journal** cards update live. An open
+  page checks every ten seconds for task progress and journal entries
+  added by others and redraws those cards, so everyone sees the same
+  state without reloading. Text being typed in the journal form stays.
+  Background tabs pause and catch up when shown. The *Live refresh*
+  setting (General tab) sets the interval or turns it off.
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

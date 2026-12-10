@@ -8,7 +8,7 @@ each task's number. With the order forced (Event.tasks_in_order) a task
 waits until the ones before it are done, and a done task can't be taken
 back once a later one was started.
 {% endcomment %}
-<div class="card" id="nbcal_tasks">
+<div class="card" id="nbcal_tasks"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
   <h2 class="card-header">
     {% trans "Tasks" %}{% if tasks %}<span class="badge text-bg-{% if tasks_done == tasks|length %}green{% else %}secondary{% endif %} nbcal-count ms-2">{{ tasks_done }}/{{ tasks|length }}</span>{% endif %}
     {% if can_edit %}
@@ -129,23 +129,3 @@ back once a later one was started.
     <div class="card-body text-muted">{% trans "None" %}</div>
   {% endif %}
 </div>
-<style>
-.nbcal-task-waiting { opacity: .5; }
-.nbcal-tasks { table-layout: fixed; }
-.nbcal-task-act { width: 25%; }
-.nbcal-task-num { width: 2.75rem; }
-.nbcal-task-time { width: 8rem; }
-/*
- * Start and Done: compact (20px, the height of a text line, so task rows are
- * as tall as the attribute rows above) and the same width whatever their
- * state. On a narrow card they show only their icons so they fit the 25%.
- */
-.nbcal-task-btn { --tblr-btn-padding-x: .375rem; --tblr-btn-padding-y: 1px; --tblr-btn-line-height: 1rem; min-width: 4.75rem; }
-.nbcal-task-btn .nbcal-btn-label { margin-left: .25rem; }
-#nbcal_tasks { container-type: inline-size; }
-@container (max-width: 680px) {
-  .nbcal-task-btn { min-width: 0; }
-  .nbcal-task-btn .nbcal-btn-label { display: none; }
-  .nbcal-task-meta .nbcal-meta-text { display: none; }
-}
-</style>

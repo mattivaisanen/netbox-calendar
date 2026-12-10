@@ -19,6 +19,7 @@ setting except `reminder_grace_minutes`, `outlook_client_secret`,
 | `scope_rollup` | `True` | Events on a site, region, location, rack, cluster, device role, device type, platform or tenant also concern its devices and VMs. |
 | `change_requests` | `True` | Show netbox-change-approval's scheduled change requests on the month view and timeline, when that plugin is installed. |
 | `auto_status` | `True` | Events move to *In progress* at their start and *Done* at their end; a series is *In progress* while an occurrence runs. |
+| `live_refresh` | `10` | Seconds between an open event page's checks for task and journal changes: `5`, `10`, `30` or `60`; `0` turns live updates off. A check with nothing new is one small query. See [usage.md](usage.md#live-updates). |
 | `first_weekday` | `0` | First column of the month view and first day in date pickers: `0` Monday ... `6` Sunday. |
 | `netbox_url` | `''` | NetBox's address as users reach it, such as `https://netbox.corp.internal`. Gives full links in notices, e-mails and the iCal feed. Empty: links are paths only, and feed addresses use the address of the browser that opened the feed page. |
 | `message` | see [notifications.md](notifications.md#the-message) | Jinja2 template of the notice text: `{{ data.message }}` for webhooks. |

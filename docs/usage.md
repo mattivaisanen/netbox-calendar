@@ -335,6 +335,16 @@ notification** next to **Add Entry** to add a note without telling
 anyone. Entries added on the Journal tab or through the REST API always
 notify.
 
+### Live updates
+
+An open event page keeps its **Tasks** and **Journal** cards current:
+every ten seconds (the *Live refresh* setting) it asks NetBox whether a
+task, a task's progress or a journal entry changed, and redraws those two
+cards when one did. Everyone with the page open sees a task started or
+done, or a new entry, without reloading. Text being typed in the journal
+form stays. A tab in the background does not ask; it catches up as soon
+as it is shown again.
+
 The event's **Comments** field is a fixed description, set in the edit
 form and sent as the event text in calendar feeds. Its panel shows only
 when it has text.

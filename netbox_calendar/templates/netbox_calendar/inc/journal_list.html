@@ -1,0 +1,36 @@
+{% load i18n %}
+{% load helpers %}
+{% comment %}
+The event page's Journal card without its form: the header and the newest
+entries. The live refresh (inc/live.html) swaps it by id, with `oob` set.
+{% endcomment %}
+<div id="nbcal_journal"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
+  <h2 class="card-header">
+    {% trans "Journal" %}{% if journal_total %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ journal_total }}</span>{% endif %}
+    {% if journal is not None and journal_total > journal|length %}
+      <div class="card-actions">
+        <a href="{% url 'plugins:netbox_calendar:event_journal' pk=object.pk %}" class="btn btn-ghost-primary btn-sm">
+          <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i> {% trans "View All" %}
+        </a>
+      </div>
+    {% endif %}
+  </h2>
+  {% if journal %}
+    <table class="table table-hover nbcal-journal">
+      {% for entry in journal %}
+        <tr>
+          <td class="nbcal-wrap">
+            <div class="small text-secondary mb-1">
+              {% badge entry.get_kind_display bg_color=entry.get_kind_color %}
+              <a href="{{ entry.get_absolute_url }}">{{ entry.created|date:"SHORT_DATETIME_FORMAT" }}</a>
+              {% if entry.created_by %}&middot; {{ entry.created_by }}{% endif %}
+            </div>
+            {{ entry.comments|markdown }}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% elif journal is not None %}
+    <div class="card-body text-muted">{% trans "None" %}</div>
+  {% endif %}
+</div>

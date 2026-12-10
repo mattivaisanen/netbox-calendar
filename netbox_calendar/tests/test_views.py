@@ -1,4 +1,5 @@
 from datetime import timedelta
+from urllib.parse import quote
 
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
@@ -51,6 +52,19 @@ class PageTests(TestCase):
         self.assertTrue(self.client.get(export + '?format=pdf').content.startswith(b'%PDF'))
         self.assertEqual(self.client.get(export + '?format=doc').status_code, 404)
 
+    def test_live_refresh(self):
+        # The page holds a token; asking with it is a 204 until a journal entry changes things.
+        page = self.client.get(url('event', self.event.pk)).content.decode()
+        self.assertIn('id="nbcal_live"', page)
+        token = self.client.get(url('event', self.event.pk)).context['live_token']
+        occurrence = quote(self.event.start.isoformat())
+        live = url('event_live', self.event.pk) + f'?occurrence={occurrence}&v='
+        self.assertEqual(self.client.get(live + token).status_code, 204)
+        JournalEntry.objects.create(assigned_object=self.event, created_by=self.admin, comments='Rack power checked')
+        response = self.client.get(live + token)
+        self.assertContains(response, 'Rack power checked')
+        self.assertContains(response, 'hx-swap-oob')
+
     def test_settings_tabs(self):
         # Every setting sits on a tab, and every tab loads.
         on_tabs = {key for tab in plugin_settings.TABS for key in tab.keys}
@@ -61,7 +75,7 @@ class PageTests(TestCase):
 
         # Saving one tab leaves the settings of the others alone.
         plugin_settings.save('ical_feeds', False)
-        self.client.post(url('settings') + '?tab=general', {'first_weekday': '6'})
+        self.client.post(url('settings') + '?tab=general', {'first_weekday': '6', 'live_refresh': '10'})
         self.assertEqual(plugin_settings.get_setting('first_weekday'), '6')
         self.assertIs(plugin_settings.get_setting('ical_feeds'), False)
 
@@ -88,7 +102,7 @@ class PageTests(TestCase):
         self.assertContains(response, 'Unknown object type: dcim.nothing')
 
         # Devices left out: the device page has no Events card.
-        self.client.post(url('settings') + '?tab=general', {'first_weekday': '0', 'card_models': 'dcim.site'})
+        self.client.post(url('settings') + '?tab=general', {'first_weekday': '0', 'live_refresh': '10', 'card_models': 'dcim.site'})
         self.assertEqual(plugin_settings.get_setting('card_models'), 'dcim.site')
         response = self.client.get(reverse('dcim:device', args=[self.device.pk]))
         self.assertNotContains(response, self.event.title)

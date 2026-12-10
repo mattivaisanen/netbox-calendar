@@ -15,7 +15,7 @@ class NetBoxCalendarConfig(PluginConfig):
         'Schedule upgrades, downtime, maintenance and other events on NetBox objects, '
         'with calendar views, reminders, an iCal feed and Outlook, Google and CalDAV sync.'
     )
-    version = '0.1.2'
+    version = '0.1.3'
     author = 'Matti'
     base_url = 'calendar'
     # The oldest NetBox release the tests run on.
@@ -60,6 +60,9 @@ class NetBoxCalendarConfig(PluginConfig):
         # Move events to "in progress" at their start and "done" at their
         # end; a series is "in progress" while one of its occurrences runs.
         'auto_status': True,
+        # Seconds between an open event page's checks for task and journal
+        # changes by others: 5, 10, 30 or 60; 0 turns it off.
+        'live_refresh': 10,
         # First day of the week in the month view: 0 Monday ... 6 Sunday.
         'first_weekday': 0,
         # Template (Jinja2) of the notification text, {{ data.message }} for

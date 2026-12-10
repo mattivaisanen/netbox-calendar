@@ -323,6 +323,7 @@ class EventView(generic.ObjectView):
             'can_end_now': editor and instance.can_end_now(now),
             **task_context(request, instance, shown),
             **journal_context(request, instance),
+            **live_context(instance, shown),
         }
 
 
@@ -434,6 +435,90 @@ def journal_context(request, event):
         form.fields['comments'].widget.attrs.update(rows=3, placeholder=_('Add a journal entry'))
         context['journal_form'] = form
     return context
+
+
+def live_seconds():
+    """Seconds between an event page's checks for changes (the live_refresh setting); 0 is off."""
+    try:
+        return max(int(plugin_settings.get_setting('live_refresh', 10) or 0), 0)
+    except (TypeError, ValueError):
+        return 10
+
+
+def live_token(event, occurrence):
+    """
+    A short fingerprint of what the event page's Tasks and Journal cards
+    show for `occurrence`. It changes when a task, a task's progress or a
+    journal entry is added, changed or deleted, so a page that holds the
+    same token has nothing to redraw.
+    """
+    entries = JournalEntry.objects.filter(
+        assigned_object_type=ContentType.objects.get_for_model(Event), assigned_object_id=event.pk,
+    )
+    parts = (
+        event.last_updated,
+        list(event.tasks.values_list('pk', 'last_updated')),
+        list(TaskCompletion.objects.filter(
+            task__event=event, occurrence=occurrence_key(event, occurrence),
+        ).values_list('pk', 'last_updated')),
+        list(entries.values_list('pk', 'last_updated')),
+    )
+    return hashlib.sha256(repr(parts).encode()).hexdigest()[:16]
+
+
+def live_context(event, occurrence):
+    """What the event page needs to keep its Tasks and Journal cards current."""
+    seconds = live_seconds()
+    if not seconds:
+        return {}
+    return {'live_seconds': seconds, 'live_token': live_token(event, occurrence)}
+
+
+def occurrence_from(event, value):
+    """
+    The occurrence of `event` named by `value`, its original start in ISO
+    format (as the Tasks card posts it); a one-off event's only occurrence.
+    Http404 when `value` names no occurrence of a series.
+    """
+    if not event.rrule:
+        return recurrence.Occurrence(event, event.start, event.end)
+    try:
+        moment = datetime.fromisoformat(value or '')
+    except ValueError:
+        raise Http404
+    if timezone.is_naive(moment):
+        moment = timezone.make_aware(moment)
+    if not recurrence.is_occurrence(event, moment):
+        raise Http404
+    # A moved occurrence is due at its new time; its ticks stay under the original start.
+    change = event.occurrence_changes.filter(original_start=moment, start__isnull=False).first()
+    if change is not None:
+        return recurrence.Occurrence(event, change.start, change.end, moment, change)
+    return recurrence.Occurrence(event, moment, moment + event.duration)
+
+
+class EventLiveView(ConditionalLoginRequiredMixin, View):
+    """
+    The event page asks here every few seconds whether its Tasks or Journal
+    card changed (?occurrence=<ISO time>&v=<token it holds>). Nothing new:
+    204, which HTMX leaves alone. Else both cards redrawn (swapped in by
+    id) and a new poller with the new token. The journal's entry form is
+    not part of it, so text being typed there stays.
+    """
+
+    def get(self, request, pk):
+        event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=pk)
+        seconds = live_seconds()
+        occurrence = occurrence_from(event, request.GET.get('occurrence'))
+        token = live_token(event, occurrence)
+        if not seconds or request.GET.get('v') == token:
+            return HttpResponse(status=204)
+        editor = can_edit(request.user, event)
+        return render(request, 'netbox_calendar/inc/live.html', {
+            'object': event, 'can_edit': editor, 'live_seconds': seconds, 'live_token': token,
+            **task_context(request, event, occurrence, editor),
+            **journal_context(request, event),
+        })
 
 
 class EventAffectedView(generic.ObjectListView):
@@ -945,22 +1030,7 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
             raise PermissionDenied(_('You may not tick off this task.'))
 
         # The occurrence, by its original start; for a one-off event the event itself.
-        occurrence = recurrence.Occurrence(event, event.start, event.end)
-        if event.rrule:
-            try:
-                moment = datetime.fromisoformat(request.POST.get('occurrence', ''))
-            except ValueError:
-                raise Http404
-            if timezone.is_naive(moment):
-                moment = timezone.make_aware(moment)
-            if not recurrence.is_occurrence(event, moment):
-                raise Http404
-            # A moved occurrence is due at its new time; its ticks stay under the original start.
-            change = event.occurrence_changes.filter(original_start=moment, start__isnull=False).first()
-            if change is not None:
-                occurrence = recurrence.Occurrence(event, change.start, change.end, moment, change)
-            else:
-                occurrence = recurrence.Occurrence(event, moment, moment + event.duration)
+        occurrence = occurrence_from(event, request.POST.get('occurrence'))
 
         # What to do: start, done or undo (take back the last step). Older
         # forms send only `done` (ticked) or nothing (unticked).

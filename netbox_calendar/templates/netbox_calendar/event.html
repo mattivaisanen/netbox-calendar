@@ -87,7 +87,28 @@
   .nbcal-journal { table-layout: fixed; }
   .nbcal-journal pre { white-space: pre-wrap; }
   .nbcal-journal img { max-width: 100%; }
+  /* The line NetBox draws between two card bodies, kept with the entries wrapped for the live refresh. */
+  #nbcal_journal:has(> .card-body) + .card-body { border-top: var(--tblr-border-width) var(--tblr-border-style) var(--tblr-border-color); }
   .nbcal-wrap { overflow-wrap: anywhere; }
+  /* Tasks card (inc/tasks_card.html; here, so redrawing the card adds no styles). */
+  .nbcal-task-waiting { opacity: .5; }
+  .nbcal-tasks { table-layout: fixed; }
+  .nbcal-task-act { width: 25%; }
+  .nbcal-task-num { width: 2.75rem; }
+  .nbcal-task-time { width: 8rem; }
+  /*
+   * Start and Done: compact (20px, the height of a text line, so task rows are
+   * as tall as the attribute rows above) and the same width whatever their
+   * state. On a narrow card they show only their icons so they fit the 25%.
+   */
+  .nbcal-task-btn { --tblr-btn-padding-x: .375rem; --tblr-btn-padding-y: 1px; --tblr-btn-line-height: 1rem; min-width: 4.75rem; }
+  .nbcal-task-btn .nbcal-btn-label { margin-left: .25rem; }
+  #nbcal_tasks { container-type: inline-size; }
+  @container (max-width: 680px) {
+    .nbcal-task-btn { min-width: 0; }
+    .nbcal-task-btn .nbcal-btn-label { display: none; }
+    .nbcal-task-meta .nbcal-meta-text { display: none; }
+  }
 </style>
 {% for other, occurrence in conflicts %}
   <div class="alert alert-warning" role="alert">
@@ -190,37 +211,12 @@
     </div>
     {# The checklist for the occurrence shown above. #}
     {% if tasks or can_edit %}{% include 'netbox_calendar/inc/tasks_card.html' %}{% endif %}
+    {% if live_seconds %}{% include 'netbox_calendar/inc/live_poller.html' %}{% endif %}
     {% if journal is not None or journal_form %}
       {# The newest journal entries, and a form to add one without leaving the event. #}
       <div class="card">
-        <h2 class="card-header">
-          {% trans "Journal" %}{% if journal_total %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ journal_total }}</span>{% endif %}
-          {% if journal is not None and journal_total > journal|length %}
-            <div class="card-actions">
-              <a href="{% url 'plugins:netbox_calendar:event_journal' pk=object.pk %}" class="btn btn-ghost-primary btn-sm">
-                <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i> {% trans "View All" %}
-              </a>
-            </div>
-          {% endif %}
-        </h2>
-        {% if journal %}
-          <table class="table table-hover nbcal-journal">
-            {% for entry in journal %}
-              <tr>
-                <td class="nbcal-wrap">
-                  <div class="small text-secondary mb-1">
-                    {% badge entry.get_kind_display bg_color=entry.get_kind_color %}
-                    <a href="{{ entry.get_absolute_url }}">{{ entry.created|date:"SHORT_DATETIME_FORMAT" }}</a>
-                    {% if entry.created_by %}&middot; {{ entry.created_by }}{% endif %}
-                  </div>
-                  {{ entry.comments|markdown }}
-                </td>
-              </tr>
-            {% endfor %}
-          </table>
-        {% elif journal is not None %}
-          <div class="card-body text-muted">{% trans "None" %}</div>
-        {% endif %}
+        {# Header and entries; the live refresh redraws them, the form below stays. #}
+        {% include 'netbox_calendar/inc/journal_list.html' %}
         {% if journal_form %}
           <div class="card-body">
             <form action="{% url 'plugins:netbox_calendar:event_journal_add' pk=object.pk %}" method="post">

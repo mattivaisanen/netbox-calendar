@@ -1,0 +1,8 @@
+{% comment %}
+EventLiveView's answer when something changed: a new poller (holding the
+new token) in place of the old, and the Tasks and Journal cards swapped in
+by id.
+{% endcomment %}
+{% include 'netbox_calendar/inc/live_poller.html' %}
+{% if tasks or can_edit %}{% include 'netbox_calendar/inc/tasks_card.html' with oob=True %}{% endif %}
+{% if journal is not None %}{% include 'netbox_calendar/inc/journal_list.html' with oob=True %}{% endif %}

@@ -81,6 +81,12 @@ WEEKDAY_CHOICES = (
     ('4', _('Friday')), ('5', _('Saturday')), ('6', _('Sunday')),
 )
 
+#: Live refresh of the event page, in seconds ('0': off). The first is the default.
+LIVE_REFRESH_CHOICES = (
+    ('10', _('Every 10 seconds')), ('5', _('Every 5 seconds')), ('30', _('Every 30 seconds')),
+    ('60', _('Every minute')), ('0', _('Off')),
+)
+
 #: The variables every message template can use (message_template.py).
 VARIABLES = ('notice, title, event_type, status, impact, start, end, when, objects, owner, by, link, comment, '
              'occurrence, reason')
@@ -142,6 +148,12 @@ SETTINGS = (
             'a series is "In progress" while an occurrence runs.'
         ),
         KIND_BOOL,
+    ),
+    Setting(
+        'live_refresh', _('Live refresh'),
+        _("How often an open event page checks for task and journal changes made by others, and shows them. "
+          'A check with nothing new costs one small query.'),
+        KIND_CHOICE, choices=LIVE_REFRESH_CHOICES,
     ),
     Setting(
         'first_weekday', _('First day of the week'),
@@ -246,7 +258,7 @@ class Tab:
 TABS = (
     Tab('general', _('General'), (
         'netbox_url', 'first_weekday', 'restrict_editing', 'conflict_warnings', 'freeze_banner',
-        'card_models', 'scope_rollup', 'auto_status', 'change_requests',
+        'card_models', 'scope_rollup', 'auto_status', 'change_requests', 'live_refresh',
     )),
     Tab('notifications', _('Notifications'), (
         'notifications', 'direct_email', 'message', 'email_subject', 'email_body',
