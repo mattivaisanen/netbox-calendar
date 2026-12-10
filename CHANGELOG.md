@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Ongoing events are never sent an *Event ended* notice, also when the
+  notice job runs late past midnight.
+
 - Event page: an ongoing event's button by its end time is **Resolve
   now** (its end was not known), not **End now**, which is for events
   that finish before their planned end. The button no longer pushes the

@@ -203,7 +203,10 @@ def due_notices(occurrence, now, grace):
         due.append((NoticeChoices.REMINDER, offset))
     if occurrence.start <= now < occurrence.start + grace and now < occurrence.end:
         due.append((NoticeChoices.STARTED, 0))
-    if occurrence.end <= now < occurrence.end + grace:
+    # An ongoing event has no real end: its stored end only marks the coming
+    # midnight, so it never gets an "Event ended" notice (resolving it does
+    # the telling).
+    if not occurrence.event.ongoing and occurrence.end <= now < occurrence.end + grace:
         due.append((NoticeChoices.ENDED, 0))
     return due
 

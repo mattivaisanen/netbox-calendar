@@ -60,8 +60,10 @@ class OngoingEventTests(TestCase):
 
     def test_never_ended_by_the_job(self):
         event = self.make_ongoing()
+        # A run just after the midnight the loaded end points to: the end has
+        # passed, yet no "Event ended" notice goes out.
         with mock.patch.object(notifications, 'notify') as notify:
-            jobs.send_notices(now=timezone.now() + timedelta(hours=6))
+            jobs.send_notices(now=ongoing_end(event.start) + timedelta(minutes=5))
         self.assertNotIn(NoticeChoices.ENDED, [call.args[1] for call in notify.call_args_list])
         event.refresh_from_db()
         self.assertTrue(event.ongoing)
