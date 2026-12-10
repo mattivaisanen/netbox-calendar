@@ -255,6 +255,9 @@ class PageTests(TestCase):
         self.assertContains(self.client.get(devices, {'embedded': 'True'}, HTTP_HX_REQUEST='true'), second.name)
         found = self.client.get(devices, {'embedded': 'True', 'q': second.name}, HTTP_HX_REQUEST='true')
         self.assertEqual([row.record for row in found.context['table'].rows], [second])
+        # Other columns match too, e.g. the site.
+        found = self.client.get(devices, {'embedded': 'True', 'q': second.site.name.upper()}, HTTP_HX_REQUEST='true')
+        self.assertIn(second, [row.record for row in found.context['table'].rows])
 
         # Unlinking asks first.
         link = self.event.links.get()
