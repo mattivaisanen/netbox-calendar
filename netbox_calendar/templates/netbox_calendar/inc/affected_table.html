@@ -10,7 +10,7 @@
     {{ title }}<span class="badge text-bg-secondary nbcal-count ms-2">{{ total }}</span>
     {% if total %}
       <div class="card-actions">
-        <input type="search" name="q" class="form-control form-control-sm" placeholder="{% trans "Filter" %}"
+        <input type="search" name="q" class="form-control form-control-sm nbcal-filter" placeholder="{% trans "Filter" %}"
                aria-label="{% blocktrans %}Filter {{ title }}{% endblocktrans %}"
                hx-get="{{ url }}?embedded=True" hx-trigger="keyup changed delay:500ms, search"
                hx-target="next .htmx-container" hx-select=".htmx-container" hx-swap="outerHTML">
