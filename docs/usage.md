@@ -280,7 +280,9 @@ are skipped, so pressing it again after adding objects only adds the new
 ones.
 
 The menu in the footer sets the list style: **Bullets** (a plain list) or
-**Numbered** (steps, numbered on the event page).
+**Numbered** (steps, numbered on the event page). **Force order** makes
+the tasks a strict sequence: on the event page only the next open task
+can be ticked, and only the last one done can be unticked.
 
 Times are kept relative to the start, so they move with the event and fit
 every occurrence of a repeating event. A time before the start or after
@@ -490,7 +492,7 @@ Under `/api/plugins/calendar/`:
 | `events/` | Events. Filters as on the event list, plus `after`, `before` (ISO times) and `object_type` + `object_id` (`?object_type=dcim.device&object_id=7`). A new event's owner is the API user unless `event_owner` is given. |
 | `event-objects/` | Links between events and objects (`event`, `object_type`, `object_id`). |
 | `event-people/` | People on events (`event`, `role`, and one of `user`, `group` or `contact`). |
-| `event-tasks/` | Tasks (`event`, `position`, `title`, `offset` in minutes from the start, negative for before it, `assignee`, optional `object_type` and `object_id`). An event's `task_list` is `unordered` or `ordered`. |
+| `event-tasks/` | Tasks (`event`, `position`, `title`, `offset` in minutes from the start, negative for before it, `assignee`, optional `object_type` and `object_id`). An event's `task_list` is `unordered` or `ordered`; `tasks_in_order` forces ticking in order. |
 | `task-completions/` | Ticked tasks (`task`, `occurrence`: the original start of the occurrence for a repeating event, empty for a one-off). `done_by` is the API user. Deleting unticks. |
 | `occurrence-changes/` | Skipped or moved occurrences (`event`, `original_start`, `start`, `end`, `reason`). No `start` and `end`: skipped. Deleting brings the occurrence back and needs a `changelog_message` as the reason. |
 | `event-types/`, `event-roles/` | Types and roles. |

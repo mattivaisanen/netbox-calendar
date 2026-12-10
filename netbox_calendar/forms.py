@@ -1207,6 +1207,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         choices=TaskListChoices, required=False, label=_('Task list'),
         widget=forms.Select(attrs={'title': _('Number the tasks, or list them as bullets')}),
     )
+    # A toggle button in the same footer.
+    tasks_in_order = forms.BooleanField(required=False, label=_('Force order'))
     other_affected = NamesField(
         label=_('Other affected'), required=False,
         help_text=_('Things not in NetBox, one per line or separated by commas.'),
@@ -1235,7 +1237,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         model = Event
         fields = (
             'title', 'event_type', 'status', 'impact', 'event_owner', 'description', 'start', 'end', 'all_day', 'rrule',
-            'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'other_affected', 'task_list', 'comments', 'tags',
+            'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'other_affected', 'task_list', 'tasks_in_order', 'comments', 'tags',
         )
 
     def __init__(self, *args, **kwargs):
@@ -1508,6 +1510,12 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     def clean_task_list(self):
         # Left out (by a script, say): keep what the event has.
         return self.cleaned_data.get('task_list') or self.instance.task_list
+
+    def clean_tasks_in_order(self):
+        # Left out with the whole tasks section (by a script, say): keep what the event has.
+        if TASKS_SHOWN not in self.data:
+            return self.instance.tasks_in_order
+        return self.cleaned_data.get('tasks_in_order')
 
     def clean(self):
         super().clean()

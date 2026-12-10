@@ -3,7 +3,9 @@
 The event page's Tasks card: the checklist for the occurrence the page
 shows. Ticking a box posts to event_task_done and the card is redrawn in
 place. For a repeating event each occurrence has its own ticks. A
-numbered list (Event.task_list) shows each task's number.
+numbered list (Event.task_list) shows each task's number. With the order
+forced (Event.tasks_in_order) only the next task can be ticked, and only
+the last one done unticked.
 {% endcomment %}
 <div class="card" id="nbcal_tasks">
   <h2 class="card-header d-flex justify-content-between align-items-center">
@@ -37,7 +39,11 @@ numbered list (Event.task_list) shows each task's number.
     {% for row in tasks %}
       <tr{% if row.done %} class="text-secondary"{% endif %}>
         <td class="text-nowrap" style="width: 1px;">
-          {% if row.can_tick %}
+          {% if row.can_tick and row.blocked %}
+            {# Forced order: not this one yet (or a later one is done). #}
+            <input type="checkbox" class="form-check-input m-0" disabled {% if row.done %}checked{% endif %}
+                   title="{% trans 'Tasks are ticked off in order' %}" aria-label="{% trans 'Done' %}">
+          {% elif row.can_tick %}
             <form method="post" action="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
                   hx-post="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
                   hx-trigger="change" hx-target="#nbcal_tasks" hx-swap="outerHTML">

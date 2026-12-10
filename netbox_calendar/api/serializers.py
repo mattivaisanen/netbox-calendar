@@ -78,7 +78,7 @@ class EventSerializer(NetBoxModelSerializer):
             'id', 'url', 'display_url', 'display', 'title', 'event_type', 'status', 'impact', 'start', 'end',
             'all_day', 'ongoing', 'event_owner', 'description', 'comments', 'rrule', 'recurrence', 'occurrence_changes',
             'reminders', 'regions', 'site_groups', 'sites', 'locations', 'filter_object_type', 'filter_query', 'links',
-            'other_affected', 'task_list', 'tags', 'custom_fields', 'created',
+            'other_affected', 'task_list', 'tasks_in_order', 'tags', 'custom_fields', 'created',
             'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'title', 'start', 'end', 'ongoing', 'status')

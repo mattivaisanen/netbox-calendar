@@ -16,6 +16,11 @@ class Migration(migrations.Migration):
             field=models.CharField(default="unordered", max_length=20, verbose_name="task list"),
         ),
         migrations.AddField(
+            model_name="event",
+            name="tasks_in_order",
+            field=models.BooleanField(default=False, verbose_name="force task order"),
+        ),
+        migrations.AddField(
             model_name="eventtask",
             name="object_type",
             field=models.ForeignKey(

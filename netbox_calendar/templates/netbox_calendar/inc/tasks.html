@@ -5,7 +5,8 @@ with an Add button, drawn like the objects and people rows (the rows reuse
 their classes and CSS from inc/targets.html). Rows are listed in the order
 they are saved in; the arrows move a row, the bin button removes it.
 The footer adds a row, or a row per affected object, and picks whether
-the list is numbered or bullets (Event.task_list).
+the list is numbered or bullets (Event.task_list), and whether tasks must
+be ticked off in order (Event.tasks_in_order).
 {% endcomment %}
 <div class="field-group mb-5" id="task_fields">
   <div class="row">
@@ -33,6 +34,13 @@ the list is numbered or bullets (Event.task_list).
               <i class="mdi mdi-format-list-checks"></i> {% trans "Add for each affected object" %}
             </button>
             <span id="calendar_task_note" class="form-text m-0 flex-grow-1">{% trans "Time is optional. Tasks move with the event." %}</span>
+            {# Force order: a toggle button (Bootstrap btn-check) for form.tasks_in_order. #}
+            <input type="checkbox" class="btn-check" name="{{ form.tasks_in_order.html_name }}" id="{{ form.tasks_in_order.id_for_label }}"
+                   autocomplete="off" {% if form.tasks_in_order.value %}checked{% endif %}>
+            <label class="btn btn-outline-primary" for="{{ form.tasks_in_order.id_for_label }}"
+                   title="{% trans 'Tasks can only be ticked off in their listed order' %}">
+              <i class="mdi mdi-order-numeric-ascending"></i> {% trans "Force order" %}
+            </label>
             <div class="calendar-task-list">{{ form.task_list }}</div>
           </div>
         </div>

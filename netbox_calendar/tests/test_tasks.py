@@ -95,6 +95,12 @@ class TaskTests(TestCase):
         self.event.refresh_from_db()
         self.assertEqual(self.event.task_list, 'ordered')
 
+        # Forced order: only the next open task can be ticked, only the last done one unticked.
+        from ..views import task_order_blocked
+        self.event.tasks_in_order = True
+        tasks = [EventTask(pk=pk) for pk in (1, 2, 3, 4)]
+        self.assertEqual(task_order_blocked(self.event, tasks, done={1, 2}), {1, 4})
+
     def test_ticks_are_per_occurrence_and_by_editor_or_assignee(self):
         helper, other = make_user('helper'), make_user('other')
         task = EventTask.objects.create(event=self.event, title='Back up config', assignee=helper)

@@ -219,6 +219,8 @@ class Event(NetBoxModel):
     task_list = models.CharField(
         verbose_name=_('task list'), max_length=20, choices=TaskListChoices, default=TaskListChoices.UNORDERED,
     )
+    # Tasks must be ticked off in their listed order (unticked in reverse).
+    tasks_in_order = models.BooleanField(verbose_name=_('force task order'), default=False)
 
     rrule = models.CharField(
         verbose_name=_('recurrence'), max_length=500, blank=True,

@@ -5,7 +5,8 @@
 - Tasks: **Add for each affected object** in the event form adds a task
   per affected object, titled after it and linked to it. A task list can
   be **Numbered** or **Bullets**; numbered lists show each step's number
-  on the event page.
+  on the event page. **Force order** lets tasks be ticked off only in
+  their listed order.
 
 - Event page: an ongoing event's button by its end time is **Resolve
   now** (its end was not known), not **End now**, which is for events

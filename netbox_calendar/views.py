@@ -335,6 +335,31 @@ def short_moment(value):
     return f"{date_format(local, 'SHORT_DATE_FORMAT')} {local.strftime('%H:%M')}"
 
 
+def task_order_blocked(event, tasks, done):
+    """
+    The pks of `tasks` (in listed order) that can't be ticked or unticked
+    now because the event forces the order: an open task after one not yet
+    done, and a done task before one already done. `done` holds the pks
+    of the tasks done for the occurrence.
+    """
+    if not event.tasks_in_order:
+        return set()
+    open_seen = False
+    blocked = set()
+    for task in tasks:
+        if task.pk not in done:
+            if open_seen:
+                blocked.add(task.pk)
+            open_seen = True
+    done_seen = False
+    for task in reversed(tasks):
+        if task.pk in done:
+            if done_seen:
+                blocked.add(task.pk)
+            done_seen = True
+    return blocked
+
+
 def task_context(request, event, occurrence, editor=None):
     """
     The event's checklist for `occurrence` (the one the event page shows):
@@ -351,6 +376,7 @@ def task_context(request, event, occurrence, editor=None):
         ).select_related('done_by')
     }
     first_day = timezone.localtime(occurrence.start).date()
+    blocked = task_order_blocked(event, tasks, done)
     rows = []
     for task in tasks:
         due = task.time_for(occurrence)
@@ -369,6 +395,8 @@ def task_context(request, event, occurrence, editor=None):
             'done': completion,
             'done_text': short_moment(completion.created) if completion else '',
             'can_tick': editor or (task.assignee_id is not None and task.assignee_id == request.user.pk),
+            # With the order forced: waits for an earlier task, or a later one is already done.
+            'blocked': task.pk in blocked,
         })
     return {
         'tasks': rows,
@@ -862,6 +890,12 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
 
         key = occurrence_key(event, occurrence)
         done = TaskCompletion.objects.filter(task=task, occurrence=key).first()
+        if event.tasks_in_order:
+            done_pks = set(
+                TaskCompletion.objects.filter(task__event=event, occurrence=key).values_list('task', flat=True)
+            )
+            if task.pk in task_order_blocked(event, list(event.tasks.all()), done_pks):
+                raise PermissionDenied(_('Tasks of this event are ticked off in order.'))
         with transaction.atomic():
             if request.POST.get('done') and done is None:
                 TaskCompletion.objects.create(task=task, occurrence=key, done_by=request.user)
