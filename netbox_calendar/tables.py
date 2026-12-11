@@ -10,6 +10,7 @@ from dcim.models import Device
 from netbox.tables import NetBoxTable, columns
 from virtualization.models import VirtualMachine
 
+from .lookup import hidden_links
 from .models import ComplianceRule, Event, EventRole, EventType
 
 
@@ -55,11 +56,7 @@ class EventTable(NetBoxTable):
     all_day = columns.BooleanColumn()
     event_owner = tables.Column()
     recurrence = tables.Column(accessor='rrule', verbose_name=_('Repeats'), orderable=False)
-    objects = tables.TemplateColumn(
-        template_code='{% for link in record.links.all|slice:":3" %}{% if link.exclude %}not {% endif %}{{ link.object_repr }}{% if not forloop.last %}, '
-                      '{% endif %}{% endfor %}{% if record.links.all|length > 3 %} …{% endif %}',
-        verbose_name=_('Scope'), orderable=False,
-    )
+    objects = tables.Column(accessor='pk', verbose_name=_('Scope'), orderable=False)
     where = tables.Column(accessor='pk', verbose_name=_('Where'), orderable=False)
     tags = columns.TagColumn(url_name='plugins:netbox_calendar:event_list')
 
@@ -77,6 +74,42 @@ class EventTable(NetBoxTable):
     def render_event_owner(self, value, record):
         # Full name, not the username.
         return record.owner_name
+
+    #: How many linked objects the Scope column names.
+    SCOPE_SHOWN = 3
+
+    def _scope_names(self, record):
+        """
+        The names of the record's linked objects ("not ..." for excluded ones),
+        leaving out objects the reader may not view. Which ones are hidden is
+        worked out once for the page (or the whole export), not per row.
+        """
+        request = getattr(self, 'request', None)
+        user = request.user if request else None
+        checked = getattr(self, '_scope_checked', None)
+        if checked is None or record.pk not in checked:
+            page = getattr(self, 'page', None)
+            records = list(page.object_list) if page is not None else list(self.data)
+            if record not in records:
+                records = [record]
+            self._scope_checked = {row.pk for row in records} | (checked or set())
+            links = [link for row in records for link in row.links.all()]
+            self._scope_hidden = getattr(self, '_scope_hidden', set()) | (
+                hidden_links(links, user) if user is not None else set()
+            )
+        return [
+            (_('not {name}').format(name=link.object_repr) if link.exclude else link.object_repr)
+            for link in record.links.all() if link.pk not in self._scope_hidden
+        ]
+
+    def render_objects(self, value, record):
+        names = self._scope_names(record)
+        text = ', '.join(names[:self.SCOPE_SHOWN])
+        return f'{text} …' if len(names) > self.SCOPE_SHOWN else text
+
+    def value_objects(self, value, record):
+        # The export names them all.
+        return ', '.join(self._scope_names(record))
 
     def render_where(self, value, record):
         # Names only; the column header says what they are. Only places the
