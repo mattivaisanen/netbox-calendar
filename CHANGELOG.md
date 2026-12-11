@@ -70,6 +70,15 @@
 - Migrating back past 0017 removes tasks that were only started, instead
   of turning them into done ones (#73).
 
+- Reminders longer than 35 days are sent once, not again a month later (#74).
+
+- Reminders can be at most 52 weeks and event lengths at most 5 years; a
+  larger value is a form error instead of an error page (#75).
+
+- "Monthly on the same date" from day 29, 30 or 31 runs on the last day of
+  shorter months instead of skipping them. Older rules of this kind say
+  that they skip those months (#76).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

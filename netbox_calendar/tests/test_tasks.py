@@ -16,6 +16,13 @@ def url(name, *args):
 
 
 class TaskTimeTests(SimpleTestCase):
+    def test_huge_reminders_and_lengths_are_form_errors(self):
+        for parse, text in ((forms.parse_minutes, '53w'), (forms.parse_minutes, '99999999999m'),
+                            (forms.parse_length, '999999999999w')):
+            with self.subTest(text=text), self.assertRaises(ValidationError):
+                parse(text)
+        self.assertEqual(forms.parse_minutes('52w'), [52 * 7 * 1440])
+
     def test_clock_times_and_offsets(self):
         start = timezone.make_aware(datetime(2026, 3, 2, 9, 0))
         self.assertIsNone(parse_task_time('', start))

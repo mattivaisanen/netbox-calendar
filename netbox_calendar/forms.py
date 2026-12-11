@@ -36,7 +36,7 @@ from . import plugin_settings, recurrence
 from .choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
 from .lookup import DEVICE_MATCHES, EXCLUDABLE, linkable_types  # noqa: F401 (linkable_types used by others too)
 from .models import (
-    ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, SentNotice, TaskCompletion, display_name,
+    ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, MAX_REMINDER, OccurrenceChange, SentNotice, TaskCompletion, display_name,
     ongoing_end,
 )
 
@@ -179,6 +179,9 @@ WEEKDAY_CHOICES = (
     ('FR', _('Fri')), ('SA', _('Sat')), ('SU', _('Sun')),
 )
 
+#: The longest event length the form takes: 5 years, in minutes.
+MAX_LENGTH = 5 * 366 * 1440
+
 #: "1d, 2h, 30m" in minutes.
 UNITS = {'w': 7 * 1440, 'd': 1440, 'h': 60, 'm': 1}
 
@@ -202,7 +205,10 @@ def parse_minutes(text):
             raise ValidationError(_('"{part}" is not a time; use numbers with w, d, h or m, such as 1d, 2h.').format(
                 part=part,
             ))
-        found.append(int(match.group(1)) * UNITS[match.group(2) or 'm'])
+        minutes = int(match.group(1)) * UNITS[match.group(2) or 'm']
+        if minutes > MAX_REMINDER:
+            raise ValidationError(_('"{part}" is too far ahead: at most 52 weeks.').format(part=part))
+        found.append(minutes)
     return sorted(set(found), reverse=True)
 
 
@@ -221,6 +227,8 @@ def parse_length(text):
     minutes = sum(int(count) * UNITS[unit or 'm'] for count, unit in re.findall(r'(\d+)\s*([wdhm]?)', text))
     if minutes < 1:
         raise ValidationError(_('The length must be at least one minute.'))
+    if minutes > MAX_LENGTH:
+        raise ValidationError(_('The length can be at most 5 years.'))
     return minutes
 
 
@@ -1097,7 +1105,7 @@ class EventTypeFilterForm(NetBoxModelFilterSetForm):
 class EventTypeBulkEditForm(NetBoxModelBulkEditForm):
     model = EventType
     color = ColorField(required=False, label=_('Color'))
-    default_duration = forms.IntegerField(required=False, min_value=1, label=_('Default duration'))
+    default_duration = forms.IntegerField(required=False, min_value=1, max_value=MAX_LENGTH, label=_('Default duration'))
     change_freeze = forms.NullBooleanField(required=False, label=_('Change freeze'))
     allows_ongoing = forms.NullBooleanField(required=False, label=_('Allows ongoing'))
     send_email = forms.NullBooleanField(required=False, label=_('Send e-mail'))

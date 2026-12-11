@@ -229,6 +229,18 @@ def occurrences(event, after, before, limit=None):
     return found[:limit]
 
 
+def monthly_date_parts(day):
+    """
+    The rule parts of "every month on day `day`". Days 29-31 don't exist in
+    every month, and RFC 5545 would skip those months: such a rule picks
+    the last of days 28..`day` the month has, so 31 Jan repeats on 28 (or
+    29) Feb, 31 Mar, 30 Apr, ...
+    """
+    if day < 29:
+        return {'BYMONTHDAY': str(day)}
+    return {'BYMONTHDAY': ','.join(str(number) for number in range(28, day + 1)), 'BYSETPOS': '-1'}
+
+
 def build(kind, start, interval=1, weekdays=(), until=None, count=None):
     """
     A rule from the event form's simple fields. `kind` is one of the
@@ -246,7 +258,7 @@ def build(kind, start, interval=1, weekdays=(), until=None, count=None):
         parts['BYDAY'] = ','.join(days or [WEEKDAYS[local.weekday()]])
     elif kind == MONTHLY_DATE:
         parts['FREQ'] = 'MONTHLY'
-        parts['BYMONTHDAY'] = str(local.day)
+        parts.update(monthly_date_parts(local.day))
     elif kind == MONTHLY_WEEKDAY:
         parts['FREQ'] = 'MONTHLY'
         nth = (local.day - 1) // 7 + 1
@@ -292,8 +304,11 @@ def parse_simple(text, start):
         days = parts.get('BYDAY', WEEKDAYS[local.weekday()]).split(',')
         if all(day in WEEKDAYS for day in days):
             return {**fields, 'kind': WEEKLY, 'weekdays': days}
-    if freq == 'MONTHLY' and parts == {'BYMONTHDAY': str(local.day)}:
+    if freq == 'MONTHLY' and parts == monthly_date_parts(local.day):
         return {**fields, 'kind': MONTHLY_DATE}
+    if freq == 'MONTHLY' and parts == {'BYMONTHDAY': str(local.day)}:
+        # Day 29-31 from before shorter months were handled: those months are skipped.
+        return {**fields, 'kind': MONTHLY_DATE, 'skips_short_months': True}
     if freq == 'MONTHLY' and parts == {'BYDAY': _parts(build(MONTHLY_WEEKDAY, start))['BYDAY']}:
         return {**fields, 'kind': MONTHLY_WEEKDAY}
     return {'kind': CUSTOM}
@@ -330,6 +345,10 @@ def describe(text, start):
         words = ngettext('Every month on day %(day)s', 'Every %(n)s months on day %(day)s', interval) % {
             'n': interval, 'day': local.day,
         }
+        if simple.get('skips_short_months'):
+            words += ' ' + _('(skips months without that day)')
+        elif local.day >= 29:
+            words += ' ' + _('(or the last day of shorter months)')
     elif kind == MONTHLY_WEEKDAY:
         byday = parts['BYDAY']
         number, day = int(byday[:-2]), byday[-2:]

@@ -38,7 +38,7 @@ from .plugin_settings import get_setting, on
 
 logger = logging.getLogger('netbox_calendar.jobs')
 
-# Sent notices are forgotten after this long.
+# Sent notices are forgotten this long after they were sent and their occurrence started.
 KEEP_SENT = timedelta(days=35)
 
 
@@ -264,7 +264,9 @@ def send_notices(now=None):
                     sent += _send_once(occurrence, kind, offset)
                 except Exception:
                     logger.exception('Notice %s about event #%s failed', kind, event.pk)
-    SentNotice.objects.filter(sent__lt=now - KEEP_SENT).delete()
+    # Forgotten only when both sent and its occurrence are long past: a long
+    # reminder is still due until the start, so it must be remembered till then.
+    SentNotice.objects.filter(sent__lt=now - KEEP_SENT, occurrence__lt=now - KEEP_SENT).delete()
     return sent
 
 

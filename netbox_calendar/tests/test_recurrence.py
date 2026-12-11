@@ -43,6 +43,15 @@ class RuleTests(TestCase):
         self.assertEqual(recurrence.build(recurrence.MONTHLY_WEEKDAY, last), 'FREQ=MONTHLY;BYDAY=-1TU')
         self.assertEqual(recurrence.describe('FREQ=MONTHLY;BYDAY=-1TU', last), 'Every month on the last Tuesday')
 
+    def test_monthly_on_day_31_keeps_short_months(self):
+        start = local(2026, 1, 31, 10, 0)
+        text = recurrence.build(recurrence.MONTHLY_DATE, start)
+        self.assertEqual(recurrence.parse_simple(text, start)['kind'], recurrence.MONTHLY_DATE)
+        event = Event(start=start, end=start + timedelta(hours=1), rrule=text)
+        days = [o.start.date() for o in recurrence.occurrences(event, start, local(2026, 5, 1))]
+        self.assertEqual(days, [date(2026, 1, 31), date(2026, 2, 28), date(2026, 3, 31), date(2026, 4, 30)])
+        self.assertIn('last day', recurrence.describe(text, start))
+
     def test_other_rules_are_custom(self):
         start = local(2026, 3, 10, 10, 0)
         self.assertEqual(recurrence.parse_simple('FREQ=MONTHLY;BYMONTHDAY=1,15', start), {'kind': recurrence.CUSTOM})

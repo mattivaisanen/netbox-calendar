@@ -277,6 +277,17 @@ class ReminderJobTests(TestCase):
         self.assertEqual(notify.call_args.kwargs['offset'], 60)
         self.assertEqual(SentNotice.objects.count(), 1)
 
+    def test_long_reminder_is_not_sent_again_after_a_month(self):
+        event = make_event(owner=make_user('owner'), hours_from_now=70 * 24, reminders=[8 * 7 * 1440])
+        SentNotice.objects.filter(event=event).delete()
+        sent_at = event.start - timedelta(weeks=8)
+        with mock.patch.object(notifications, 'notify'):
+            self.assertEqual(jobs.send_notices(sent_at), 1)
+            SentNotice.objects.update(sent=sent_at)
+            # 36 days later the reminder is still "due": the row must still be there.
+            self.assertEqual(jobs.send_notices(sent_at + timedelta(days=36)), 0)
+            self.assertEqual(jobs.send_notices(sent_at + timedelta(days=36, minutes=5)), 0)
+
     def test_started_and_status(self):
         event = make_event(owner=make_user('owner'), hours_from_now=1, reminders=[])
         with mock.patch.object(notifications, 'notify') as notify:

@@ -59,6 +59,17 @@ def default_reminders():
     return [1440, 60]
 
 
+#: The longest reminder: a year. Longer ones are typing mistakes, and each one
+#: makes the reminder job look that far ahead on every run.
+MAX_REMINDER = 52 * 7 * 1440
+
+
+def check_reminders(values):
+    """ValidationError for a reminder over MAX_REMINDER minutes."""
+    if any(value > MAX_REMINDER for value in values or ()):
+        raise ValidationError({'reminders': _('A reminder can be at most 52 weeks before the start.')})
+
+
 class EventType(NetBoxModel):
     """
     A kind of event (upgrade, planned downtime, ...): its color on the
@@ -136,6 +147,10 @@ class EventType(NetBoxModel):
 
     def get_absolute_url(self):
         return reverse('plugins:netbox_calendar:eventtype', args=[self.pk])
+
+    def clean(self):
+        super().clean()
+        check_reminders(self.reminders)
 
 
 class EventRole(NetBoxModel):
@@ -341,6 +356,7 @@ class Event(NetBoxModel):
 
     def clean(self):
         super().clean()
+        check_reminders(self.reminders)
         if self.ongoing:
             self.clean_ongoing()
         if self.start and self.all_day:
