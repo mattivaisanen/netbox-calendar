@@ -82,6 +82,21 @@ def wall_span(event):
     return _local(event.end).replace(tzinfo=None) - _local(event.start).replace(tzinfo=None)
 
 
+def wall_add(moment, minutes):
+    """
+    `moment` plus `minutes` on the local clock: a task 1 day after a 09:00
+    start is due at 09:00 the next day, also across a daylight saving change.
+    """
+    local = _local(moment)
+    return timezone.make_aware(local.replace(tzinfo=None) + timedelta(minutes=minutes), local.tzinfo)
+
+
+def wall_minutes(start, moment):
+    """The minutes from `start` to `moment` on the local clock (the reverse of wall_add())."""
+    span = _local(moment).replace(tzinfo=None) - _local(start).replace(tzinfo=None)
+    return int(span.total_seconds() // 60)
+
+
 def occurrence_end(event, start):
     """When the occurrence of `event` starting at `start` ends (same clock span as the first)."""
     local = _local(start)

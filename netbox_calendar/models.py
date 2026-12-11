@@ -799,7 +799,8 @@ class EventTask(ChangeLoggedModel):
         """When the task is due in `occurrence` (a recurrence.Occurrence), or None without a time."""
         if self.offset is None:
             return None
-        return occurrence.start + timedelta(minutes=self.offset)
+        # On the local clock, so a DST change between the start and the task doesn't move it an hour.
+        return recurrence.wall_add(occurrence.start, self.offset)
 
     def to_objectchange(self, action):
         objectchange = super().to_objectchange(action)
