@@ -91,6 +91,9 @@
   compliance rule page and API show "Object you may not view" (no name)
   for linked objects the reader may not view (#79).
 
+- Editing one person on an event offers only users, groups and contacts
+  the user may view (#80).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
