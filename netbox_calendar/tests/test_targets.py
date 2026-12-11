@@ -113,6 +113,16 @@ class TargetRuleTests(TestCase):
         admin = make_user('admin', is_superuser=True)
         self.assertFalse(target_groups(self.event, admin)[0]['links'][0].hidden)
 
+    def test_events_list_scope_column_hides_names(self):
+        from ..tables import EventTable
+
+        self.link(self.acc_here)
+        reader, admin = make_user('reader'), make_user('admin2', is_superuser=True)
+        for user, expected in ((reader, ''), (admin, 'acc-here')):
+            table = EventTable(Event.objects.prefetch_related('links'))
+            table.request = mock.Mock(user=user)
+            self.assertEqual(table.value_objects(None, self.event), expected)
+
     def test_conflicts_warn_both_ways(self):
         from ..views import conflicts
 

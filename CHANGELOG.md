@@ -97,6 +97,9 @@
 - Task times keep their clock time across daylight saving changes; day
   tasks of all-day events no longer show on the day before (#82).
 
+- Events list: the Scope column and its export leave out linked objects
+  the reader may not view (#84).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
