@@ -103,6 +103,16 @@ class TargetRuleTests(TestCase):
         with mock.patch('netbox_calendar.lookup.get_setting', return_value=False):
             self.assertAffected()
 
+    def test_links_to_objects_the_reader_may_not_view_have_no_name(self):
+        from ..views import target_groups
+
+        self.link(self.acc_here)
+        reader = make_user('reader')
+        [group] = target_groups(self.event, reader)
+        self.assertTrue(group['links'][0].hidden)
+        admin = make_user('admin', is_superuser=True)
+        self.assertFalse(target_groups(self.event, admin)[0]['links'][0].hidden)
+
     def test_conflicts_warn_both_ways(self):
         from ..views import conflicts
 

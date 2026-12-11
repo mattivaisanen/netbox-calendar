@@ -12,7 +12,7 @@ from users.api.serializers import GroupSerializer, UserSerializer
 
 from .. import recurrence
 from ..choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
-from ..lookup import EXCLUDABLE, linkable_types
+from ..lookup import EXCLUDABLE, hidden_links, linkable_types
 from ..models import (
     ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
 )
@@ -87,10 +87,15 @@ class EventSerializer(NetBoxModelSerializer):
         return obj.recurrence_text()
 
     def get_links(self, obj):
+        # The name of an object the caller may not view is left out (null).
+        links = list(obj.links.all())
+        request = self.context.get('request')
+        hidden = hidden_links(links, request.user) if request is not None else set()
         return [
             {'id': link.pk, 'object_type': f'{link.object_type.app_label}.{link.object_type.model}',
-             'object_id': link.object_id, 'object': link.object_repr, 'exclude': link.exclude}
-            for link in obj.links.all()
+             'object_id': link.object_id, 'object': None if link.pk in hidden else link.object_repr,
+             'exclude': link.exclude}
+            for link in links
         ]
 
     def get_occurrence_changes(self, obj):
@@ -114,6 +119,16 @@ class EventObjectSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer
                   'created', 'last_updated')
         read_only_fields = ('object_repr',)
         brief_fields = ('id', 'url', 'display', 'event', 'object_type', 'object_id', 'exclude')
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if request is not None and instance.pk in hidden_links([instance], request.user):
+            # An object the caller may not view: no name, no nested object.
+            for name in ('object', 'object_repr', 'display'):
+                if name in data:
+                    data[name] = None
+        return data
 
     def validate(self, data):
         content_type = data.get('object_type') or getattr(self.instance, 'object_type', None)

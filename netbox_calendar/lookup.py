@@ -437,6 +437,17 @@ def _names(objects, limit=10):
     return names
 
 
+def hidden_links(links, user):
+    """
+    The pks of `links` (EventObject rows) whose object `user` may not view:
+    shown without a name, as the name itself is what the user may not see.
+    Links to deleted objects are not hidden (only their stored name is left).
+    """
+    links = [link for link in links if link.object is not None]
+    allowed = {(type(obj), obj.pk) for obj in visible([link.object for link in links], user)}
+    return {link.pk for link in links if (type(link.object), link.object.pk) not in allowed}
+
+
 def visible(objects, user):
     """
     The objects of `objects` that `user` may view, in order. Objects of one

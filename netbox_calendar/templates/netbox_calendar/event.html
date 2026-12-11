@@ -366,8 +366,8 @@
                   {# The count sits by the kind, as the counts in the card headers do. #}
                   {{ group.name }}&nbsp;<span class="badge text-bg-secondary nbcal-count ms-1">{{ group.links|length }}</span>
                 </th>
-                <td class="nbcal-joined" title="{% for link in group.links %}{{ link.object|default:link.object_repr }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-                  {% for link in group.preview %}{% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                <td class="nbcal-joined" title="{% for link in group.links %}{% if link.hidden %}{% trans "Object you may not view" %}{% else %}{{ link.object|default:link.object_repr }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}">
+                  {% for link in group.preview %}{% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
                   {% if group.more %}<span class="text-secondary">{% blocktrans with more=group.more %}and {{ more }} more{% endblocktrans %}</span>{% endif %}
                 </td>
                 <td class="nbcal-act">
@@ -382,7 +382,7 @@
                   <tr>
                     <th scope="row"></th>
                     <td>
-                      {% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
+                      {% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
                     </td>
                     <td class="nbcal-act">
                       {% if can_edit %}
@@ -405,7 +405,7 @@
                     {% endif %}
                   </th>
                   <td>
-                    {% if link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
+                    {% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
                   </td>
                   <td class="nbcal-act">
                     {% if can_edit %}

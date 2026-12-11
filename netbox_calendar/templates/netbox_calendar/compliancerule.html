@@ -40,12 +40,12 @@ buttons show one status only.
     <div class="card">
       <h2 class="card-header">{% trans "Objects" %}</h2>
       <table class="table table-hover attr-table">
-        {% for link in object.links.all %}
+        {% for link in rule_links %}
           <tr>
             <th scope="row">{% if link.exclude %}{% trans "Exclude" %}{% else %}{% trans "Include" %}{% endif %}</th>
             <td>
               <span class="text-secondary">{{ link.object_type.name|capfirst }}:</span>
-              {% if link.object %}<a href="{{ link.object.get_absolute_url }}">{{ link.object }}</a>{% else %}{{ link.object_repr }} <span class="text-secondary">({% trans "deleted" %})</span>{% endif %}
+              {% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}<a href="{{ link.object.get_absolute_url }}">{{ link.object }}</a>{% else %}{{ link.object_repr }} <span class="text-secondary">({% trans "deleted" %})</span>{% endif %}
             </td>
           </tr>
         {% empty %}

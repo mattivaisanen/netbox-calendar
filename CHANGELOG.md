@@ -86,6 +86,11 @@
   card and banner too), with the scope roll-up on; with it off, only the
   interface itself (#78).
 
+- Link objects and Add people on the event page offer only objects,
+  groups and contacts the user may view. The Scope card, timeline,
+  compliance rule page and API show "Object you may not view" (no name)
+  for linked objects the reader may not view (#79).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
