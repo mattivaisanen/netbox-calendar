@@ -12,6 +12,7 @@ rule in words.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone as dt_timezone
+from itertools import islice
 
 from dateutil import rrule as du
 from django.utils import formats, timezone
@@ -21,6 +22,9 @@ from django.utils.translation import gettext as _, ngettext
 ALLOWED_FREQS = ('HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY')
 # The most occurrences ever expanded in one go, as a safety net.
 MAX_OCCURRENCES = 5000
+# The most occurrences a rule with an end (COUNT or UNTIL) may have: finding
+# its last one walks the whole series.
+MAX_SERIES = 10000
 
 WEEKDAYS = ('MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU')
 
@@ -67,6 +71,24 @@ def _rule(text, start):
     return du.rrulestr(f'RRULE:{text}', dtstart=_local(start))
 
 
+def wall_span(event):
+    """
+    How long each occurrence lasts on the clock: the local time from the
+    event's start to its end, ignoring daylight saving changes in between.
+    A 07:00-15:00 shift stays 07:00-15:00 in every week, and an all-day
+    event keeps ending at midnight, even when its first occurrence crossed
+    a change and so lasted an hour more or less in real time.
+    """
+    return _local(event.end).replace(tzinfo=None) - _local(event.start).replace(tzinfo=None)
+
+
+def occurrence_end(event, start):
+    """When the occurrence of `event` starting at `start` ends (same clock span as the first)."""
+    local = _local(start)
+    # Wall-clock arithmetic on naive local time, then back to an aware time.
+    return timezone.make_aware(local.replace(tzinfo=None) + wall_span(event), local.tzinfo)
+
+
 def _parts(text):
     """{'FREQ': 'WEEKLY', ...} of a rule."""
     parts = {}
@@ -110,6 +132,9 @@ def normalize(text, start):
         raise ValueError(_('Not a valid recurrence rule: {error}').format(error=error))
     if rule.after(_local(start), inc=True) is None:
         raise ValueError(_('This rule never happens after the start.'))
+    if ('COUNT' in parts or 'UNTIL' in parts) and next(islice(rule, MAX_SERIES, None), None) is not None:
+        raise ValueError(_('The rule has more than {count} occurrences. Repeat less often, end it sooner, '
+                           'or leave out the end.').format(count=MAX_SERIES))
     return text
 
 
@@ -126,11 +151,34 @@ def _until_utc(value):
     return aware.astimezone(dt_timezone.utc).strftime('%Y%m%dT%H%M%SZ')
 
 
+def ical_rule(event):
+    """
+    The event's rule as written to iCal. RFC 5545 wants UNTIL to have the
+    same kind of value as DTSTART: an all-day event's DTSTART is a date,
+    so its UNTIL (stored as a UTC time) is written as the local date.
+    """
+    parts = _parts(event.rrule)
+    if event.all_day and parts.get('UNTIL', '').endswith('Z'):
+        try:
+            until = datetime.strptime(parts['UNTIL'], '%Y%m%dT%H%M%SZ').replace(tzinfo=dt_timezone.utc)
+        except ValueError:
+            return event.rrule
+        parts['UNTIL'] = timezone.localtime(until).strftime('%Y%m%d')
+        return _join(parts)
+    return event.rrule
+
+
 def changes(event):
     """{original start: OccurrenceChange} of `event` (uses a prefetch when there is one)."""
     if event.pk is None:
         return {}
     return {change.original_start: change for change in event.occurrence_changes.all()}
+
+
+def is_skipped(event, original_start):
+    """Whether the occurrence of `event` at `original_start` was skipped."""
+    change = changes(event).get(original_start)
+    return change is not None and change.is_skipped
 
 
 def is_occurrence(event, moment):
@@ -150,7 +198,6 @@ def occurrences(event, after, before, limit=None):
     Skipped ones are left out and moved ones are at their new time. At most
     `limit` (and never more than MAX_OCCURRENCES).
     """
-    duration = event.end - event.start
     if not event.rrule:
         if event.start < before and event.end > after:
             return [Occurrence(event, event.start, event.end)]
@@ -163,19 +210,35 @@ def occurrences(event, after, before, limit=None):
     found = []
     limit = min(limit or MAX_OCCURRENCES, MAX_OCCURRENCES)
     # An occurrence overlaps when it starts before `before` and ends after `after`.
-    for count, start in enumerate(rule.xafter(_local(after - duration), inc=False)):
+    # Look back an hour more than the span: a daylight saving change can make one that long.
+    look_back = wall_span(event) + timedelta(hours=1)
+    for count, start in enumerate(rule.xafter(_local(after - look_back), inc=False)):
         if start >= before or len(found) >= limit or count >= MAX_OCCURRENCES:
             break
         if start in changed:
             # Skipped, or moved: a moved one is added below at its new time.
             continue
-        found.append(Occurrence(event, start, start + duration))
+        end = occurrence_end(event, start)
+        if end > after:
+            found.append(Occurrence(event, start, end))
     for change in changed.values():
         if change.is_moved and change.start < before and change.end > after \
                 and is_occurrence(event, change.original_start):
             found.append(Occurrence(event, change.start, change.end, change.original_start, change))
     found.sort(key=lambda occurrence: occurrence.start)
     return found[:limit]
+
+
+def monthly_date_parts(day):
+    """
+    The rule parts of "every month on day `day`". Days 29-31 don't exist in
+    every month, and RFC 5545 would skip those months: such a rule picks
+    the last of days 28..`day` the month has, so 31 Jan repeats on 28 (or
+    29) Feb, 31 Mar, 30 Apr, ...
+    """
+    if day < 29:
+        return {'BYMONTHDAY': str(day)}
+    return {'BYMONTHDAY': ','.join(str(number) for number in range(28, day + 1)), 'BYSETPOS': '-1'}
 
 
 def build(kind, start, interval=1, weekdays=(), until=None, count=None):
@@ -195,7 +258,7 @@ def build(kind, start, interval=1, weekdays=(), until=None, count=None):
         parts['BYDAY'] = ','.join(days or [WEEKDAYS[local.weekday()]])
     elif kind == MONTHLY_DATE:
         parts['FREQ'] = 'MONTHLY'
-        parts['BYMONTHDAY'] = str(local.day)
+        parts.update(monthly_date_parts(local.day))
     elif kind == MONTHLY_WEEKDAY:
         parts['FREQ'] = 'MONTHLY'
         nth = (local.day - 1) // 7 + 1
@@ -241,8 +304,11 @@ def parse_simple(text, start):
         days = parts.get('BYDAY', WEEKDAYS[local.weekday()]).split(',')
         if all(day in WEEKDAYS for day in days):
             return {**fields, 'kind': WEEKLY, 'weekdays': days}
-    if freq == 'MONTHLY' and parts == {'BYMONTHDAY': str(local.day)}:
+    if freq == 'MONTHLY' and parts == monthly_date_parts(local.day):
         return {**fields, 'kind': MONTHLY_DATE}
+    if freq == 'MONTHLY' and parts == {'BYMONTHDAY': str(local.day)}:
+        # Day 29-31 from before shorter months were handled: those months are skipped.
+        return {**fields, 'kind': MONTHLY_DATE, 'skips_short_months': True}
     if freq == 'MONTHLY' and parts == {'BYDAY': _parts(build(MONTHLY_WEEKDAY, start))['BYDAY']}:
         return {**fields, 'kind': MONTHLY_WEEKDAY}
     return {'kind': CUSTOM}
@@ -279,6 +345,10 @@ def describe(text, start):
         words = ngettext('Every month on day %(day)s', 'Every %(n)s months on day %(day)s', interval) % {
             'n': interval, 'day': local.day,
         }
+        if simple.get('skips_short_months'):
+            words += ' ' + _('(skips months without that day)')
+        elif local.day >= 29:
+            words += ' ' + _('(or the last day of shorter months)')
     elif kind == MONTHLY_WEEKDAY:
         byday = parts['BYDAY']
         number, day = int(byday[:-2]), byday[-2:]
@@ -298,18 +368,42 @@ def describe(text, start):
     return words
 
 
+def is_endless(text):
+    """Whether rule `text` repeats forever (no COUNT or UNTIL). Reads the rule, expands nothing."""
+    parts = _parts(text)
+    return bool(text) and 'COUNT' not in parts and 'UNTIL' not in parts
+
+
+def last_occurrence(event):
+    """
+    (start, end) of the last occurrence the rule gives, or None for a
+    series without an end. Finding it walks the whole series, so the
+    answer is kept on the event (for its rule and times) for the rest of
+    the request. Moves of the last occurrence are not looked up.
+    """
+    if not event.rrule:
+        return event.start, event.end
+    if is_endless(event.rrule):
+        return None
+    key = (event.rrule, event.start, event.end)
+    cached = getattr(event, '_last_occurrence', None)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    last = None
+    try:
+        for last in _rule(event.rrule, event.start):
+            pass
+    except (ValueError, TypeError):
+        last = None
+    found = (last, occurrence_end(event, last)) if last is not None else (event.start, event.end)
+    event._last_occurrence = (key, found)
+    return found
+
+
 def latest_end(event):
     """When the last occurrence ends, or None for a series without an end."""
-    if not event.rrule:
-        return event.end
-    parts = _parts(event.rrule)
-    if 'COUNT' not in parts and 'UNTIL' not in parts:
-        return None
-    try:
-        starts = list(_rule(event.rrule, event.start))[-1:]
-    except (ValueError, TypeError):
-        return event.end
-    return (starts[0] + (event.end - event.start)) if starts else event.end
+    found = last_occurrence(event)
+    return found[1] if found else None
 
 
 def window(days_before=0, days_after=0, now=None):

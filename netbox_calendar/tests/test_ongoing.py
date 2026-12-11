@@ -33,6 +33,15 @@ class OngoingEventTests(TestCase):
         Event.objects.filter(pk=event.pk).update(end=event.start + timedelta(hours=1))
         return Event.objects.get(pk=event.pk)
 
+    def test_done_or_cancelled_resolves_it(self):
+        # Set Done through bulk edit or the API: resolved now, not left ongoing forever.
+        event = self.make_ongoing()
+        event.status = EventStatusChoices.DONE
+        event.save()
+        event.refresh_from_db()
+        self.assertFalse(event.ongoing)
+        self.assertLessEqual(event.end, timezone.now())
+
     def test_end_is_always_today(self):
         event = self.make_ongoing()
         self.assertEqual(event.end, ongoing_end(event.start))

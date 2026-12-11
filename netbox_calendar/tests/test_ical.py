@@ -75,6 +75,13 @@ class ICalTests(TestCase):
         self.assertIn('DTSTART;VALUE=DATE:20260407', lines)
         self.assertIn('DTEND;VALUE=DATE:20260408', lines)
 
+    def test_all_day_series_until_is_a_date(self):
+        self.event.all_day = True
+        self.event.rrule = 'FREQ=WEEKLY;UNTIL=20260505'
+        self.event.full_clean()
+        lines = unfold(ical.calendar([self.event])).split('\r\n')
+        self.assertIn('RRULE:FREQ=WEEKLY;UNTIL=20260505', lines)
+
     @override_settings(TIME_ZONE='UTC')
     def test_utc_without_timezone_block(self):
         text = ical.calendar([self.event])

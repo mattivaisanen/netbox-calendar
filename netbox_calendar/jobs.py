@@ -38,7 +38,7 @@ from .plugin_settings import get_setting, on
 
 logger = logging.getLogger('netbox_calendar.jobs')
 
-# Sent notices are forgotten after this long.
+# Sent notices are forgotten this long after they were sent and their occurrence started.
 KEEP_SENT = timedelta(days=35)
 
 
@@ -84,6 +84,14 @@ def update_statuses(now):
     for event, status in changes:
         try:
             with transaction.atomic():
+                # Read the event again, locked: someone may have changed or
+                # cancelled it since the query above. Saving the old copy would
+                # undo their change, so the decision is taken again on what is
+                # stored now.
+                event = Event.objects.select_for_update().filter(pk=event.pk).first()
+                status = event and status_change(event, now)
+                if not status:
+                    continue
                 _set_status(event, status, request, queue)
             count += 1
         except Exception:
@@ -102,15 +110,42 @@ def series_status_changes(events, now):
         status__in=EventStatusChoices.ACTIVE, start__lte=now,
     ).prefetch_related('occurrence_changes')
     for event in series:
-        current = event.next_occurrence(now)
-        if current is not None and current.is_running(now):
-            if event.status != EventStatusChoices.IN_PROGRESS:
-                changes.append((event, EventStatusChoices.IN_PROGRESS))
-        elif current is None:
-            changes.append((event, EventStatusChoices.DONE))
-        elif event.status == EventStatusChoices.IN_PROGRESS:
-            changes.append((event, _status_before_start(event)))
+        status = _series_status(event, now)
+        if status:
+            changes.append((event, status))
     return changes
+
+
+def _series_status(event, now):
+    """The status series `event` should move to at `now`, or None to leave it."""
+    current = event.next_occurrence(now)
+    if current is not None and current.is_running(now):
+        if event.status != EventStatusChoices.IN_PROGRESS:
+            return EventStatusChoices.IN_PROGRESS
+    elif current is None:
+        return EventStatusChoices.DONE
+    elif event.status == EventStatusChoices.IN_PROGRESS:
+        return _status_before_start(event)
+    return None
+
+
+def status_change(event, now):
+    """
+    The status `event` (as stored now) should move to at `now`, or None.
+    The same rules as the queries in update_statuses(), for one event.
+    """
+    if event.status not in EventStatusChoices.ACTIVE or event.start is None or event.start > now:
+        return None
+    if event.rrule:
+        status = _series_status(event, now)
+    elif event.ongoing or (event.end is not None and event.end > now):
+        # Started and not over (an ongoing event is never done until resolved).
+        status = EventStatusChoices.IN_PROGRESS
+    elif event.end is not None:
+        status = EventStatusChoices.DONE
+    else:
+        status = None
+    return status if status != event.status else None
 
 
 def _status_before_start(event):
@@ -229,7 +264,9 @@ def send_notices(now=None):
                     sent += _send_once(occurrence, kind, offset)
                 except Exception:
                     logger.exception('Notice %s about event #%s failed', kind, event.pk)
-    SentNotice.objects.filter(sent__lt=now - KEEP_SENT).delete()
+    # Forgotten only when both sent and its occurrence are long past: a long
+    # reminder is still due until the start, so it must be remembered till then.
+    SentNotice.objects.filter(sent__lt=now - KEEP_SENT, occurrence__lt=now - KEEP_SENT).delete()
     return sent
 
 

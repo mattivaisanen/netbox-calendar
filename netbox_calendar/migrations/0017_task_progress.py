@@ -10,6 +10,12 @@ def done_when_created(apps, schema_editor):
     TaskCompletion.objects.update(done_at=F('created'))
 
 
+def drop_unfinished(apps, schema_editor):
+    """Going back: before 0017 a row meant "done", so tasks only started have no row."""
+    TaskCompletion = apps.get_model('netbox_calendar', 'TaskCompletion')
+    TaskCompletion.objects.filter(done_at__isnull=True).delete()
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -40,5 +46,5 @@ class Migration(migrations.Migration):
             name="done_at",
             field=models.DateTimeField(blank=True, null=True, verbose_name="done at"),
         ),
-        migrations.RunPython(done_when_created, migrations.RunPython.noop),
+        migrations.RunPython(done_when_created, drop_unfinished),
     ]

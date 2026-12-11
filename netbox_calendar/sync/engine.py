@@ -16,6 +16,7 @@ next sync.
 """
 import logging
 import time
+import uuid
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -37,8 +38,11 @@ logger = logging.getLogger('netbox_calendar.sync')
 #: Events that ended longer ago than this are left out (and removed).
 PAST = timedelta(days=30)
 
-#: One sync per connection at a time; a second one waits this long, then gives up.
-LOCK_SECONDS = 600
+#: How long a sync job may run in the background worker.
+JOB_TIMEOUT = 1800
+#: One sync per connection at a time. The lock outlives the longest job, so a
+#: slow sync is never joined by a second one; a second one waits LOCK_WAIT, then gives up.
+LOCK_SECONDS = JOB_TIMEOUT + 300
 LOCK_WAIT = 60
 
 
@@ -70,11 +74,13 @@ class _Lock:
 
     def __init__(self, connection):
         self.key = f'netbox_calendar_sync_{connection.pk}'
+        # Stored as the lock's value, so only the worker that took the lock releases it.
+        self.owner = uuid.uuid4().hex
         self.held = False
 
     def __enter__(self):
         deadline = time.monotonic() + LOCK_WAIT
-        while not cache.add(self.key, 1, LOCK_SECONDS):
+        while not cache.add(self.key, self.owner, LOCK_SECONDS):
             if time.monotonic() > deadline:
                 return False
             time.sleep(1)
@@ -82,7 +88,7 @@ class _Lock:
         return True
 
     def __exit__(self, *exc):
-        if self.held:
+        if self.held and cache.get(self.key) == self.owner:
             cache.delete(self.key)
 
 
@@ -166,8 +172,18 @@ def _sync_as_viewer(provider, connection, event_ids):
         connection.status = CalendarConnection.STATUS_ERROR if errors else CalendarConnection.STATUS_ACTIVE
     if event_ids is None:
         connection.last_sync = timezone.now()
-    connection.save(update_fields=('status', 'last_error', 'last_sync'))
+    _store(connection, 'status', 'last_error', 'last_sync')
     return pushed, removed
+
+
+def _store(connection, *fields):
+    """
+    Save `fields` of the connection. A connection the user disconnected
+    while it synced is gone: nothing to save, and no error either.
+    """
+    CalendarConnection.objects.filter(pk=connection.pk).update(
+        **{name: getattr(connection, name) for name in fields},
+    )
 
 
 def expire(connection, reason):
@@ -175,8 +191,8 @@ def expire(connection, reason):
     first_time = connection.status != CalendarConnection.STATUS_EXPIRED
     connection.status = CalendarConnection.STATUS_EXPIRED
     connection.last_error = reason[:2000]
-    connection.save(update_fields=('status', 'last_error'))
-    if first_time:
+    _store(connection, 'status', 'last_error')
+    if first_time and CalendarConnection.objects.filter(pk=connection.pk).exists():
         object_type = ObjectType.objects.get_for_model(connection)
         Notification.objects.filter(object_type=object_type, object_id=connection.pk).delete()
         Notification.objects.create(
@@ -207,8 +223,12 @@ def sync_all():
     """The hourly job: a full sync of every connection. Returns how many were synced."""
     count = 0
     for connection in active_connections():
-        if sync_connection(connection) is not None:
-            count += 1
+        try:
+            if sync_connection(connection) is not None:
+                count += 1
+        except Exception:
+            # One broken connection doesn't stop the others.
+            logger.exception('Sync of connection #%s failed', connection.pk)
     return count
 
 
@@ -234,4 +254,4 @@ def enqueue(function, *args):
     """Run `function` (a name in this module) in NetBox's background worker."""
     import django_rq
 
-    django_rq.get_queue('default').enqueue(f'{__name__}.{function}', *args, job_timeout=1800)
+    django_rq.get_queue('default').enqueue(f'{__name__}.{function}', *args, job_timeout=JOB_TIMEOUT)

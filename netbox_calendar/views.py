@@ -25,17 +25,19 @@ from dcim.models import Device
 from virtualization.models import VirtualMachine
 from extras.models import JournalEntry
 from netbox.views import generic
+from utilities.exceptions import AbortRequest
+from utilities.forms.utils import restrict_form_fields
 from utilities.htmx import htmx_partial
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
 from . import agenda, compliance, export, filtersets, forms, ical, integrations, notifications, plugin_settings, recurrence, tables
 from .lookup import (
-    DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, visible,
+    DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, hidden_links, visible,
 )
 from .choices import ComplianceStatusChoices, TaskListChoices
 from .models import (
     CalendarConnection, ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
-    TaskCompletion, display_name, ended_ids, moment_text, occurrence_key, span_text,
+    TaskCompletion, display_name, end_q, ended_ids, moment_text, occurrence_key, span_text,
 )
 from .permissions import can_edit, editable
 
@@ -219,30 +221,54 @@ def conflicts(event, user):
     if occurrence is None:
         return []
     devices, vms = affected_devices(event), affected_vms(event)
-    # Candidates: events linking something this one links, or one of its devices or VMs.
-    keys = list(event.links.filter(exclude=False).values_list('object_type_id', 'object_id'))
-    for found in (devices, vms):
-        content_type = ContentType.objects.get_for_model(found.model)
-        keys += [(content_type.pk, pk) for pk in found.values_list('pk', flat=True)[:DEVICES_SHOWN]]
-    if not keys:
-        return []
-
-    condition = Q()
-    for type_id, object_id in keys:
-        condition |= Q(links__object_type_id=type_id, links__object_id=object_id, links__exclude=False)
-    others = Event.objects.restrict(user, 'view').exclude(pk=event.pk).exclude(status='cancelled').filter(condition)
+    # Candidates: every event that may run at the same time, whatever way it
+    # names its objects (picked, by site, role or tag, or by a filter), so
+    # two clashing events warn about each other. _same_targets() decides.
+    # A series is a candidate once started and not done; its occurrences are
+    # checked below (in memory), and only those overlapping in time cost queries.
+    at_the_time = Q(rrule='', start__lt=occurrence.end) & end_q('gt', occurrence.start) \
+        | (~Q(rrule='') & Q(start__lt=occurrence.end))
+    others = Event.objects.restrict(user, 'view').exclude(pk=event.pk).exclude(status__in=('cancelled', 'done')) \
+        .filter(at_the_time).filter(Q(links__exclude=False) | Q(filter_object_type__isnull=False))
     found = []
-    for other in others.distinct().select_related('event_type'):
+    for other in others.distinct().select_related('event_type').prefetch_related('occurrence_changes'):
         overlapping = other.occurrences(occurrence.start, occurrence.end)
         if overlapping and _same_targets(event, other, devices, vms):
             found.append((other, overlapping[0]))
     return found
 
 
-def target_groups(event):
-    """The event's links by kind for the Scope card: criteria, picked ones, then excluded ones."""
+def link_names(entries, user, limit=5):
+    """
+    Put on each entry's event the names of its first `limit` links (as
+    `link_names`) for the timeline, leaving out those `user` may not view.
+    """
+    done = {}
+    for entry in entries:
+        event = entry.event
+        if event is None:
+            continue
+        if event.pk not in done:
+            links = list(event.links.all())
+            hidden = hidden_links(links, user)
+            done[event.pk] = [
+                (_('not {name}').format(name=link.object_repr) if link.exclude else link.object_repr)
+                for link in links if link.pk not in hidden
+            ][:limit]
+        event.link_names = done[event.pk]
+
+
+def target_groups(event, user):
+    """
+    The event's links by kind for the Scope card: criteria, picked ones, then
+    excluded ones. A link to an object `user` may not view is marked hidden
+    (shown without its name).
+    """
     groups = {}
-    for link in event.links.select_related('object_type'):
+    links = list(event.links.select_related('object_type'))
+    hidden = hidden_links(links, user)
+    for link in links:
+        link.hidden = link.pk in hidden
         label = forms.type_label(link.object_type)
         model = link.object_type.model_class()
         name = model._meta.verbose_name_plural if model else link.object_type.name
@@ -265,6 +291,10 @@ def target_groups(event):
 
 #: How many names a folded group of picked objects shows on its line.
 GROUP_PREVIEW = 3
+
+#: The years the month view shows; the weeks around the very first and last
+#: years of the date range can't be computed.
+MIN_YEAR, MAX_YEAR = 1900, 2999
 
 #: How many affected devices (and VMs) an event checks for conflicts.
 DEVICES_SHOWN = 100
@@ -295,7 +325,7 @@ class EventView(generic.ObjectView):
             'shown_state': (
                 'running' if shown.is_running(now) else 'ended' if shown.end <= now else 'next'
             ) if instance.rrule else '',
-            'target_groups': target_groups(instance),
+            'target_groups': target_groups(instance, request.user),
             # (label, places) for each kind of place set, for the Where card;
             # only places the reader may view.
             'where': [
@@ -494,7 +524,7 @@ def occurrence_from(event, value):
     change = event.occurrence_changes.filter(original_start=moment, start__isnull=False).first()
     if change is not None:
         return recurrence.Occurrence(event, change.start, change.end, moment, change)
-    return recurrence.Occurrence(event, moment, moment + event.duration)
+    return recurrence.Occurrence(event, moment, recurrence.occurrence_end(event, moment))
 
 
 class EventLiveView(ConditionalLoginRequiredMixin, View):
@@ -609,6 +639,13 @@ class EventDeleteView(generic.ObjectDeleteView):
 class EventBulkImportView(generic.BulkImportView):
     queryset = Event.objects.all()
     model_form = forms.EventImportForm
+
+    def save_object(self, object_form, request):
+        # A row with an id changes that event: only allowed on events the user may edit, as in the form.
+        instance = object_form.instance
+        if instance.pk and not editable(Event.objects.filter(pk=instance.pk), request.user).exists():
+            raise AbortRequest(_('You may not change event {id}.').format(id=instance.pk))
+        return super().save_object(object_form, request)
 
 
 @register_model_view(Event, 'bulk_edit', path='edit', detail=False)
@@ -863,7 +900,7 @@ class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
         vm_count = vms.count()
         others = [obj for obj in targets.picked if not isinstance(obj, (Device, VirtualMachine))]
         if event.filter_object_type_id and not targets.filter_is_criterion and targets.filtered is not None:
-            others_count = len(others) + targets.filtered.count()
+            others_count = len(others) + targets.filtered.restrict(request.user, 'view').count()
         else:
             others_count = len(others)
         return render(request, self.template_name, {
@@ -888,6 +925,8 @@ class EventLinkView(EventChangeMixin, View):
     def get(self, request, pk):
         event = self.get_event(request, pk)
         form = forms.LinkObjectsForm(initial=request.GET.dict())
+        # Only objects the user may view can be picked (NetBox's edit views do the same).
+        restrict_form_fields(form, request.user)
         if htmx_partial(request):
             return render(request, 'htmx/form.html', {'form': form})
         return render(request, self.template_name, {'object': event, 'form': form})
@@ -895,6 +934,8 @@ class EventLinkView(EventChangeMixin, View):
     def post(self, request, pk):
         event = self.get_event(request, pk)
         form = forms.LinkObjectsForm(data=request.POST)
+        # Only objects the user may view can be picked (NetBox's edit views do the same).
+        restrict_form_fields(form, request.user)
         if not form.is_valid():
             return render(request, self.template_name, {'object': event, 'form': form})
         form.save_links(event)
@@ -967,11 +1008,15 @@ class EventPeopleAddView(EventChangeMixin, View):
     def get(self, request, pk):
         event = self.get_event(request, pk)
         form = forms.AddPeopleForm(initial=request.GET.dict(), editor=request.user)
+        # Only objects the user may view can be picked (NetBox's edit views do the same).
+        restrict_form_fields(form, request.user)
         return render(request, self.template_name, {'object': event, 'form': form})
 
     def post(self, request, pk):
         event = self.get_event(request, pk)
         form = forms.AddPeopleForm(data=request.POST, editor=request.user)
+        # Only objects the user may view can be picked (NetBox's edit views do the same).
+        restrict_form_fields(form, request.user)
         if not form.is_valid():
             return render(request, self.template_name, {'object': event, 'form': form})
         # One transaction, so adding several people sends one notice.
@@ -1065,6 +1110,9 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
         action = request.POST.get('action') or ('done' if request.POST.get('done') else 'undo')
         if action not in ('start', 'done', 'undo'):
             raise Http404
+        if action != 'undo' and event.rrule and recurrence.is_skipped(event, occurrence.original_start):
+            # Skipped after the page was opened: nothing happens then, so nothing to tick.
+            raise PermissionDenied(_('This occurrence was skipped.'))
         key = occurrence_key(event, occurrence)
         notice = ''
         now = timezone.now()
@@ -1395,6 +1443,9 @@ class MonthView(ConditionalLoginRequiredMixin, View):
             year = int(request.GET.get('year', today.year))
             month = int(request.GET.get('month', today.month))
             shown = date(year, month, 1)
+            if not MIN_YEAR <= year <= MAX_YEAR:
+                # The weeks around the first and last years overflow the date range.
+                raise ValueError
         except ValueError:
             shown = today.replace(day=1)
         first_weekday = int(plugin_settings.get_setting('first_weekday', 0) or 0)
@@ -1443,6 +1494,7 @@ class TimelineView(ConditionalLoginRequiredMixin, View):
             ongoing = filtered_events(request, drop=('past',)).filter(ongoing=True)
             events = Event.objects.filter(Q(pk__in=events.values('pk')) | Q(pk__in=ongoing.values('pk')))
         entries = agenda.entries(events, after, before, request.user)
+        link_names(entries, request.user)
         groups = agenda.by_day(
             entries, first_day=None if past else today, days=(timezone.localtime(after).date(), today),
         )
@@ -1860,7 +1912,13 @@ class ComplianceRuleView(generic.ObjectView):
         status = request.GET.get('status', '')
         shown = [row for row in rows if row.status == status] if status in counts else rows
         attention = [row for row in rows if row.status in ComplianceStatusChoices.NOTIFY]
+        # The rule's objects; those the user may not view without their names.
+        links = list(instance.links.select_related('object_type'))
+        hidden = hidden_links(links, request.user)
+        for link in links:
+            link.hidden = link.pk in hidden
         return {
+            'rule_links': links,
             'rows': shown,
             'total': len(rows),
             'status': status if status in counts else '',

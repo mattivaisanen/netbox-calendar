@@ -254,6 +254,10 @@ class Targets:
         self.included = [obj for objects in self.criteria.values() for obj in objects] + self.picked
         self.included_keys = _keys(self.included)
         self.excluded_keys = _keys(self.excluded)
+        # With the roll-up, a picked component (interface, port, ...) takes in its
+        # device or VM, as affected_devices() and affected_vms() count it.
+        owners = [_device_of(obj) or _vm_of(obj) for obj in self.picked] if self.rollup else []
+        self.owner_keys = _keys([owner for owner in owners if owner is not None])
 
         # The filter: a criterion for devices or VMs, a list of objects otherwise.
         self.filter_model = event.filter_object_type.model_class() if event.filter_object_type_id else None
@@ -296,7 +300,9 @@ class Targets:
         target = target or obj
         if target._meta.label_lower in DEVICE_LABELS:
             # A device or VM (or a component of one): picked, or meeting the criteria.
-            return _key(target) in self.included_keys or self.criteria_match(target)
+            # The device or VM itself also when one of its components is picked.
+            return _key(target) in self.included_keys or self.criteria_match(target) \
+                or (target is obj and _key(obj) in self.owner_keys)
         if self.filter_model is type(obj) and not self.filter_is_criterion:
             return self.filtered.filter(pk=obj.pk).exists()
         # A site, rack, ...: the event is about it or about where it sits.
@@ -367,7 +373,8 @@ def _affected(model, matches, owner_of, targets):
     for obj in targets.picked:
         if isinstance(obj, model):
             picked.add(obj.pk)
-        elif (owner := owner_of(obj)) is not None:
+        elif targets.rollup and (owner := owner_of(obj)) is not None:
+            # A picked component takes in its device (or VM), with the roll-up only.
             picked.add(owner.pk)
     if picked:
         condition |= Q(pk__in=picked)
@@ -428,6 +435,17 @@ def _names(objects, limit=10):
     if len(objects) > limit:
         names.append(_('{count} more').format(count=len(objects) - limit))
     return names
+
+
+def hidden_links(links, user):
+    """
+    The pks of `links` (EventObject rows) whose object `user` may not view:
+    shown without a name, as the name itself is what the user may not see.
+    Links to deleted objects are not hidden (only their stored name is left).
+    """
+    links = [link for link in links if link.object is not None]
+    allowed = {(type(obj), obj.pk) for obj in visible([link.object for link in links], user)}
+    return {link.pk for link in links if (type(link.object), link.object.pk) not in allowed}
 
 
 def visible(objects, user):
@@ -508,6 +526,31 @@ def describe(event, targets=None, user=None):
     return '. '.join(parts)
 
 
+def _component_links_q(obj):
+    """
+    For a device or VM, with the roll-up: filter for events that pick one of
+    its components (interfaces, ports, disks, ...). Empty for anything else.
+    """
+    from .models import EventObject
+
+    label = obj._meta.label_lower
+    if label not in DEVICE_LABELS or not get_setting('scope_rollup', True):
+        return Q()
+    owner_field = 'device' if label == 'dcim.device' else 'virtual_machine'
+    condition = Q()
+    # Only the component types events link to at all: one query each.
+    type_ids = EventObject.objects.filter(exclude=False).values_list('object_type', flat=True).distinct()
+    for content_type in ContentType.objects.filter(pk__in=type_ids):
+        model = content_type.model_class()
+        if model is None or model._meta.label_lower in DEVICE_LABELS:
+            continue
+        if not any(field.name == owner_field and field.is_relation for field in model._meta.get_fields()):
+            continue
+        pks = model.objects.filter(**{owner_field: obj}).values('pk')
+        condition |= Q(links__object_type=content_type, links__object_id__in=pks, links__exclude=False)
+    return condition
+
+
 def events_for_object(obj, queryset):
     """The events of `queryset` that concern `obj` (see Targets.concerns())."""
     # Candidates: events that include `obj` or something around it, or whose
@@ -518,6 +561,7 @@ def events_for_object(obj, queryset):
         condition |= Q(links__object_type=content_type, links__object_id=scope.pk, links__exclude=False)
     content_type = ContentType.objects.get_for_model(_device_of(obj) or obj)
     condition |= Q(filter_object_type=content_type)
+    condition |= _component_links_q(obj)
     candidates = Event.objects.filter(condition).distinct().select_related('filter_object_type')
     matched = [event.pk for event in candidates if Targets(event).concerns(obj)]
     return queryset.filter(pk__in=matched)

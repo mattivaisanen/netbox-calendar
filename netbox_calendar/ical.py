@@ -230,7 +230,7 @@ def event_lines(event, objects_text='', attendees=(), organizer=None, where_text
     ]
     moved = []
     if event.rrule:
-        lines.append(f'RRULE:{event.rrule}')
+        lines.append(f'RRULE:{recurrence.ical_rule(event)}')
         for original, change in sorted(recurrence.changes(event).items()):
             if not recurrence.is_occurrence(event, original):
                 continue  # The rule no longer has this occurrence.

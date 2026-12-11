@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -91,6 +93,35 @@ class TargetRuleTests(TestCase):
         # The location and the role pages list it too.
         self.assertIn(self.event, events_for_object(self.here, events))
         self.assertIn(self.event, events_for_object(self.access, events))
+
+    def test_picked_component_takes_in_its_device(self):
+        port = Interface.objects.create(device=self.acc_here, name='Gi0/1', type='1000base-t')
+        self.link(port)
+        self.assertAffected(self.acc_here)
+        self.assertIn(self.event, events_for_object(self.acc_here, Event.objects.all()))
+        # Without the roll-up the interface is just itself.
+        with mock.patch('netbox_calendar.lookup.get_setting', return_value=False):
+            self.assertAffected()
+
+    def test_links_to_objects_the_reader_may_not_view_have_no_name(self):
+        from ..views import target_groups
+
+        self.link(self.acc_here)
+        reader = make_user('reader')
+        [group] = target_groups(self.event, reader)
+        self.assertTrue(group['links'][0].hidden)
+        admin = make_user('admin', is_superuser=True)
+        self.assertFalse(target_groups(self.event, admin)[0]['links'][0].hidden)
+
+    def test_conflicts_warn_both_ways(self):
+        from ..views import conflicts
+
+        admin = make_user('admin', is_superuser=True)
+        self.link(self.here)  # Event A names the location only.
+        other = make_event(hours_from_now=24)
+        EventObject.objects.create(event=other, object=self.acc_here)  # Event B names a device in it.
+        self.assertEqual([found for found, _occurrence in conflicts(self.event, admin)], [other])
+        self.assertEqual([found for found, _occurrence in conflicts(other, admin)], [self.event])
 
 
 class VMTargetTests(TestCase):

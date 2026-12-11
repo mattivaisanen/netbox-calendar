@@ -51,10 +51,15 @@ class EventViewSet(NetBoxModelViewSet):
 
 
 class EventPartViewSet(NetBoxModelViewSet):
-    """Links and people: changing them needs permission to change their event."""
+    """
+    Links, people, tasks and occurrence changes: only those of events the
+    caller may view are listed, and changing them needs permission to
+    change their event.
+    """
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        queryset = queryset.filter(event__in=Event.objects.restrict(self.request.user, 'view'))
         if self.request.method not in SAFE_METHODS:
             queryset = queryset.filter(event__in=editable(Event.objects.all(), self.request.user))
         return queryset
@@ -129,8 +134,27 @@ class TaskCompletionViewSet(NetBoxModelViewSet):
         if not (can_edit(user, task.event) or task.assignee_id == user.pk):
             raise PermissionDenied('You may not tick off this task.')
 
+    def _check_order(self, task, occurrence, undo=False):
+        """
+        With the event's order forced, the same rule as the event page: a
+        task can't be done before the ones above it, and a done task can't
+        be taken back once a later one was started or done.
+        """
+        event = task.event
+        if not event.tasks_in_order:
+            return
+        from ..views import task_order_blocked
+
+        progress = list(TaskCompletion.objects.filter(task__event=event, occurrence=occurrence))
+        waiting, locked = task_order_blocked(
+            event, list(event.tasks.all()), {c.task_id for c in progress if c.is_done}, {c.task_id for c in progress},
+        )
+        if (task.pk in locked) if undo else (task.pk in waiting):
+            raise ValidationError({'task': 'Tasks of this event are done in order.'})
+
     def perform_create(self, serializer):
         self._check(serializer)
+        self._check_order(serializer.validated_data['task'], serializer.validated_data.get('occurrence'))
         # Made through the API: done now, by the caller.
         serializer.validated_data['done_by'] = self.request.user
         serializer.validated_data['done_at'] = timezone.now()
@@ -138,7 +162,20 @@ class TaskCompletionViewSet(NetBoxModelViewSet):
 
     def perform_update(self, serializer):
         self._check(serializer)
+        instance = serializer.instance
+        task = serializer.validated_data.get('task', instance.task)
+        occurrence = serializer.validated_data.get('occurrence', instance.occurrence)
+        if (task.pk, occurrence) != (instance.task_id, instance.occurrence):
+            # Moved to another task or occurrence: taken back here, done there.
+            self._check_order(instance.task, instance.occurrence, undo=True)
+            self._check_order(task, occurrence)
         super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        # Deleting a tick takes the task back.
+        if instance.is_done:
+            self._check_order(instance.task, instance.occurrence, undo=True)
+        super().perform_destroy(instance)
 
 
 class ComplianceRuleViewSet(NetBoxModelViewSet):

@@ -1,7 +1,13 @@
 {% load i18n %}
-{% with entry=running.0 %}
+{# The change freeze badge. Without permission to view the freeze event: no title and no link. #}
+{% if visible %}
   <a href="{{ entry.url }}" class="btn btn-danger btn-sm me-2"
      title="{% if entry.ongoing %}{% blocktrans with title=entry.title %}{{ title }}, ongoing{% endblocktrans %}{% else %}{% blocktrans with title=entry.title end=entry.end|date:'SHORT_DATETIME_FORMAT' %}{{ title }}, until {{ end }}{% endblocktrans %}{% endif %}">
     <i class="mdi mdi-snowflake"></i> {% trans "Change freeze" %}
   </a>
-{% endwith %}
+{% else %}
+  <span class="btn btn-danger btn-sm me-2" style="cursor: default"
+        title="{% if entry.ongoing %}{% trans "Ongoing" %}{% else %}{% blocktrans with end=entry.end|date:'SHORT_DATETIME_FORMAT' %}Until {{ end }}{% endblocktrans %}{% endif %}">
+    <i class="mdi mdi-snowflake"></i> {% trans "Change freeze" %}
+  </span>
+{% endif %}

@@ -59,6 +59,17 @@ def default_reminders():
     return [1440, 60]
 
 
+#: The longest reminder: a year. Longer ones are typing mistakes, and each one
+#: makes the reminder job look that far ahead on every run.
+MAX_REMINDER = 52 * 7 * 1440
+
+
+def check_reminders(values):
+    """ValidationError for a reminder over MAX_REMINDER minutes."""
+    if any(value > MAX_REMINDER for value in values or ()):
+        raise ValidationError({'reminders': _('A reminder can be at most 52 weeks before the start.')})
+
+
 class EventType(NetBoxModel):
     """
     A kind of event (upgrade, planned downtime, ...): its color on the
@@ -136,6 +147,10 @@ class EventType(NetBoxModel):
 
     def get_absolute_url(self):
         return reverse('plugins:netbox_calendar:eventtype', args=[self.pk])
+
+    def clean(self):
+        super().clean()
+        check_reminders(self.reminders)
 
 
 class EventRole(NetBoxModel):
@@ -287,6 +302,14 @@ class Event(NetBoxModel):
         return instance
 
     def save(self, *args, **kwargs):
+        if self.ongoing and self.status in (EventStatusChoices.DONE, EventStatusChoices.CANCELLED):
+            # Set Done or Cancelled some other way than Resolve (bulk edit, API): that
+            # resolves it too, ending it now (or keeping its end, if not started yet).
+            # Left ongoing, its end would keep moving and nothing could resolve it.
+            self.ongoing = False
+            now = timezone.now()
+            if self.start is not None and self.start < now:
+                self.end = now
         if self.ongoing and self.start is not None:
             self.end = ongoing_end(self.start)
             # An ongoing issue that has started is happening, not planned.
@@ -333,6 +356,7 @@ class Event(NetBoxModel):
 
     def clean(self):
         super().clean()
+        check_reminders(self.reminders)
         if self.ongoing:
             self.clean_ongoing()
         if self.start and self.all_day:
@@ -427,7 +451,7 @@ class Event(NetBoxModel):
     @property
     def is_endless(self):
         """Whether this is a series that repeats with no end (no UNTIL or COUNT)."""
-        return bool(self.rrule) and recurrence.latest_end(self) is None
+        return recurrence.is_endless(self.rrule)
 
     def shown_occurrence(self, now=None):
         """
@@ -447,8 +471,8 @@ class Event(NetBoxModel):
         found = self.next_occurrence(now)
         if found is None:
             # Over: the last occurrence the rule gives (moves of it are not looked up).
-            end = recurrence.latest_end(self) or self.end
-            found = recurrence.Occurrence(self, end - self.duration, end)
+            start, end = recurrence.last_occurrence(self) or (self.start, self.end)
+            found = recurrence.Occurrence(self, start, end)
         if now is None:
             self._shown_occurrence = found
         return found
@@ -695,7 +719,7 @@ class OccurrenceChange(ChangeLoggedModel):
                 self.start, self.end = all_day_bounds(self.start, self.end)
             if self.end <= self.start:
                 raise ValidationError({'end': _('The end must be after the start.')})
-            if self.start == self.original_start and self.end == self.original_start + self.event.duration:
+            if self.start == self.original_start and self.end == recurrence.occurrence_end(self.event, self.original_start):
                 raise ValidationError(_('These are the original times. Bring the occurrence back instead.'))
         if not (self.reason or '').strip():
             raise ValidationError({'reason': _('Give a reason.')})

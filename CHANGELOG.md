@@ -21,6 +21,76 @@
   a person or a name someone else already removed says *Already removed*
   instead of an error page.
 
+- Event form: saving is refused when someone changed the event after the
+  form was opened (End now, Resolve, status, another editor). Tasks,
+  people and links added on the event page meanwhile are never deleted by
+  an older form, nor links to objects the editor may not view (#54, #55).
+
+- Automatic status reads each event again, locked, before saving it, so it
+  no longer undoes a cancel or edit made at the same moment (#56).
+
+- Repeating events keep the clock times of the first occurrence across
+  daylight saving changes; all-day series no longer gain or lose a day (#57).
+
+- A rule with an end may have at most 10,000 occurrences, and lists no
+  longer expand a whole series per row (#58).
+
+- API: links, people, tasks and occurrence changes are listed only for
+  events the caller may view (#59). Task completions keep Force order (#60).
+
+- Export Affected: CSV cells that would run as a formula open as text, and
+  the Excel file stays valid with & or < in the title or control
+  characters in a cell (#62, #63).
+
+- iCal: all-day series write UNTIL as a date, as RFC 5545 requires (#64).
+
+- Bulk import with an id column changes only events the user may edit (#65).
+
+- Calendar sync: the lock outlives the job and only its owner releases it,
+  so a slow sync can't be joined by a second one that duplicates events. A
+  connection removed during a sync no longer stops the hourly job (#66).
+
+- Tasks can't be ticked for an occurrence that was skipped (#67).
+
+- An ongoing event set to Done or Cancelled (bulk edit, API) is resolved,
+  instead of staying ongoing with no way to resolve it (#68).
+
+- Notices: the notify group and object subscribers hear only about events
+  they may view; people on the event are always told (#69).
+
+- Change freeze badge: a freeze waiting for approval shows no badge, and
+  users who may not view the freeze see the badge without its title or
+  link (#70).
+
+- Result preview counts only filtered objects the user may view (#71).
+
+- Month view: years outside 1900-2999 open the current month instead of
+  an error page (#72).
+
+- Migrating back past 0017 removes tasks that were only started, instead
+  of turning them into done ones (#73).
+
+- Reminders longer than 35 days are sent once, not again a month later (#74).
+
+- Reminders can be at most 52 weeks and event lengths at most 5 years; a
+  larger value is a form error instead of an error page (#75).
+
+- "Monthly on the same date" from day 29, 30 or 31 runs on the last day of
+  shorter months instead of skipping them. Older rules of this kind say
+  that they skip those months (#76).
+
+- Conflict warnings go both ways: an event naming a device now also warns
+  about a clashing event that reaches it by site, role, tag or filter (#77).
+
+- A picked interface or port takes in its device everywhere (device page
+  card and banner too), with the scope roll-up on; with it off, only the
+  interface itself (#78).
+
+- Link objects and Add people on the event page offer only objects,
+  groups and contacts the user may view. The Scope card, timeline,
+  compliance rule page and API show "Object you may not view" (no name)
+  for linked objects the reader may not view (#79).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
