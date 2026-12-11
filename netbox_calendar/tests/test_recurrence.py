@@ -83,6 +83,11 @@ class DaylightSavingTests(TestCase):
         second = recurrence.occurrences(event, local(2026, 10, 26), local(2026, 11, 2))[0]
         self.assertEqual(timezone.localtime(second.end), local(2026, 11, 1, 6))
 
+    def test_task_times_follow_the_clock(self):
+        # A task one day after a 09:00 start is at 09:00 the next day, across the change too.
+        self.assertEqual(recurrence.wall_add(local(2026, 10, 24, 9), 1440), local(2026, 10, 25, 9))
+        self.assertEqual(recurrence.wall_minutes(local(2026, 10, 24, 9), local(2026, 10, 25, 9)), 1440)
+
 
 @override_settings(TIME_ZONE='Europe/Helsinki')
 class OccurrenceTests(TestCase):

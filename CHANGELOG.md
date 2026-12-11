@@ -94,6 +94,9 @@
 - Editing one person on an event offers only users, groups and contacts
   the user may view (#80).
 
+- Task times keep their clock time across daylight saving changes; day
+  tasks of all-day events no longer show on the day before (#82).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

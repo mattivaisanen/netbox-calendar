@@ -754,7 +754,7 @@ def parse_task_time(text, start):
         if start is None:
             return None
         due = timezone.make_aware(due, timezone.get_current_timezone())
-        return int((due - start).total_seconds() // 60)
+        return recurrence.wall_minutes(start, due)
     clock = re.fullmatch(r'(?:([+-]?\d+)\s*d\s+)?(\d{1,2})[:.](\d{2})', text)
     if clock:
         days, hours, minutes = int(clock.group(1) or 0), int(clock.group(2)), int(clock.group(3))
@@ -767,7 +767,7 @@ def parse_task_time(text, start):
             datetime.combine(local.date() + timedelta(days=days), time(hours, minutes)),
             timezone.get_current_timezone(),
         )
-        return int((due - start).total_seconds() // 60)
+        return recurrence.wall_minutes(start, due)
     relative = re.fullmatch(r'([+-])?\s*((?:\d+\s*[wdhm]?\s*)+)', text)
     if not relative:
         raise ValidationError(
@@ -796,7 +796,7 @@ def parse_task_object(value):
 
 def task_moment_text(start, offset):
     """A task's time as the picker shows it ("2026-03-02 09:30:00"), in local time."""
-    return timezone.localtime(start + timedelta(minutes=offset)).strftime('%Y-%m-%d %H:%M:%S')
+    return timezone.localtime(recurrence.wall_add(start, offset)).strftime('%Y-%m-%d %H:%M:%S')
 
 
 def event_users(event, editor=None):
@@ -952,7 +952,7 @@ class TaskFieldsMixin(LoadedAtMixin):
             except ValidationError:
                 offset = None
             if offset is not None and start is not None and end is not None:
-                row['outside'] = offset < 0 or start + timedelta(minutes=offset) > end
+                row['outside'] = offset < 0 or recurrence.wall_add(start, offset) > end
             rows.append(row)
         return rows
 
