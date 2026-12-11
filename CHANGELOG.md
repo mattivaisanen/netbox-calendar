@@ -79,6 +79,13 @@
   shorter months instead of skipping them. Older rules of this kind say
   that they skip those months (#76).
 
+- Conflict warnings go both ways: an event naming a device now also warns
+  about a clashing event that reaches it by site, role, tag or filter (#77).
+
+- A picked interface or port takes in its device everywhere (device page
+  card and banner too), with the scope roll-up on; with it off, only the
+  interface itself (#78).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

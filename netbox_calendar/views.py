@@ -36,7 +36,7 @@ from .lookup import (
 from .choices import ComplianceStatusChoices, TaskListChoices
 from .models import (
     CalendarConnection, ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, FeedToken, PluginSetting,
-    TaskCompletion, display_name, ended_ids, moment_text, occurrence_key, span_text,
+    TaskCompletion, display_name, end_q, ended_ids, moment_text, occurrence_key, span_text,
 )
 from .permissions import can_edit, editable
 
@@ -220,20 +220,15 @@ def conflicts(event, user):
     if occurrence is None:
         return []
     devices, vms = affected_devices(event), affected_vms(event)
-    # Candidates: events linking something this one links, or one of its devices or VMs.
-    keys = list(event.links.filter(exclude=False).values_list('object_type_id', 'object_id'))
-    for found in (devices, vms):
-        content_type = ContentType.objects.get_for_model(found.model)
-        keys += [(content_type.pk, pk) for pk in found.values_list('pk', flat=True)[:DEVICES_SHOWN]]
-    if not keys:
-        return []
-
-    condition = Q()
-    for type_id, object_id in keys:
-        condition |= Q(links__object_type_id=type_id, links__object_id=object_id, links__exclude=False)
-    others = Event.objects.restrict(user, 'view').exclude(pk=event.pk).exclude(status='cancelled').filter(condition)
+    # Candidates: every event that may run at the same time, whatever way it
+    # names its objects (picked, by site, role or tag, or by a filter), so
+    # two clashing events warn about each other. _same_targets() decides.
+    # A series is a candidate once started; its occurrences are checked below.
+    at_the_time = Q(rrule='', start__lt=occurrence.end) & end_q('gt', occurrence.start) \
+        | (~Q(rrule='') & Q(start__lt=occurrence.end))
+    others = Event.objects.restrict(user, 'view').exclude(pk=event.pk).exclude(status='cancelled').filter(at_the_time)
     found = []
-    for other in others.distinct().select_related('event_type'):
+    for other in others.distinct().select_related('event_type').prefetch_related('occurrence_changes'):
         overlapping = other.occurrences(occurrence.start, occurrence.end)
         if overlapping and _same_targets(event, other, devices, vms):
             found.append((other, overlapping[0]))
