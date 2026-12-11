@@ -1039,7 +1039,10 @@ class EventPersonView(EventChangeMixin, View):
     def get(self, request, pk, person_pk):
         event = self.get_event(request, pk)
         person = get_object_or_404(EventPerson, pk=person_pk, event=event)
-        return render(request, self.template_name, {'object': event, 'form': forms.EventPersonForm(instance=person)})
+        form = forms.EventPersonForm(instance=person)
+        # Only users, groups and contacts the user may view can be picked.
+        restrict_form_fields(form, request.user)
+        return render(request, self.template_name, {'object': event, 'form': form})
 
     def post(self, request, pk, person_pk):
         event = self.get_event(request, pk)
@@ -1050,6 +1053,7 @@ class EventPersonView(EventChangeMixin, View):
             return redirect(event.get_absolute_url())
         person.snapshot()
         form = forms.EventPersonForm(data=request.POST, instance=person)
+        restrict_form_fields(form, request.user)
         if not form.is_valid():
             return render(request, self.template_name, {'object': event, 'form': form})
         form.save()
