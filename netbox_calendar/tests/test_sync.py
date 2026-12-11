@@ -29,6 +29,7 @@ class FakeGraph:
 
     def __init__(self):
         self.calendars, self.events, self.calls, self.next_id = {}, {}, [], 0
+        self.transaction_ids = []
 
     def _id(self):
         self.next_id += 1
@@ -47,6 +48,7 @@ class FakeGraph:
         if path.startswith('/me/calendars/') and path.endswith('/events') and method == 'POST':
             event_id = self._id()
             self.events[event_id] = dict(body)
+            self.transaction_ids.append(body.get('transactionId'))
             return 201, {'id': event_id}, {}
         if path.startswith('/me/calendars/'):
             calendar_id = path.split('/')[3]
@@ -119,6 +121,17 @@ class OutlookSyncTests(TestCase):
         Event.objects.filter(pk=event.pk).update(status='cancelled')
         engine.sync_connection(self.connection)
         self.assertEqual(self.graph.events, {})
+
+    def test_moved_back_event_gets_a_new_transaction_id(self):
+        event = make_event(self.user)
+        start = event.start
+        for moved in (start + timedelta(hours=2), start):
+            engine.sync_connection(self.connection)
+            Event.objects.filter(pk=event.pk).update(start=moved, end=moved + timedelta(hours=1))
+        engine.sync_connection(self.connection)
+        # Created three times (A, B, A again): never with an id used before.
+        self.assertEqual(len(self.graph.transaction_ids), 3)
+        self.assertEqual(len(set(self.graph.transaction_ids)), 3)
 
     def test_skipped_occurrence_is_deleted(self):
         event = make_event(self.user, rrule='FREQ=DAILY;COUNT=5')

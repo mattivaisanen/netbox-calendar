@@ -100,6 +100,10 @@
 - Events list: the Scope column and its export leave out linked objects
   the reader may not view (#84).
 
+- Outlook sync: an event created again (moved back to an earlier time,
+  say) gets a new transactionId, so Outlook doesn't take it for a retry of
+  the deleted copy (#86).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

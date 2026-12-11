@@ -419,6 +419,11 @@ class OutlookProvider(Provider):
 
     def push(self, connection, event, synced):
         data = payload(event)
+        # Counts the pushes that created events in Outlook, kept with the row.
+        # It goes into each transactionId, so an event created again later
+        # (moved back to an earlier time, say) never reuses an old id, while a
+        # retry of a push that failed half way (row not saved) reuses its own.
+        creates = (synced.extra or {}).get('creates', 0)
         schedule = _schedule(data)
         same_series = synced.remote_id and synced.extra.get('schedule') == schedule
         if data['mode'] == 'singles':
@@ -426,7 +431,7 @@ class OutlookProvider(Provider):
                 # It was a series or a single event before: replace it.
                 self._delete(connection, synced.remote_id)
                 synced.remote_id = ''
-            self._push_singles(connection, event, synced, data)
+            self._push_singles(connection, event, synced, data, creates)
         elif same_series:
             # Only the title, text and such changed: update in place.
             self._graph(connection, 'PATCH', f'/me/events/{quote(synced.remote_id, safe="")}', data['details'])
@@ -436,12 +441,18 @@ class OutlookProvider(Provider):
             # New, or its time or rule changed: a fresh event or series is
             # simpler and safer than reworking Outlook's exceptions.
             self.remove(connection, synced)
-            body = {**data['details'], **data['times'], 'transactionId': _transaction_id(connection, event, schedule)}
+            body = {
+                **data['details'], **data['times'],
+                'transactionId': _transaction_id(connection, event, f'{schedule}:{creates}'),
+            }
             if data['recurrence']:
                 body['recurrence'] = data['recurrence']
             created = self._graph(connection, 'POST', f'{self._calendar_path(connection)}/events', body)
             synced.remote_id = created['id']
-            synced.extra = {'schedule': schedule, 'moved': self._apply_exceptions(connection, event, created, data)}
+            synced.extra = {
+                'schedule': schedule, 'moved': self._apply_exceptions(connection, event, created, data),
+                'creates': creates + 1,
+            }
 
     def _apply_exceptions(self, connection, event, created, data):
         """Delete skipped and move moved occurrences of a new series. Returns {occurrence: instance id} of moved ones."""
@@ -475,7 +486,7 @@ class OutlookProvider(Provider):
                 return instance['id']
         return None
 
-    def _push_singles(self, connection, event, synced, data):
+    def _push_singles(self, connection, event, synced, data, creates=0):
         """Rules Graph can't express: one Outlook event per occurrence, added and removed as the window moves."""
         known = dict(synced.extra.get('singles', {}))
         details_digest = digest(data['details'])
@@ -487,14 +498,17 @@ class OutlookProvider(Provider):
                 del known[key]
             elif details_changed:
                 self._graph(connection, 'PATCH', f'/me/events/{quote(entry["id"], safe="")}', data['details'])
+        made = False
         for key, times in data['singles'].items():
             if key in known:
                 continue
             created = self._graph(connection, 'POST', f'{self._calendar_path(connection)}/events', {
-                **data['details'], **times, 'transactionId': _transaction_id(connection, event, key + digest(times)),
+                **data['details'], **times,
+                'transactionId': _transaction_id(connection, event, f'{key}{digest(times)}:{creates}'),
             })
             known[key] = {'id': created['id'], 'times': digest(times)}
-        synced.extra = {'singles': known, 'details': details_digest}
+            made = True
+        synced.extra = {'singles': known, 'details': details_digest, 'creates': creates + 1 if made else creates}
 
     def _delete(self, connection, remote_id):
         try:
@@ -522,7 +536,8 @@ class OutlookProvider(Provider):
 def _transaction_id(connection, event, tag):
     """
     Graph's guard against duplicates: a create retried with the same
-    transactionId is ignored.
+    transactionId is ignored. `tag` names the attempt (what is created, and
+    the push counter), so only a retry of the same attempt shares an id.
     """
     return digest([connection.pk, event.pk, tag])[:40]
 
