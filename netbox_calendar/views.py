@@ -267,6 +267,10 @@ def target_groups(event):
 #: How many names a folded group of picked objects shows on its line.
 GROUP_PREVIEW = 3
 
+#: The years the month view shows; the weeks around the very first and last
+#: years of the date range can't be computed.
+MIN_YEAR, MAX_YEAR = 1900, 2999
+
 #: How many affected devices (and VMs) an event checks for conflicts.
 DEVICES_SHOWN = 100
 
@@ -871,7 +875,7 @@ class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
         vm_count = vms.count()
         others = [obj for obj in targets.picked if not isinstance(obj, (Device, VirtualMachine))]
         if event.filter_object_type_id and not targets.filter_is_criterion and targets.filtered is not None:
-            others_count = len(others) + targets.filtered.count()
+            others_count = len(others) + targets.filtered.restrict(request.user, 'view').count()
         else:
             others_count = len(others)
         return render(request, self.template_name, {
@@ -1406,6 +1410,9 @@ class MonthView(ConditionalLoginRequiredMixin, View):
             year = int(request.GET.get('year', today.year))
             month = int(request.GET.get('month', today.month))
             shown = date(year, month, 1)
+            if not MIN_YEAR <= year <= MAX_YEAR:
+                # The weeks around the first and last years overflow the date range.
+                raise ValueError
         except ValueError:
             shown = today.replace(day=1)
         first_weekday = int(plugin_settings.get_setting('first_weekday', 0) or 0)

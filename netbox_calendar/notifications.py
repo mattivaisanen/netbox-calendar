@@ -80,6 +80,13 @@ def _object(obj):
     }
 
 
+def _may_view(user, event):
+    """Whether `user` may open `event`."""
+    from .models import Event  # Here, as the other models are imported above.
+
+    return user.is_active and Event.objects.restrict(user, 'view').filter(pk=event.pk).exists()
+
+
 def recipients(event, actor=None):
     """
     (users, contacts) to tell about `event`: active users, and
@@ -99,14 +106,17 @@ def recipients(event, actor=None):
                 users += row.users
             elif row.contact.email:
                 contacts.append((str(row.contact), row.contact.email))
+    # The notify group and object subscribers are not on the event: they hear
+    # only about events they may view, as a notice carries the event's details.
+    outsiders = []
     if event_type.notify_group_id:
-        users += list(event_type.notify_group.users.all())
+        outsiders += list(event_type.notify_group.users.all())
     if event_type.notify_subscribers or event_type.notify_contacts:
         objects = _concerned_objects(event)
         keys = [(ContentType.objects.get_for_model(obj), obj.pk) for obj in objects]
         if event_type.notify_subscribers:
             for content_type, pk in keys:
-                users += [row.user for row in Subscription.objects.filter(
+                outsiders += [row.user for row in Subscription.objects.filter(
                     object_type=content_type, object_id=pk,
                 ).select_related('user')]
         if event_type.notify_contacts:
@@ -116,6 +126,8 @@ def recipients(event, actor=None):
                 ).select_related('contact'):
                     if row.contact.email:
                         contacts.append((str(row.contact), row.contact.email))
+
+    users += [user for user in outsiders if _may_view(user, event)]
 
     unique_users, seen = [], set()
     for user in users:

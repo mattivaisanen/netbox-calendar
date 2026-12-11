@@ -29,7 +29,7 @@ class PageTests(TestCase):
 
     def test_pages_load(self):
         pages = [
-            url('month'), url('month') + '?year=2026&month=2', url('timeline'), url('timeline') + '?past=true',
+            url('month'), url('month') + '?year=2026&month=2', url('month') + '?year=9999&month=12', url('month') + '?year=1&month=1', url('timeline'), url('timeline') + '?past=true',
             url('my_feed'), url('settings'),
             url('event_list'), url('event', self.event.pk), url('event_add'), url('event_edit', self.event.pk),
             url('event_link', self.event.pk), url('event_person_add', self.event.pk),

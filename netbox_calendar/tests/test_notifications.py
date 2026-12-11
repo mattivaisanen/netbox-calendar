@@ -147,6 +147,20 @@ class EditNoticeTests(TestCase):
         self.assertEqual(users, [self.owner])
         self.assertEqual(contacts, [('Vendor desk', 'desk@example.com')])
 
+    def test_notify_group_hears_only_of_events_it_may_view(self):
+        from .utils import grant
+
+        event = make_event(owner=self.owner)
+        viewer, outsider = make_user('viewer'), make_user('outsider')
+        grant(viewer, ['view'])
+        group = Group.objects.create(name='NOC')
+        group.users.add(viewer, outsider)
+        event.event_type.notify_group = group
+        event.event_type.save()
+        users, _contacts = notifications.recipients(event)
+        self.assertIn(viewer, users)
+        self.assertNotIn(outsider, users)
+
     def test_group_on_event_means_its_members(self):
         event = make_event(owner=self.owner)
         member = make_user('member', first_name='Robin', last_name='Lake')

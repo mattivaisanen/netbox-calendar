@@ -55,6 +55,21 @@
 - An ongoing event set to Done or Cancelled (bulk edit, API) is resolved,
   instead of staying ongoing with no way to resolve it (#68).
 
+- Notices: the notify group and object subscribers hear only about events
+  they may view; people on the event are always told (#69).
+
+- Change freeze badge: a freeze waiting for approval shows no badge, and
+  users who may not view the freeze see the badge without its title or
+  link (#70).
+
+- Result preview counts only filtered objects the user may view (#71).
+
+- Month view: years outside 1900-2999 open the current month instead of
+  an error page (#72).
+
+- Migrating back past 0017 removes tasks that were only started, instead
+  of turning them into done ones (#73).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

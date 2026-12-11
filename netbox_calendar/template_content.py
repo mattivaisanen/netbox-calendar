@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from netbox.plugins import PluginTemplateExtension
 
-from . import agenda
+from . import agenda, integrations
 from .forms import linkable_types, target_field, type_label
 from .lookup import events_at, events_for_object
 from .models import Event, end_q
@@ -126,15 +126,26 @@ class FreezeBadge(PluginTemplateExtension):
             now = timezone.now()
             # Only what can be running now: single events around this moment,
             # series that have started. Runs on every page, so kept small.
+            # A freeze still waiting for approval is not on yet.
             events = Event.objects.filter(event_type__change_freeze=True, start__lte=now).exclude(
                 status='cancelled',
-            ).filter(Q(rrule='') & end_q('gt', now) | ~Q(rrule=''))
+            ).exclude(pk__in=integrations.all_awaiting_approval()).filter(Q(rrule='') & end_q('gt', now) | ~Q(rrule=''))
             return agenda.event_entries(events, now, now + timedelta(seconds=1))
 
         running = _memo(request, 'freeze', compute)
         if not running:
             return ''
-        return self.render('netbox_calendar/inc/freeze_badge.html', extra_context={'running': running})
+        # Everyone should know a freeze is on, but only those who may view
+        # the event see its title and get the link.
+        viewable = set(Event.objects.restrict(request.user, 'view').filter(
+            pk__in=[entry.event.pk for entry in running],
+        ).values_list('pk', flat=True))
+        shown = [entry for entry in running if entry.event.pk in viewable]
+        entry = shown[0] if shown else running[0]
+        visible = bool(shown)
+        return self.render('netbox_calendar/inc/freeze_badge.html', extra_context={
+            'entry': entry, 'visible': visible,
+        })
 
 
 class ScheduleSelected(PluginTemplateExtension):
