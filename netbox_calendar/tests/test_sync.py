@@ -217,6 +217,14 @@ class GoogleAndCalDAVTests(TestCase):
         self.assertEqual(len(put), 1)
         self.assertEqual(tokens.decrypt(connection.refresh_token), 'app-password')
 
+        # Connecting again with a new app password keeps the calendar and what was pushed.
+        calendar = connection.calendar_id
+        with mock.patch.object(CalDAVProvider, '_dav', side_effect=fake):
+            provider.connect_password(connection, 'https://cloud.example.com/dav/', 'owner', 'new-password')
+        self.assertEqual(connection.calendar_id, calendar)
+        self.assertEqual(connection.synced.count(), 1)
+        self.assertEqual(len([m for m, _url in requests_made if m == 'MKCALENDAR']), 1)
+
     def test_caldav_only_allowed_servers(self):
         provider = CalDAVProvider()
         self.assertTrue(provider.allowed_url('https://cloud.example.com/dav/'))
