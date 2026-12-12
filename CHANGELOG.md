@@ -104,6 +104,10 @@
   say) gets a new transactionId, so Outlook doesn't take it for a retry of
   the deleted copy (#86).
 
+- CalDAV: connecting again (a new app password) keeps the calendar in use
+  instead of making a new one and leaving the old one behind. When a new
+  calendar is needed, events are pushed into it afresh (#88).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

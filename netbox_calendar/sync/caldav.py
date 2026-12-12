@@ -249,9 +249,25 @@ class CalDAVProvider(Provider):
             raise SyncError('NetBox may not connect to this server. Ask an administrator to allow it.')
         if not username or not password:
             raise SyncError('Give the user name and the app password.')
+        # Connecting again (a new app password, say): keep the calendar in use
+        # when it is still there, so events already pushed stay where they are.
+        previous = connection.calendar_id if connection.pk and connection.server == server[:500] else ''
         connection.server = server[:500]
         connection.account = username[:255]
-        calendar, created = self._discover(connection, server, password)
+        calendar = None
+        if previous:
+            try:
+                self._propfind(connection, previous, password)
+                calendar, created = previous, connection.own_calendar
+            except AuthExpired:
+                raise
+            except SyncError:
+                calendar = None  # Gone or unreachable: find or make another below.
+        if calendar is None:
+            calendar, created = self._discover(connection, server, password)
+            if connection.pk and calendar != connection.calendar_id:
+                # Pushed events point at the old calendar: push them again into the new one.
+                connection.synced.all().delete()
         connection.calendar_id = calendar
         connection.refresh_token = tokens.encrypt(password)
         # A calendar the user picked themselves stays when they disconnect.
