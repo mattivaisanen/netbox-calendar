@@ -719,6 +719,9 @@ class OccurrenceChange(ChangeLoggedModel):
                 self.start, self.end = all_day_bounds(self.start, self.end)
             if self.end <= self.start:
                 raise ValidationError({'end': _('The end must be after the start.')})
+            if self.start < self.event.start:
+                # Lists, the status job and conflicts look for a series from its start on.
+                raise ValidationError({'start': _('An occurrence cannot move before the series starts.')})
             if self.start == self.original_start and self.end == recurrence.occurrence_end(self.event, self.original_start):
                 raise ValidationError(_('These are the original times. Bring the occurrence back instead.'))
         if not (self.reason or '').strip():

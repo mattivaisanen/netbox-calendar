@@ -108,6 +108,9 @@
   instead of making a new one and leaving the old one behind. When a new
   calendar is needed, events are pushed into it afresh (#88).
 
+- An occurrence can't be moved to before the series starts, where lists
+  and the status job would not find it (#90).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

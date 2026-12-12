@@ -142,6 +142,16 @@ class OccurrenceTests(TestCase):
         change.save()
         self.assertEqual(len(event.occurrences(local(2026, 1, 1), local(2026, 2, 1))), 3)
 
+    def test_occurrence_cannot_move_before_the_series(self):
+        event = self._event(local(2026, 1, 5, 9, 0), 'FREQ=DAILY;COUNT=3')
+        event.save()
+        change = OccurrenceChange(
+            event=event, original_start=local(2026, 1, 6, 9, 0), reason='Earlier',
+            start=local(2026, 1, 4, 9, 0), end=local(2026, 1, 4, 10, 0),
+        )
+        with self.assertRaises(ValidationError):
+            change.full_clean()
+
     def test_single_event(self):
         event = self._event(local(2026, 1, 5, 9, 0), '')
         self.assertEqual(len(event.occurrences(local(2026, 1, 5, 10, 0), local(2026, 1, 6))), 1)
