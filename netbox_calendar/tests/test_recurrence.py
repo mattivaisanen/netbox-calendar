@@ -66,6 +66,7 @@ class RuleTests(TestCase):
         )
         too_long = ('FREQ=HOURLY;UNTIL=20360101', f'FREQ=DAILY;COUNT={recurrence.MAX_SERIES + 1}')
         for bad in ('FREQ=SECONDLY', 'FREQ=DAILY;COUNT=2;UNTIL=20260320', 'FREQ=DAILY;UNTIL=20260101', 'nonsense',
+                    'FREQ=WEEKLY;BYDAY=WE',  # 2026-03-10 is a Tuesday: the start is off the rule.
                     *too_long):
             with self.subTest(rule=bad), self.assertRaises(ValueError):
                 recurrence.normalize(bad, start)

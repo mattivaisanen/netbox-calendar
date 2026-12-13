@@ -8,7 +8,7 @@ from django.utils import timezone
 from core.models import ObjectChange
 from extras.models import JournalEntry
 
-from .. import plugin_settings
+from .. import plugin_settings, recurrence
 from ..forms import when_text
 from ..models import Event, EventPerson, EventRole, EventType, FeedToken, OccurrenceChange
 from ..widgets import UpcomingEventsWidget
@@ -500,6 +500,10 @@ class APITests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()['event_owner']['id'], user.pk)
         self.assertTrue(response.json()['recurrence'].startswith('Every week on '))
+        # Stored in whole minutes, so the start is the series' first occurrence.
+        event = Event.objects.get(pk=response.json()['id'])
+        self.assertEqual((event.start.second, event.start.microsecond), (0, 0))
+        self.assertTrue(recurrence.is_occurrence(event, event.start))
 
     def test_picking_users_needs_permission_to_view_them(self):
         # Without users.view_user the API refuses another owner, and import
