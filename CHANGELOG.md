@@ -132,6 +132,10 @@
 - Compliance rules no longer count an event still awaiting approval as
   planned (#101).
 
+- When every object of one criterion kind (a tenant, a location, ...) is
+  deleted, the event no longer widens to all devices of its other criteria:
+  the criteria match nothing until the event is edited (#103).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
