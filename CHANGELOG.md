@@ -125,6 +125,10 @@
 - Event start and end are stored in whole minutes, also from the API. A
   start with seconds was not seen as the first occurrence of its series.
 
+- Migration 0018 rounds stored event times, and the occurrence times kept
+  for skips, moves, task ticks and sent reminders, to whole minutes at once,
+  so they keep matching (#98).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
