@@ -208,3 +208,13 @@ class TargetFormTests(TestCase):
         self.assertEqual(response.context['device_count'], 1)
         self.assertEqual(list(response.context['devices']), [self.device])
         self.assertEqual(response.context['excluded'], [f'Device <strong>{excluded.name}</strong>'])
+
+    def test_preview_counts_deleted_criteria_of_the_edited_event(self):
+        # The event keeps a link to a deleted location, so its role criterion matches nothing.
+        gone = Location.objects.create(name='Gone', slug='gone', site=self.device.site)
+        EventObject.objects.create(event=self.event, object=gone)
+        gone.delete()
+        rows = {'include__dcim__devicerole': [self.device.role.pk]}
+        url = reverse('plugins:netbox_calendar:event_targets_preview')
+        self.assertEqual(self.client.get(url, rows).context['device_count'], 1)
+        self.assertEqual(self.client.get(url, {**rows, 'event': self.event.pk}).context['device_count'], 0)
