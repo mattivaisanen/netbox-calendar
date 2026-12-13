@@ -38,7 +38,9 @@ class PickerPermissionMixin:
     def validate(self, data):
         request = self.context.get('request')
         user = getattr(request, 'user', None)
-        if user is not None:
+        # As a nested field (a task on a completion) `data` is the picked
+        # object, not the fields: nothing is set there.
+        if user is not None and isinstance(data, dict):
             for name, perm in PICKER_PERMS.items():
                 if name not in data or user.has_perm(perm):
                     continue
