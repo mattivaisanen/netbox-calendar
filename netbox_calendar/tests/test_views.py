@@ -500,3 +500,34 @@ class APITests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()['event_owner']['id'], user.pk)
         self.assertTrue(response.json()['recurrence'].startswith('Every week on '))
+
+    def test_picking_users_needs_permission_to_view_them(self):
+        # Without users.view_user the API refuses another owner, and import
+        # gives the same error for a real and a made-up username.
+        user = make_user('picker')
+        other = make_user('someone')
+        grant(user, ['view', 'add', 'change'])
+        self.client.force_login(user)
+        start = timezone.now() + timedelta(days=1)
+        response = self.client.post(
+            reverse('plugins-api:netbox_calendar-api:event-list'),
+            {
+                'title': 'Swap PSU', 'event_type': EventType.objects.get(slug='upgrade').pk,
+                'start': start.isoformat(), 'end': (start + timedelta(hours=1)).isoformat(),
+                'event_owner': other.pk,
+            },
+            content_type='application/json', HTTP_ACCEPT='application/json',
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('event_owner', response.json())
+
+        errors = []
+        for username in ('someone', 'nobody'):
+            row = f'title,event_type,start,end,event_owner\nSwap PSU,Upgrade,{start:%Y-%m-%d %H:%M},' \
+                  f'{start + timedelta(hours=1):%Y-%m-%d %H:%M},{username}'
+            response = self.client.post(
+                reverse('plugins:netbox_calendar:event_bulk_import'), {'data': row, 'format': 'csv', 'csv_delimiter': ','},
+            )
+            errors.append(response.content.count(b'You may not pick other users as the owner.'))
+        self.assertEqual(errors, [1, 1])
+        self.assertFalse(Event.objects.filter(title='Swap PSU').exists())

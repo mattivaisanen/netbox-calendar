@@ -114,6 +114,10 @@
 - A series start can't be moved past an occurrence that was moved earlier;
   the error names the occurrence to bring back or move first (#92).
 
+- Bulk edit, CSV import and the API follow the event form's rule for
+  picking users and groups: without permission to view them, only your
+  own user can be set. Import no longer tells whether a username exists (#94).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

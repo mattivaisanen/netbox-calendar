@@ -48,7 +48,7 @@ def form_editor(form):
     The user saving `form`: the one the edit view put on the instance, else
     the user of the current request. None outside a request (a script).
     """
-    editor = getattr(form.instance, '_calendar_editor', None)
+    editor = getattr(getattr(form, 'instance', None), '_calendar_editor', None)
     if editor is None:
         request = current_request.get()
         editor = getattr(request, 'user', None)
@@ -1829,6 +1829,13 @@ class EventBulkEditForm(NetBoxModelBulkEditForm):
     fieldsets = (FieldSet('event_type', 'status', 'impact', 'event_owner', 'description'),)
     nullable_fields = ('event_owner', 'description', 'comments')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # As in the event form: setting the owner needs permission to view users.
+        editor = form_editor(self)
+        if editor is not None and not editor.has_perm('users.view_user'):
+            self.fields.pop('event_owner')
+
 
 class EventImportForm(NetBoxModelImportForm):
     event_type = CSVModelChoiceField(
@@ -1851,6 +1858,27 @@ class EventImportForm(NetBoxModelImportForm):
             'title', 'event_type', 'status', 'impact', 'start', 'end', 'all_day', 'event_owner', 'description', 'rrule',
             'sites', 'comments', 'tags',
         )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # As in the event form: setting the owner needs permission to view
+        # users. Any other username gets the same error, found or not.
+        editor = form_editor(self)
+        if editor is not None and not editor.has_perm('users.view_user'):
+            self.fields['event_owner'] = forms.CharField(
+                required=False, label=_('Owner'), help_text=_('Your own username'),
+            )
+            self.own_username = editor.get_username()
+
+    def clean_event_owner(self):
+        value = self.cleaned_data.get('event_owner')
+        if not hasattr(self, 'own_username'):
+            return value
+        if not value:
+            return None
+        if value != self.own_username:
+            raise forms.ValidationError(_('You may not pick other users as the owner.'))
+        return form_editor(self)
 
 
 #
