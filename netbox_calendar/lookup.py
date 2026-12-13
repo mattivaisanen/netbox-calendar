@@ -231,15 +231,16 @@ class Targets:
       nothing rather than dropping the kind and widening the event.
     """
 
-    def __init__(self, event, objects=None):
+    def __init__(self, event, objects=None, deleted=None):
         """
         `objects`: (object, excluded) pairs to read instead of the event's
-        links, for an event not saved yet (the event form's preview).
+        links, for an event not saved yet (the event form's preview), with
+        `deleted` the links to deleted objects that saving keeps.
         """
         self.event = event
         self.rollup = get_setting('scope_rollup', True)
         self.criteria = OrderedDict()
-        self.picked, self.excluded, self.deleted = [], [], []
+        self.picked, self.excluded, self.deleted = [], [], list(deleted or [])
         if objects is None:
             objects = []
             for link in event.links.select_related('object_type'):

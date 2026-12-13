@@ -799,12 +799,20 @@ def form_targets(request):
         pks = [pk for pk in request.GET.getlist(key) if pk.isdigit()]
         model = types[label].model_class()
         objects += [(obj, exclude) for obj in model.objects.restrict(request.user, 'view').filter(pk__in=pks)]
+    # Editing: the event's links to deleted objects stay on save, so they
+    # count here too (a criterion whose objects are all gone matches nothing).
+    deleted = []
+    saved = request.GET.get('event', '')
+    if saved.isdigit():
+        saved = Event.objects.restrict(request.user, 'view').filter(pk=saved).first()
+        if saved is not None:
+            deleted = [link for link in saved.links.select_related('object_type') if link.object is None]
     event = Event()
     filter_type = request.GET.get('filter_object_type')
     if filter_type and filter_type.isdigit() and ContentType.objects.filter(pk=filter_type).exists():
         event.filter_object_type_id = int(filter_type)
         event.filter_query = request.GET.get('filter_query', '')
-    return event, Targets(event, objects)
+    return event, Targets(event, objects, deleted)
 
 
 class EventTaskObjectRowsView(ConditionalLoginRequiredMixin, View):
