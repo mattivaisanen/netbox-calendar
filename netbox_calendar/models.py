@@ -368,12 +368,33 @@ class Event(NetBoxModel):
                 self.rrule = recurrence.normalize(self.rrule, self.start)
             except ValueError as error:
                 raise ValidationError({'rrule': str(error)})
+            self.clean_moved()
         if bool(self.filter_object_type_id) != bool(self.filter_query.strip()):
             raise ValidationError({'filter_query': _('Give both the object type and the filter, or neither.')})
         if self.filter_object_type_id:
             from .lookup import filter_error  # Not at the top: lookup imports this module.
             if error := filter_error(self.filter_object_type.model_class(), self.filter_query):
                 raise ValidationError({'filter_query': error})
+
+    def clean_moved(self):
+        """
+        Refuse a later series start that would leave a moved occurrence
+        before it: lists, the status job and conflicts look for a series
+        from its start on, so such a move would go unseen.
+        """
+        if not self.pk or not self.start:
+            return
+        moved = self.occurrence_changes.filter(start__lt=self.start).order_by('start')
+        for change in moved:
+            # A change whose original time is no longer on the rule is ignored anyway.
+            if recurrence.is_occurrence(self, change.original_start):
+                raise ValidationError({'start': _(
+                    'The occurrence of {original} is moved to {moved}, before this start. '
+                    'Bring it back or move it later first.'
+                ).format(
+                    original=moment_text(change.original_start, self.all_day),
+                    moved=moment_text(change.start, self.all_day),
+                )})
 
     def clean_ongoing(self):
         """An ongoing event: its type must allow it, it can't repeat, and its end is today's."""

@@ -111,6 +111,9 @@
 - An occurrence can't be moved to before the series starts, where lists
   and the status job would not find it (#90).
 
+- A series start can't be moved past an occurrence that was moved earlier;
+  the error names the occurrence to bring back or move first (#92).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
