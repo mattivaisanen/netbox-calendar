@@ -9,7 +9,7 @@ from netbox.filtersets import NetBoxModelFilterSet
 from users.models import Group
 
 from .choices import EventStatusChoices, ImpactChoices
-from .lookup import where_q
+from .lookup import events_at, events_for_object, where_q
 from .models import ComplianceRule, Event, EventRole, EventType, end_q, ended_ids, involving
 
 User = get_user_model()
@@ -129,16 +129,21 @@ class EventFilterSet(NetBoxModelFilterSet):
         content_type = ContentType.objects.filter(app_label=app_label, model=model).first()
         if content_type is None:
             return queryset.none()
-        # Excluded links don't count: the event is not about those objects.
-        condition = Q(links__object_type=content_type, links__exclude=False)
         if object_id:
-            condition &= Q(links__object_id=object_id)
-            # A region, site group, site or location: events happening there count too.
-            place = content_type.model_class().objects.filter(pk=object_id).first() \
-                if content_type.model_class() else None
-            if place is not None:
-                condition |= where_q(place)
-        return queryset.filter(condition).distinct()
+            # One object: the events its Events card shows, so "View all" lists
+            # the same ones. That is every event concerning it (criteria with the
+            # roll-up, the filter, picked components; lookup.Targets.concerns())
+            # and those happening there (a region, site group, site or location).
+            model = content_type.model_class()
+            obj = model.objects.filter(pk=object_id).first() if model and str(object_id).isdigit() else None
+            if obj is None:
+                return queryset.none()
+            pks = set(events_for_object(obj, queryset).values_list('pk', flat=True))
+            pks.update(events_at(obj, queryset).values_list('pk', flat=True))
+            return queryset.filter(pk__in=pks)
+        # Only a type: events linking any object of it. Excluded links don't
+        # count: the event is not about those objects.
+        return queryset.filter(links__object_type=content_type, links__exclude=False).distinct()
 
     def filter_object_id(self, queryset, name, value):
         # With object_type, filter_object() uses it.
