@@ -301,7 +301,22 @@ class Event(NetBoxModel):
             instance.end = ongoing_end(instance.start)
         return instance
 
+    def whole_minutes(self):
+        """
+        Start and end in whole minutes, as the form gives them. Repeat rules
+        drop sub-seconds from the start, so a start stored with them (from
+        the API) would not be the series' first occurrence.
+        """
+        if self.start:
+            self.start = self.start.replace(second=0, microsecond=0)
+        if self.end:
+            end = self.end.replace(second=0, microsecond=0)
+            if self.start is None or end > self.start:
+                self.end = end
+
     def save(self, *args, **kwargs):
+        # Here too: the API saves its own copy, not the instance it cleaned.
+        self.whole_minutes()
         if self.ongoing and self.status in (EventStatusChoices.DONE, EventStatusChoices.CANCELLED):
             # Set Done or Cancelled some other way than Resolve (bulk edit, API): that
             # resolves it too, ending it now (or keeping its end, if not started yet).
@@ -357,6 +372,7 @@ class Event(NetBoxModel):
     def clean(self):
         super().clean()
         check_reminders(self.reminders)
+        self.whole_minutes()
         if self.ongoing:
             self.clean_ongoing()
         if self.start and self.all_day:

@@ -122,6 +122,9 @@
   synced calendars count the start as an occurrence, so they showed one more
   than NetBox. The error names the first time to move the start to (#96).
 
+- Event start and end are stored in whole minutes, also from the API. A
+  start with seconds was not seen as the first occurrence of its series.
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
