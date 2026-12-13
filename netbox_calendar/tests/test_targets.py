@@ -218,3 +218,18 @@ class TargetFormTests(TestCase):
         url = reverse('plugins:netbox_calendar:event_targets_preview')
         self.assertEqual(self.client.get(url, rows).context['device_count'], 1)
         self.assertEqual(self.client.get(url, {**rows, 'event': self.event.pk}).context['device_count'], 0)
+
+    def test_preview_reads_the_deleted_links_of_the_right_kind(self):
+        # A compliance rule with the event's pk: its own links count, not the event's.
+        from ..models import ComplianceRule, ComplianceRuleObject
+
+        gone = Location.objects.create(name='Gone', slug='gone', site=self.device.site)
+        EventObject.objects.create(event=self.event, object=gone)
+        gone.delete()
+        rule = ComplianceRule.objects.create(pk=self.event.pk, name='Roles')
+        ComplianceRuleObject.objects.create(rule=rule, object=self.device.role)
+        rows = {'include__dcim__devicerole': [self.device.role.pk], 'rule': rule.pk}
+        url = reverse('plugins:netbox_calendar:event_targets_preview')
+        self.assertEqual(self.client.get(url, rows).context['device_count'], 1)
+        page = self.client.get(reverse('plugins:netbox_calendar:compliancerule_edit', args=[rule.pk]))
+        self.assertContains(page, f'?rule={rule.pk}')

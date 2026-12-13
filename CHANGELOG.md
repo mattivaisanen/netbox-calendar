@@ -135,7 +135,8 @@
 - When every object of one criterion kind (a tenant, a location, ...) is
   deleted, the event no longer widens to all devices of its other criteria:
   the criteria match nothing until the event is edited (#103). The event
-  form's Result and "Add for each affected object" count it the same way.
+  form's Result and "Add for each affected object" count it the same way,
+  for compliance rules too (#106).
 
 ## 0.1.2 (2026-12-11)
 

@@ -513,6 +513,8 @@ class TargetFieldsMixin(LoadedAtMixin):
     """
     # Heading of the rows section; the event form calls it Scope.
     target_heading = _('Objects')
+    # How the Result preview names the saved object being edited (views.form_targets).
+    target_source = 'event'
 
     def setup_target_fields(self):
         types = {type_label(content_type): content_type for content_type in linkable_types()}
@@ -2254,6 +2256,8 @@ class ComplianceRuleForm(TargetFieldsMixin, NetBoxModelForm):
     (TargetFieldsMixin): the same rows pick the devices and VMs the rule
     covers, and the Result card shows them.
     """
+    target_source = 'rule'
+
     event_types = DynamicModelMultipleChoiceField(
         queryset=EventType.objects.all(), label=_('Event types'),
         help_text=_('An event of any of these types counts, such as Upgrade.'),

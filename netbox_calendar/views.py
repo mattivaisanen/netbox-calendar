@@ -801,12 +801,14 @@ def form_targets(request):
         objects += [(obj, exclude) for obj in model.objects.restrict(request.user, 'view').filter(pk__in=pks)]
     # Editing: the event's links to deleted objects stay on save, so they
     # count here too (a criterion whose objects are all gone matches nothing).
+    # The event form sends ?event=<pk>, the compliance rule form ?rule=<pk>.
     deleted = []
-    saved = request.GET.get('event', '')
-    if saved.isdigit():
-        saved = Event.objects.restrict(request.user, 'view').filter(pk=saved).first()
+    for param, model in (('event', Event), ('rule', ComplianceRule)):
+        pk = request.GET.get(param, '')
+        saved = model.objects.restrict(request.user, 'view').filter(pk=pk).first() if pk.isdigit() else None
         if saved is not None:
             deleted = [link for link in saved.links.select_related('object_type') if link.object is None]
+            break
     event = Event()
     filter_type = request.GET.get('filter_object_type')
     if filter_type and filter_type.isdigit() and ContentType.objects.filter(pk=filter_type).exists():
