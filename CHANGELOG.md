@@ -138,6 +138,10 @@
   form's Result and "Add for each affected object" count it the same way,
   for compliance rules too (#106).
 
+- The events list filtered to one object (the Events card's "View all")
+  lists the same events as the card, including those that reach the object
+  through criteria, a filter or a picked component (#108).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

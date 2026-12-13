@@ -71,6 +71,18 @@ class TargetRuleTests(TestCase):
         empty.delete()
         self.assertAffected(self.router_here)
 
+    def test_object_filter_lists_what_the_card_shows(self):
+        # Access devices in Here: acc-here is concerned by the rule, not by a direct link.
+        from ..filtersets import EventFilterSet
+
+        self.link(self.access)
+        self.link(self.here)
+        found = lambda obj: set(EventFilterSet(  # noqa: E731
+            {'object_type': 'dcim.device', 'object_id': obj.pk}, Event.objects.all(),
+        ).qs)
+        self.assertEqual(found(self.acc_here), {self.event})
+        self.assertEqual(found(self.acc_away), set())
+
     def test_picked_devices_add_but_exclusions_win(self):
         self.link(self.access)
         self.link(self.here)
