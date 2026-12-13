@@ -335,3 +335,24 @@ class WatchdogTests(TestCase):
             self.assertIn(runner.name, watchdog.ensure_scheduled())
         self.assertFalse(Job.objects.filter(pk=row.pk).exists())
         enqueue_once.assert_called_once_with(interval=5)
+
+    def test_entry_of_a_dead_worker_is_orphaned(self):
+        import django_rq
+        from core.models import Job
+        from rq.job import Job as RQJob, JobStatus
+
+        from .. import watchdog
+
+        queue = django_rq.get_queue('default')
+        entry = RQJob.create(func=print, connection=queue.connection, id=str(uuid.uuid4()))
+        row = Job(name='test', job_id=entry.id, queue_name='default')
+        try:
+            for status, worker, alive in ((JobStatus.QUEUED, '', True), (JobStatus.FAILED, '', False),
+                                          (JobStatus.STARTED, 'gone-worker', False)):
+                entry.set_status(status)
+                entry.worker_name = worker
+                entry.save()
+                with self.subTest(status=status):
+                    self.assertEqual(watchdog._in_redis(row), alive)
+        finally:
+            entry.delete()
