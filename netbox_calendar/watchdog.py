@@ -30,12 +30,31 @@ SETTLE = timedelta(minutes=1)
 
 
 def _in_redis(row):
-    """True if Redis still holds the queue entry of Job row `row`."""
+    """
+    True if Redis still holds a live queue entry for Job row `row`: waiting
+    to run, or running on a worker that is still alive. An entry left behind
+    by a worker that died (still "started", or failed, stopped, canceled or
+    finished while the row says otherwise) will never run again.
+    """
     import django_rq
-    from rq.job import Job as RQJob
+    from rq.exceptions import NoSuchJobError
+    from rq.job import Job as RQJob, JobStatus
+    from rq.worker import Worker
 
     connection = django_rq.get_queue(row.queue_name or 'default').connection
-    return RQJob.exists(str(row.job_id), connection=connection)
+    try:
+        job = RQJob.fetch(str(row.job_id), connection=connection)
+    except NoSuchJobError:
+        return False
+    status = job.get_status(refresh=True)
+    if status in (JobStatus.QUEUED, JobStatus.SCHEDULED, JobStatus.DEFERRED):
+        return True
+    if status == JobStatus.STARTED:
+        # A worker's key expires soon after its heartbeats stop.
+        return bool(job.worker_name) and bool(
+            connection.exists(f'{Worker.redis_worker_namespace_prefix}{job.worker_name}')
+        )
+    return False
 
 
 def ensure_scheduled():

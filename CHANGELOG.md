@@ -142,6 +142,9 @@
   lists the same events as the card, including those that reach the object
   through criteria, a filter or a picked component (#108).
 
+- The schedule watchdog also re-queues a calendar job whose queue entry was
+  left behind by a worker that died, or that failed or was stopped (#110).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

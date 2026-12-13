@@ -135,7 +135,12 @@ class EventFilterSet(NetBoxModelFilterSet):
             # roll-up, the filter, picked components; lookup.Targets.concerns())
             # and those happening there (a region, site group, site or location).
             model = content_type.model_class()
-            obj = model.objects.filter(pk=object_id).first() if model and str(object_id).isdigit() else None
+            objects = model.objects.all() if model else None
+            user = getattr(getattr(self, 'request', None), 'user', None)
+            if objects is not None and user is not None and hasattr(objects, 'restrict'):
+                # Only an object the user may view: its events don't tell about others.
+                objects = objects.restrict(user, 'view')
+            obj = objects.filter(pk=object_id).first() if objects is not None and str(object_id).isdigit() else None
             if obj is None:
                 return queryset.none()
             pks = set(events_for_object(obj, queryset).values_list('pk', flat=True))
