@@ -34,6 +34,7 @@ from core.models import ObjectType
 from extras.events import EventContext, flush_events
 from extras.models import Notification
 
+from . import integrations
 from .choices import ComplianceStatusChoices as Status, EventStatusChoices
 from .event_types import COMPLIANCE
 from .lookup import Targets, affected_devices, affected_vms
@@ -112,7 +113,10 @@ def check(rule, now=None):
     vm_pks = {pk for model, pk in rows if model is vms.model}
     events = Event.objects.filter(
         event_type__in=rule.event_types.all(), start__lt=before,
-    ).exclude(status=EventStatusChoices.CANCELLED).prefetch_related('links__object_type', 'occurrence_changes')
+    ).exclude(status=EventStatusChoices.CANCELLED).exclude(
+        # Not yet approved: it may never happen, so it doesn't count as planned.
+        pk__in=integrations.all_awaiting_approval(),
+    ).prefetch_related('links__object_type', 'occurrence_changes')
 
     for event in events:
         found = event.occurrences(after, before)

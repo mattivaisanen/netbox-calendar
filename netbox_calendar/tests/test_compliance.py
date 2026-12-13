@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest import mock
 
 from django.test import TestCase
 from django.urls import reverse
@@ -9,7 +10,7 @@ from extras.models import Notification
 
 from ..choices import ComplianceStatusChoices as Status
 from ..compliance import check, run_checks
-from ..models import ComplianceRule, ComplianceRuleObject, EventObject, EventType
+from ..models import ComplianceRule, ComplianceRuleObject, Event, EventObject, EventType
 from .utils import make_device, make_event, make_user
 
 
@@ -56,6 +57,13 @@ class ComplianceRuleTests(TestCase):
         self.upgrade(self.due, hours=24 * 5)
         row = next(row for row in check(self.rule) if row.obj == self.due)
         self.assertEqual(row.status, Status.OK)
+
+    def test_event_awaiting_approval_does_not_count(self):
+        pending = self.upgrade(self.due, hours=24 * 5)
+        with mock.patch('netbox_calendar.integrations.all_awaiting_approval',
+                        return_value=Event.objects.filter(pk=pending.pk).values('pk')):
+            row = next(row for row in check(self.rule) if row.obj == self.due)
+        self.assertEqual(row.status, Status.DUE)
 
     def test_notifies_once_per_change(self):
         self.assertEqual(run_checks(), 2)  # cam-due and cam-never

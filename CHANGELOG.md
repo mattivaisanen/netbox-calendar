@@ -129,6 +129,9 @@
   for skips, moves, task ticks and sent reminders, to whole minutes at once,
   so they keep matching (#98).
 
+- Compliance rules no longer count an event still awaiting approval as
+  planned (#101).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
