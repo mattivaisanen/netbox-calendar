@@ -62,6 +62,15 @@ class TargetRuleTests(TestCase):
         self.link(self.lab, exclude=True)
         self.assertAffected(self.acc_here, self.acc_away)
 
+    def test_deleted_criterion_matches_nothing(self):
+        # Access devices in a location that is deleted later: none, not every access device.
+        empty = Location.objects.create(name='Empty', slug='empty', site=self.here.site)
+        self.link(self.access)
+        self.link(empty)
+        self.link(self.router_here)  # Picked by hand: still in.
+        empty.delete()
+        self.assertAffected(self.router_here)
+
     def test_picked_devices_add_but_exclusions_win(self):
         self.link(self.access)
         self.link(self.here)

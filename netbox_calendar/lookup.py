@@ -225,7 +225,10 @@ class Targets:
     - criteria: {label: [objects]} of criteria types, included;
     - picked: other included objects (devices, VMs, circuits, ...);
     - excluded: excluded objects;
-    - deleted: links to objects deleted since (they count for nothing).
+    - deleted: links to objects deleted since (they count for nothing);
+    - gone: criteria types whose every object was deleted. Such a kind
+      still has to be met, and no device or VM can, so the criteria match
+      nothing rather than dropping the kind and widening the event.
     """
 
     def __init__(self, event, objects=None):
@@ -251,6 +254,10 @@ class Targets:
                 self.criteria.setdefault(obj._meta.label_lower, []).append(obj)
             else:
                 self.picked.append(obj)
+        self.gone = {
+            f'{link.object_type.app_label}.{link.object_type.model}' for link in self.deleted
+            if not link.exclude and self.rollup
+        } & set(DEVICE_MATCHES) - set(self.criteria)
         self.included = [obj for objects in self.criteria.values() for obj in objects] + self.picked
         self.included_keys = _keys(self.included)
         self.excluded_keys = _keys(self.excluded)
@@ -277,11 +284,11 @@ class Targets:
 
     @property
     def has_criteria(self):
-        return bool(self.criteria) or self.filter_is_criterion
+        return bool(self.criteria) or bool(self.gone) or self.filter_is_criterion
 
     def criteria_match(self, target):
         """Whether a device or VM meets every criterion (and the device or VM filter)."""
-        if not self.has_criteria:
+        if not self.has_criteria or self.gone:
             return False
         if self.filter_is_criterion:
             if type(target) is not self.filter_model or not self.filtered.filter(pk=target.pk).exists():
@@ -352,7 +359,7 @@ def _affected(model, matches, owner_of, targets):
 
     # A device filter is a criterion no VM meets, and a VM filter one no device meets.
     other_filter = targets.filter_is_criterion and targets.filter_label != label
-    if targets.has_criteria and not other_filter:
+    if targets.has_criteria and not other_filter and not targets.gone:
         criteria = Q()
         for kind, objects in targets.criteria.items():
             if matches.get(kind) is None:
