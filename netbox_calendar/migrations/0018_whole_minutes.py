@@ -23,10 +23,26 @@ def round_times(apps, schema_editor):
     ).filter(rounded__gt=F('rounded_start')).update(end=TruncMinute('end'))
     Event.objects.filter(start__isnull=False).update(start=TruncMinute('start'))
 
-    OccurrenceChange.objects.update(original_start=TruncMinute('original_start'))
+    round_unique(OccurrenceChange, 'original_start', ('event_id',))
     OccurrenceChange.objects.filter(start__isnull=False).update(start=TruncMinute('start'), end=TruncMinute('end'))
-    TaskCompletion.objects.filter(occurrence__isnull=False).update(occurrence=TruncMinute('occurrence'))
-    SentNotice.objects.update(occurrence=TruncMinute('occurrence'))
+    round_unique(TaskCompletion, 'occurrence', ('task_id',))
+    round_unique(SentNotice, 'occurrence', ('event_id', 'kind', 'offset'))
+
+
+def round_unique(model, field, together):
+    """
+    Round `field` on rows that have seconds. A row whose rounded time is
+    already taken (a stale copy from before a start edit) is deleted, and
+    the one on whole minutes kept, so the unique constraint can't fail.
+    """
+    rows = model.objects.exclude(**{field: None}).exclude(**{field: TruncMinute(field)})
+    for row in rows.iterator():
+        rounded = getattr(row, field).replace(second=0, microsecond=0)
+        key = {name: getattr(row, name) for name in together}
+        if model.objects.filter(**key, **{field: rounded}).exists():
+            row.delete()
+        else:
+            model.objects.filter(pk=row.pk).update(**{field: rounded})
 
 
 class Migration(migrations.Migration):
