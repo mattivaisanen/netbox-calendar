@@ -29,7 +29,7 @@ A list of names pasted into a picker picks all of them (EventTargetRowView).
           </div>
         </div>
         <div id="calendar_target_result"
-             hx-get="{% url 'plugins:netbox_calendar:event_targets_preview' %}{% if form.instance.pk %}?event={{ form.instance.pk }}{% endif %}"
+             hx-get="{% url 'plugins:netbox_calendar:event_targets_preview' %}{% if form.instance.pk %}?{{ form.target_source }}={{ form.instance.pk }}{% endif %}"
              hx-trigger="load, change from:#form_fields delay:300ms, calendarRefresh from:body delay:100ms"
              hx-include="#form_fields" hx-swap="innerHTML">
           <div class="card"><div class="card-body text-secondary">{% trans "Working it out..." %}</div></div>
