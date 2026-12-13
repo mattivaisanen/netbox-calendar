@@ -152,6 +152,17 @@ class OccurrenceTests(TestCase):
         with self.assertRaises(ValidationError):
             change.full_clean()
 
+    def test_series_start_cannot_pass_a_moved_occurrence(self):
+        event = self._event(local(2027, 1, 4, 9, 0), 'FREQ=WEEKLY')
+        event.save()
+        OccurrenceChange.objects.create(
+            event=event, original_start=local(2027, 1, 18, 9, 0), reason='Earlier',
+            start=local(2027, 1, 6, 9, 0), end=local(2027, 1, 6, 11, 0),
+        )
+        event.start, event.end = local(2027, 1, 11, 9, 0), local(2027, 1, 11, 11, 0)
+        with self.assertRaisesMessage(ValidationError, '2027-01-18 09:00'):
+            event.full_clean()
+
     def test_single_event(self):
         event = self._event(local(2026, 1, 5, 9, 0), '')
         self.assertEqual(len(event.occurrences(local(2026, 1, 5, 10, 0), local(2026, 1, 6))), 1)
