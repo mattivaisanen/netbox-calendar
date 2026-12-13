@@ -18,6 +18,37 @@ from ..models import (
 )
 
 
+# Fields that pick users or groups, and the permission picking them needs:
+# the same rule as the event form, which hides these pickers without it.
+PICKER_PERMS = {
+    'event_owner': 'users.view_user',
+    'user': 'users.view_user',
+    'assignee': 'users.view_user',
+    'group': 'users.view_group',
+}
+
+
+class PickerPermissionMixin:
+    """
+    Refuses a new user or group in the fields of PICKER_PERMS when the
+    caller may not view users (groups). Keeping the current value, or
+    picking yourself, is always allowed.
+    """
+
+    def validate(self, data):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is not None:
+            for name, perm in PICKER_PERMS.items():
+                if name not in data or user.has_perm(perm):
+                    continue
+                value = data[name]
+                if value == getattr(self.instance, name, None) or (value is not None and value == user):
+                    continue
+                raise serializers.ValidationError({name: 'You may not pick users or groups.'})
+        return super().validate(data)
+
+
 def linkable_object_types():
     """The object types an event may link to or filter by: the same as in the event form."""
     return ObjectType.objects.filter(pk__in=linkable_types().values('pk'))
@@ -48,7 +79,7 @@ class EventRoleSerializer(NetBoxModelSerializer):
         brief_fields = ('id', 'url', 'display', 'name', 'slug', 'description')
 
 
-class EventSerializer(NetBoxModelSerializer):
+class EventSerializer(PickerPermissionMixin, NetBoxModelSerializer):
     event_type = EventTypeSerializer(nested=True)
     status = ChoiceField(choices=EventStatusChoices, required=False)
     impact = ChoiceField(choices=ImpactChoices, required=False)
@@ -148,7 +179,7 @@ class EventObjectSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer
         return super().validate(data)
 
 
-class EventPersonSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
+class EventPersonSerializer(PickerPermissionMixin, ChangeLogMessageSerializer, ValidatedModelSerializer):
     """A user, user group or contact on an event, with a role."""
     event = EventSerializer(nested=True)
     role = EventRoleSerializer(nested=True)
@@ -177,7 +208,7 @@ class OccurrenceChangeSerializer(ChangeLogMessageSerializer, ValidatedModelSeria
         brief_fields = ('id', 'url', 'display', 'event', 'original_start', 'start', 'end', 'reason')
 
 
-class EventTaskSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
+class EventTaskSerializer(PickerPermissionMixin, ChangeLogMessageSerializer, ValidatedModelSerializer):
     """
     One task of an event's checklist: its place in the list (`position`),
     and an optional time as minutes from the start of each occurrence
