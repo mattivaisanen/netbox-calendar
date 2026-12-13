@@ -118,6 +118,10 @@
   picking users and groups: without permission to view them, only your
   own user can be set. Import no longer tells whether a username exists (#94).
 
+- A custom or API rule must put an occurrence at the event start. Feeds and
+  synced calendars count the start as an occurrence, so they showed one more
+  than NetBox. The error names the first time to move the start to (#96).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected

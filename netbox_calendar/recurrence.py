@@ -145,8 +145,16 @@ def normalize(text, start):
         rule = _rule(text, start)
     except (ValueError, TypeError) as error:
         raise ValueError(_('Not a valid recurrence rule: {error}').format(error=error))
-    if rule.after(_local(start), inc=True) is None:
+    begin = _local(start).replace(microsecond=0)  # dateutil drops microseconds.
+    first = rule.after(begin, inc=True)
+    if first is None:
         raise ValueError(_('This rule never happens after the start.'))
+    if first != begin:
+        # RFC 5545 counts the start as an occurrence even off the rule, and
+        # dateutil does not: feeds and synced calendars would show one more.
+        raise ValueError(_('The start is not on the rule. Move the start to its first time, {first}.').format(
+            first=_local(first).strftime('%Y-%m-%d %H:%M'),
+        ))
     if ('COUNT' in parts or 'UNTIL' in parts) and next(islice(rule, MAX_SERIES, None), None) is not None:
         raise ValueError(_('The rule has more than {count} occurrences. Repeat less often, end it sooner, '
                            'or leave out the end.').format(count=MAX_SERIES))
