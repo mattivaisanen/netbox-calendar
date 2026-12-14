@@ -41,6 +41,34 @@ class EditNoticeTests(TestCase):
         self.assertEqual(notify.call_count, 1)
         self.assertEqual(notify.call_args.args[1], NoticeChoices.CHANGED)
 
+    def test_people_added_or_removed_get_the_invite_or_its_cancellation(self):
+        event = make_event(owner=self.owner)
+        event.event_type.send_email = True
+        event.event_type.save()
+        plugin_settings.save('direct_email', True)
+        contact = Contact.objects.create(name='Vendor', email='vendor@example.com')
+        mail.outbox.clear()
+
+        # Added: only they get an e-mail, with the invite.
+        row = EventPerson.objects.create(event=event, role=self.contact_role, contact=contact)
+        commit()
+        self.assertEqual([message.to for message in mail.outbox], [['vendor@example.com']])
+        self.assertIn('METHOD:REQUEST', mail.outbox[0].attachments[0][1])
+
+        # Removed and added again in one go (a form saving its rows): nothing.
+        row.delete()
+        row = EventPerson.objects.create(event=event, role=self.contact_role, contact=contact)
+        commit()
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Removed: a cancellation of the same event, newer than the invite.
+        row.delete()
+        commit()
+        self.assertEqual(mail.outbox[-1].to, ['vendor@example.com'])
+        ics = mail.outbox[-1].attachments[0][1]
+        self.assertIn('METHOD:CANCEL', ics)
+        self.assertIn(f'UID:netbox-calendar-{event.pk}', ics.replace('\r\n ', ''))
+
     def test_occurrence_change_names_the_occurrence_and_reason(self):
         event = make_event(owner=self.owner, rrule='FREQ=DAILY')
         original = event.start + timedelta(days=2)

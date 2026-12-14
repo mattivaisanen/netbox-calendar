@@ -30,6 +30,7 @@ from extras.models import Notification, Subscription
 from tenancy.models import ContactAssignment
 
 from . import ical, message_template, recurrence
+from .choices import NoticeChoices
 from .event_types import EVENT_TYPES
 from .lookup import Targets, affected_devices, affected_vms, describe, linked_objects
 from .models import EventObject, display_name
@@ -412,6 +413,48 @@ def notify(event, kind, start=None, end=None, actor=None, offset=None, occurrenc
     return len(users) + len(contacts)
 
 
+def invite_people(event, added, removed, actor=None):
+    """
+    Tell people added to or removed from an event after it was scheduled:
+    the added get the invite (as a new event would), the removed a
+    cancellation of it, so their calendar doesn't keep a meeting that no
+    longer updates. Only they are e-mailed; the others get the usual
+    Changed bell. `added` and `removed` are (users, contacts) as
+    recipients() gives them. Someone still on the event another way (the
+    owner, another role or group) gets no cancellation.
+    """
+    event_type = event.event_type
+    if not (on('direct_email') and event_type.send_email and event_type.notify_people):
+        return
+    notify_on = event_type.notify_on or ()
+    users, contacts = recipients(event)
+    staying = {user.email.lower() for user in users if user.email} | {email.lower() for _name, email in contacts}
+
+    def addressed(pair, keep):
+        users, contacts = pair
+        return ([user for user in users if user.is_active and user.email and keep(user.email.lower())],
+                [(name, email) for name, email in contacts if keep(email.lower())])
+
+    # The ongoing have no end to put in a calendar: their e-mail carries no invite.
+    invite = not event.ongoing
+    new_users, new_contacts = addressed(added, lambda email: email in staying)
+    if (new_users or new_contacts) and NoticeChoices.SCHEDULED in notify_on:
+        data, context = _data_and_context(
+            event, NoticeChoices.SCHEDULED, new_users, new_contacts, event.start, event.end, actor, None, None,
+        )
+        send_email(event, data, context, new_users, new_contacts, invite=invite)
+
+    gone_users, gone_contacts = addressed(removed, lambda email: email not in staying)
+    if gone_users or gone_contacts:
+        data, context = _data_and_context(
+            event, NoticeChoices.CHANGED, gone_users, gone_contacts, event.start, event.end, actor, None, None,
+            changes=('people',),
+        )
+        context['notice'] = data['event'] = str(_('Removed from event'))
+        send_email(event, data, context, gone_users, gone_contacts, invite=invite, method='CANCEL',
+                   sequence=ical.sequence_now(event))
+
+
 def _bell(event, kind, users):
     """A NetBox notification for each user, replacing their earlier one about the event."""
     content_type = ContentType.objects.get_for_model(event)
@@ -439,7 +482,7 @@ def _fire_event(event, kind, data, actor):
         logger.exception('Event rules for event #%s failed', event.pk)
 
 
-def send_email(event, data, context, users, contacts, invite=True):
+def send_email(event, data, context, users, contacts, invite=True, method=None, sequence=None):
     """
     E-mail the notice through NetBox's EMAIL settings, with the event as a
     calendar invite (a cancelled event as a cancellation), so it lands in
@@ -458,7 +501,7 @@ def send_email(event, data, context, users, contacts, invite=True):
     addresses += list(contacts)
     if not addresses:
         return
-    method = 'CANCEL' if event.status == 'cancelled' else 'REQUEST'
+    method = method or ('CANCEL' if event.status == 'cancelled' else 'REQUEST')
     organizer = None
     if event.event_owner is not None and event.event_owner.email:
         organizer = (display_name(event.event_owner), event.event_owner.email)
@@ -486,6 +529,7 @@ def send_email(event, data, context, users, contacts, invite=True):
             text = ical.calendar(
                 [event], name=event.title, method=method, attendees=addresses, organizer=organizer,
                 describe=lambda _event, text=objects_text: text, where=lambda _event, text=where_text: text,
+                sequence=sequence,
             )
             message.attach('event.ics', text, f'text/calendar; method={method}; charset=UTF-8')
         try:

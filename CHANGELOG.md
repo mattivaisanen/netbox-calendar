@@ -145,6 +145,11 @@
 - The schedule watchdog also re-queues a calendar job whose queue entry was
   left behind by a worker that died, or that failed or was stopped (#110).
 
+- People added to an event after it was scheduled get its invite by e-mail,
+  and people taken off get a cancellation, so their calendar doesn't keep
+  a meeting that no longer updates. Only they are e-mailed; a group counts
+  as its members. Others still get only the bell for people changes (#112).
+
 ## 0.1.2 (2026-12-11)
 
 - Event page: **Export Affected** in the Scope card saves every affected
