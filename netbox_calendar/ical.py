@@ -169,11 +169,20 @@ def absolute_url(path):
     return f'{base}{path}' if base else path
 
 
-def _sequence(event):
-    """Grows with every save, so calendars take an updated invite as newer."""
-    if not event.created or not event.last_updated:
+def _sequence(event, at=None):
+    """
+    Grows with every save, so calendars take an updated invite as newer.
+    `at` (now, say) instead of the last save, for a message sent without one.
+    """
+    at = at or event.last_updated
+    if not event.created or not at:
         return 0
-    return max(int((event.last_updated - event.created).total_seconds()), 0) % 2147483647
+    return max(int((at - event.created).total_seconds()), 0) % 2147483647
+
+
+def sequence_now(event):
+    """A SEQUENCE above any sent so far, for a cancellation sent without a save."""
+    return _sequence(event, timezone.now())
 
 
 def _date_or_time_line(event, name, value):
@@ -214,15 +223,17 @@ def _details(event, objects_text, where_text, attendees, organizer, note=''):
     return lines
 
 
-def event_lines(event, objects_text='', attendees=(), organizer=None, where_text=None):
+def event_lines(event, objects_text='', attendees=(), organizer=None, where_text=None, sequence=None):
     """
     The VEVENT lines of one event: a whole series for a repeating one,
     followed by one VEVENT per moved occurrence. `where_text` is the
-    LOCATION; None names every place of the event.
+    LOCATION; None names every place of the event. `sequence` replaces
+    the event's own SEQUENCE (a cancellation sent without a save).
     """
     if where_text is None:
         where_text = event.where_text()
-    head = [f'UID:{_uid(event)}', f'DTSTAMP:{_utc(timezone.now())}', f'SEQUENCE:{_sequence(event)}']
+    sequence = _sequence(event) if sequence is None else sequence
+    head = [f'UID:{_uid(event)}', f'DTSTAMP:{_utc(timezone.now())}', f'SEQUENCE:{sequence}']
     lines = [
         'BEGIN:VEVENT', *head,
         _date_or_time_line(event, 'DTSTART', event.start),
@@ -261,7 +272,7 @@ def event_lines(event, objects_text='', attendees=(), organizer=None, where_text
 
 
 def calendar(events, name='NetBox', method='PUBLISH', describe=None, where=None, attendees=(), organizer=None,
-             refresh=None):
+             refresh=None, sequence=None):
     """
     A whole .ics file. `describe(event)` gives the "Concerns:" text of an
     event and `where(event)` its place text (the LOCATION); feeds pass
@@ -284,6 +295,6 @@ def calendar(events, name='NetBox', method='PUBLISH', describe=None, where=None,
     for event in events:
         objects_text = describe(event) if describe else ''
         where_text = where(event) if where else None
-        lines += event_lines(event, objects_text, attendees, organizer, where_text)
+        lines += event_lines(event, objects_text, attendees, organizer, where_text, sequence)
     lines.append('END:VCALENDAR')
     return '\r\n'.join(fold(line) for line in lines) + '\r\n'

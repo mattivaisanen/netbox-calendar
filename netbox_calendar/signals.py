@@ -100,6 +100,16 @@ def _occurrences():
     return _state.occurrences
 
 
+def _invitees():
+    """
+    {event pk: {'added': {...}, 'removed': {...}}} of people added to or
+    removed from the event, keyed by e-mail: (name, e-mail, user or None).
+    """
+    if not hasattr(_state, 'invitees'):
+        _state.invitees = {}
+    return _state.invitees
+
+
 def _actor():
     from netbox.context import current_request
 
@@ -116,7 +126,7 @@ def _registered(pk):
     return any(getattr(item[1], 'calendar_event', None) == pk for item in connection.run_on_commit)
 
 
-def queue(pk, kind, occurrence=None, actor=None, changes=(), also=(), journal=None):
+def queue(pk, kind, occurrence=None, actor=None, changes=(), also=(), journal=None, invitees=None):
     """
     Send notice `kind` about event `pk` when the transaction commits.
     `occurrence` (notifications.occurrence_info()) names one occurrence
@@ -124,7 +134,8 @@ def queue(pk, kind, occurrence=None, actor=None, changes=(), also=(), journal=No
     made the change, defaults to the signed-in user. `changes` names what
     changed (notifications.CHANGE_LABELS), `also` more users to tell.
     `journal` (notifications.journal_info()) is a new journal entry; the
-    last one in a transaction is told.
+    last one in a transaction is told. `invitees` is ('added' or
+    'removed', _people_of()) for people put on or taken off the event.
     """
     pending = _pending()
     registered = _registered(pk)
@@ -134,6 +145,10 @@ def queue(pk, kind, occurrence=None, actor=None, changes=(), also=(), journal=No
         _journals().pop(pk, None)
         _changes().pop(pk, None)
         _also().pop(pk, None)
+        _invitees().pop(pk, None)
+    if invitees is not None:
+        side, found = invitees
+        _invitees().setdefault(pk, {'added': {}, 'removed': {}})[side].update(found)
     if occurrence is not None:
         _occurrences()[pk] = occurrence
     if journal is not None:
@@ -156,6 +171,7 @@ def _send(pk, actor):
     journal = _journals().pop(pk, None)
     changes = _changes().pop(pk, set())
     also = list(_also().pop(pk, {}).values())
+    invitees = _invitees().pop(pk, None)
     if kind is None:
         return
     event = Event.objects.filter(pk=pk).select_related('event_type', 'event_owner').first()
@@ -174,8 +190,40 @@ def _send(pk, actor):
             tell_actor=kind == NoticeChoices.SCHEDULED,
             also=also,
         )
+        if invitees and kind != NoticeChoices.SCHEDULED:
+            # A new event's invite already went to everyone on it.
+            _invite(event, invitees, actor)
     except Exception:
         logger.exception('Notice about event #%s failed', pk)
+
+
+def _invite(event, invitees, actor):
+    """E-mail the people added (the invite) and removed (a cancellation) in this transaction."""
+    added, removed = invitees['added'], invitees['removed']
+    # Removed and added again (a form saving its rows anew): no change for them.
+    for email in set(added) & set(removed):
+        del added[email], removed[email]
+
+    def split(found):
+        users = [user for _name, _email, user in found.values() if user is not None]
+        contacts = [(name, email) for name, email, user in found.values() if user is None]
+        return users, contacts
+
+    if added or removed:
+        notifications.invite_people(event, split(added), split(removed), actor)
+
+
+def _people_of(person):
+    """{e-mail: (name, e-mail, user or None)} of the people an EventPerson row stands for."""
+    found = {}
+    if not person.role.notify:
+        return found  # Their role gets no notices, so no invite either.
+    for user in person.users:
+        if user.email:
+            found[user.email.lower()] = (str(user), user.email, user)
+    if person.contact_id and person.contact.email:
+        found[person.contact.email.lower()] = (str(person.contact), person.contact.email, None)
+    return found
 
 
 @receiver(pre_save, sender=Event)
@@ -236,7 +284,11 @@ def part_changed(sender, instance, raw=False, origin=None, **kwargs):
     if _deleting_event(origin):
         return
     if Event.objects.filter(pk=instance.event_id).exists():
-        queue(instance.event_id, NoticeChoices.CHANGED, changes={'objects' if sender is EventObject else 'people'})
+        invitees = None
+        if sender is EventPerson and (kwargs.get('created') or kwargs.get('signal') is post_delete):
+            invitees = ('added' if kwargs.get('created') else 'removed', _people_of(instance))
+        queue(instance.event_id, NoticeChoices.CHANGED, changes={'objects' if sender is EventObject else 'people'},
+              invitees=invitees)
 
 
 @receiver(pre_save, sender=EventTask)
