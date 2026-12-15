@@ -3,7 +3,8 @@ from datetime import timedelta
 import django_tables2 as tables
 from django.utils.formats import date_format
 from django.urls import reverse
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime, now
 from django.utils.translation import gettext_lazy as _
 
@@ -227,42 +228,76 @@ class AffectedVMTable(AffectedDeviceTable):
 class AffectedInterfaceTable(NetBoxTable):
     """
     The interfaces at the ends of an event's picked cables, one row per
-    device: its interfaces (each with a trace button) and the picked
-    cables that reach them. The view sets `ends`: {device pk: [(interface,
-    cable)]}, interfaces in name order.
+    device, grouped by cable: Device, then each picked cable reaching it,
+    then that cable's interfaces (trace button and name) and their
+    descriptions. Every column draws one text line per interface, so the
+    lines of one group line up across the columns. The view sets `ends`:
+    {device pk: [(interface, cable)]}, interfaces in name order.
     """
     name = tables.Column(
         linkify=True, verbose_name=_('Device'),
         attrs={'th': {'class': 'nbcal-col-name'}, 'td': {'class': 'nbcal-name'}},
     )
-    ports = tables.Column(empty_values=(), orderable=False, verbose_name=_('Interfaces'))
-    event_cables = tables.Column(empty_values=(), orderable=False, verbose_name=_('Cable'))
+    event_cables = tables.Column(
+        empty_values=(), orderable=False, verbose_name=_('Cable'), attrs={'th': {'class': 'nbcal-col-cable'}},
+    )
+    ports = tables.Column(
+        empty_values=(), orderable=False, verbose_name=_('Interface'), attrs={'th': {'class': 'nbcal-col-iface'}},
+    )
+    port_descriptions = tables.Column(empty_values=(), orderable=False, verbose_name=_('Description'))
 
     exempt_columns = ('pk',)
 
     class Meta(NetBoxTable.Meta):
         model = Device
-        fields = ('pk', 'id', 'name', 'ports', 'event_cables')
+        fields = ('pk', 'id', 'name', 'event_cables', 'ports', 'port_descriptions')
         exclude = ('actions',)
-        default_columns = ('name', 'ports', 'event_cables')
+        default_columns = ('name', 'event_cables', 'ports', 'port_descriptions')
 
     def __init__(self, *args, ends=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.ends = ends or {}
 
-    def render_ports(self, record):
-        # One line per interface: NetBox's trace icon first, so the names line up.
-        return format_html_join(
-            '', '<div class="nbcal-iface"><a href="{}" class="btn btn-sm btn-ghost-primary" title="{}" aria-label="{}">'
-            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a></div>',
-            (
-                (reverse('dcim:interface_trace', kwargs={'pk': interface.pk}), _('Trace'),
-                 _('Trace {interface}').format(interface=interface), interface.get_absolute_url(), interface)
-                for interface, _cable in self.ends.get(record.pk, [])
-            ),
-        )
+    def groups(self, record):
+        """[(cable, [interfaces])] for a device: its interfaces by picked cable, cables in label order."""
+        by_cable = {}
+        for interface, cable in self.ends.get(record.pk, []):
+            by_cable.setdefault(cable, []).append(interface)
+        return sorted(by_cable.items(), key=lambda item: str(item[0]))
+
+    @staticmethod
+    def lines(groups, line):
+        """
+        One block per cable group, each with one line per interface: `line`
+        (interface, index in its group) gives a line's HTML.
+        """
+        return mark_safe(''.join(
+            format_html('<div class="nbcal-group">{}</div>', mark_safe(''.join(
+                format_html('<div class="nbcal-line">{}</div>', line(interface, index))
+                for index, interface in enumerate(interfaces)
+            )))
+            for _cable, interfaces in groups
+        ))
 
     def render_event_cables(self, record):
-        # The picked cables reaching this device, each once.
-        cables = list({cable.pk: cable for _interface, cable in self.ends.get(record.pk, [])}.values())
-        return format_html_join(', ', '<a href="{}">{}</a>', ((cable.get_absolute_url(), cable) for cable in cables))
+        # The cable on its group's first line; the other lines stay empty.
+        groups = dict(self.groups(record))
+        owner = {interface.pk: cable for cable, interfaces in groups.items() for interface in interfaces}
+        return self.lines(groups.items(), lambda interface, index: format_html(
+            '<a href="{}">{}</a>', owner[interface.pk].get_absolute_url(), owner[interface.pk],
+        ) if index == 0 else '')
+
+    def render_ports(self, record):
+        # NetBox's trace icon first, so the names line up.
+        return self.lines(self.groups(record), lambda interface, index: format_html(
+            '<a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" aria-label="{}">'
+            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a>',
+            reverse('dcim:interface_trace', kwargs={'pk': interface.pk}), _('Trace'),
+            _('Trace {interface}').format(interface=interface), interface.get_absolute_url(), interface,
+        ))
+
+    def render_port_descriptions(self, record):
+        # Cut to one line (full text on hover), so the lines stay level.
+        return self.lines(self.groups(record), lambda interface, index: format_html(
+            '<span title="{}">{}</span>', interface.description, interface.description,
+        ) if interface.description else '')

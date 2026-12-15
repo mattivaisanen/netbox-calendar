@@ -4,6 +4,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from dcim.filtersets import CableFilterSet
 from dcim.models import Location, Region, Site, SiteGroup
 from netbox.filtersets import NetBoxModelFilterSet
 from users.models import Group
@@ -177,3 +178,23 @@ class ComplianceRuleFilterSet(NetBoxModelFilterSet):
         if not value.strip():
             return queryset
         return queryset.filter(Q(name__icontains=value) | Q(description__icontains=value))
+
+
+class CableSearchFilterSet(CableFilterSet):
+    """
+    NetBox's cable filter set, with a `q` that also matches the cable's
+    number ("121" or "#121") and the names of the devices on its ends.
+    Used by the event form's cable picker (api.views.CableSearchViewSet).
+    """
+    def search(self, queryset, name, value):
+        value = value.strip()
+        if not value:
+            return queryset
+        condition = (
+            Q(label__icontains=value) | Q(description__icontains=value)
+            | Q(terminations___device__name__icontains=value)
+        )
+        number = value.removeprefix('#')
+        if number.isdigit():
+            condition |= Q(pk=int(number))
+        return queryset.filter(condition).distinct()

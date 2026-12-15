@@ -6,7 +6,8 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from netbox.api.viewsets import NetBoxModelViewSet
+from dcim.api.views import CableViewSet
+from netbox.api.viewsets import NetBoxModelViewSet, NetBoxReadOnlyModelViewSet
 
 from .. import filtersets
 from ..models import (
@@ -190,3 +191,16 @@ class ComplianceRuleObjectViewSet(NetBoxModelViewSet):
     queryset = ComplianceRuleObject.objects.select_related('rule', 'object_type')
     serializer_class = serializers.ComplianceRuleObjectSerializer
     filterset_fields = ('rule', 'object_type', 'object_id')
+
+
+class CableSearchViewSet(NetBoxReadOnlyModelViewSet):
+    """
+    NetBox's cable list, read-only, for the event form's cable picker
+    (/api/plugins/calendar/cables/). NetBox's own `q` matches only a cable's
+    label and description, so an unlabelled cable, shown as "#121", could
+    not be found. Here `q` also matches the number and the devices on the
+    cable's ends. Same permissions and serializer as /api/dcim/cables/.
+    """
+    queryset = CableViewSet.queryset
+    serializer_class = CableViewSet.serializer_class
+    filterset_class = filtersets.CableSearchFilterSet

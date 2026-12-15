@@ -631,12 +631,12 @@ class EventInterfacesView(EventAffectedView):
 
     def get_queryset(self, request):
         found = Device.objects.filter(pk__in=self.interface_ends(request)).order_by('name')
-        # The filter box matches the device or one of its listed interfaces.
+        # The filter box matches the device, or a listed interface's name or description.
         if text := request.GET.get('q', '').strip():
             text = text.lower()
             found = found.filter(Q(name__icontains=text) | Q(pk__in=[
                 pk for pk, ends in self.interface_ends(request).items()
-                if any(text in interface.name.lower() for interface, _cable in ends)
+                if any(text in f'{interface.name} {interface.description}'.lower() for interface, _cable in ends)
             ]))
         return found
 

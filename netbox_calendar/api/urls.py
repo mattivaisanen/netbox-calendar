@@ -13,5 +13,7 @@ router.register('event-tasks', views.EventTaskViewSet)
 router.register('task-completions', views.TaskCompletionViewSet)
 router.register('compliance-rules', views.ComplianceRuleViewSet)
 router.register('compliance-rule-objects', views.ComplianceRuleObjectViewSet)
+# The event form's cable picker (finds unlabelled cables by number).
+router.register('cables', views.CableSearchViewSet, basename='cable')
 
 urlpatterns = router.urls

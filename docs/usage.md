@@ -211,8 +211,12 @@ as cabled now: re-cabling after the event was made changes the list.
 Needs *Scope roll-up* (below); without it a cable is only itself.
 
 **Affected Interfaces** lists those far-end interfaces, one row per
-device: the device, its interfaces (each with a trace button) and the
-picked cable that reaches them.
+device, grouped by the picked cable that reaches them: device, cable, then
+each interface with a trace button and its description.
+
+The cable picker finds a cable by its label, its number (`#121` or `121`)
+or a device on either end. NetBox's own search matches the label only, so
+an unlabelled cable could not be found by number before.
 
 With *Scope roll-up* on (the default), events higher up also show:
 
