@@ -176,6 +176,8 @@ class TargetRuleTests(TestCase):
             {'embedded': 'True', 'q': 'uplink'}, HTTP_HX_REQUEST='true',
         )
         self.assertContains(table, 'Uplink east')
+        # Each interface shows its peer at the far end of the trace.
+        self.assertContains(table, '>acc-here</a>')
 
         # The picker finds an unlabelled cable by its number or by a device on its ends.
         cables = reverse('plugins-api:netbox_calendar-api:cable-list')
@@ -187,6 +189,12 @@ class TargetRuleTests(TestCase):
 
         # Re-cabled: the old far end drops out, the new one comes in.
         far.delete()
+        # Meanwhile the trace from acc-here stops at the panel: its peer is Incomplete.
+        table = self.client.get(
+            reverse('plugins:netbox_calendar:event_interfaces', args=[self.event.pk]),
+            {'embedded': 'True'}, HTTP_HX_REQUEST='true',
+        )
+        self.assertContains(table, 'Incomplete')
         cable(y_front, interface(self.acc_away))
         self.assertAffected(self.acc_here, self.acc_away)
         self.assertIn(self.event, events_for_object(self.acc_away, Event.objects.all()))

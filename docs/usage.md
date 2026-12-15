@@ -212,7 +212,9 @@ Needs *Scope roll-up* (below); without it a cable is only itself.
 
 **Affected Interfaces** lists those far-end interfaces, one row each,
 grouped by device and then by the picked cable that reaches them: device,
-cable, interface (with a trace button) and description.
+cable, interface (with a trace button), peer and description. The peer is
+the far end of the interface's own cable trace, or *Incomplete* when the
+trace stops before reaching one.
 
 The cable picker finds a cable by its label, its number (`#121` or `121`)
 or a device on either end. NetBox's own search matches the label only, so

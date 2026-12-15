@@ -617,7 +617,7 @@ class EventInterfacesView(EventAffectedView):
         return affected_interfaces(event)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).order_by(*self.ordering)
+        return super().get_queryset(request).select_related('device', '_path').order_by(*self.ordering)
 
     def get_table(self, data, request, bulk_actions=True):
         table = super().get_table(data, request, bulk_actions=False)
