@@ -9,8 +9,8 @@ An event's links (EventObject) are read as targeting rules:
   OR together: role "access" or "core", and location "Floor 2".
 - Devices, VMs and any other object (circuit, interface, ...) linked one by
   one are always included, whatever the criteria say. With the roll-up a
-  picked component takes in its device or VM, and a picked cable every
-  device along its path: both far ends and the patch panels between.
+  picked component takes in its device or VM, and a picked cable the
+  devices at the far ends of its traced path (patch panels passed through).
 - Excluded links (EventObject.exclude) take devices and VMs back out:
   an excluded location leaves out every device in it, also one picked by hand.
 - A filter of devices or VMs is one more criterion; a filter of any other
@@ -230,21 +230,81 @@ def _path_cables(cables):
     return pks
 
 
-def cable_devices(cables):
-    """
-    The pks of the devices along `cables` (Cable objects or pks): every
-    device owning a termination (interface, front/rear, console or power
-    port, ...) of one of them or of a cable on the same path, so both far
-    ends and the patch panels in between. Ends on a circuit or power feed
-    have no device and add none. Read as cabled now: a cable re-terminated
-    after the event was made counts its new path.
-    """
-    from dcim.models import CableTermination  # NetBox's own app: always installed.
+#: Pass-through ports: a signal path runs through them, they are not its ends.
+PASS_THROUGH = frozenset(('dcim.frontport', 'dcim.rearport'))
 
-    # CableTermination caches the device of a component termination in `_device`.
-    return set(CableTermination.objects.filter(
-        cable__in=_path_cables(cables), _device__isnull=False,
-    ).values_list('_device', flat=True))
+
+def cable_endpoints(cables):
+    """
+    The device ports at the ends of the signal paths through `cables` (Cable
+    objects or pks), as {(model, pk): cable pk}: the interface (or console,
+    power port, ...) at each far end, with the picked cable that reaches it.
+    NetBox traces a path (CablePath) from each endpoint through front and
+    rear ports, so a cable between two patch panels reaches the ports
+    patched in on both sides; the panels themselves are passed through.
+    Circuit and power feed ends have no device and are left out.
+
+    A cable on no path yet (say, between two panels with nothing patched
+    in) counts its own ends instead, so it never affects nothing. Read as
+    cabled now: re-cabling after the event was made changes the result.
+    """
+    from dcim.models import Cable, CablePath, CableTermination  # NetBox's own app: always installed.
+
+    cable_type = ContentType.objects.get_for_model(Cable).pk
+    found = {}
+    for cable in cables:
+        cable_pk = getattr(cable, 'pk', cable)
+        # Path nodes are "<content type id>:<pk>" strings; path[0] holds the
+        # origin ports and path[-1] the far end (several when the path splits).
+        nodes = set()
+        for path in CablePath.objects.filter(_nodes__overlap=[f'{cable_type}:{cable_pk}']).only('path'):
+            if path.path:
+                nodes.update(path.path[0])
+                nodes.update(path.path[-1])
+        ends = [tuple(int(part) for part in node.split(':')) for node in nodes]
+        if not ends:
+            ends = CableTermination.objects.filter(cable_id=cable_pk).values_list('termination_type', 'termination_id')
+        for type_id, pk in ends:
+            model = ContentType.objects.get_for_id(type_id).model_class()
+            if model is None or (nodes and model._meta.label_lower in PASS_THROUGH):
+                continue
+            # Only device components: a circuit end or power feed has no device field.
+            if any(field.name == 'device' and field.is_relation for field in model._meta.get_fields()):
+                found.setdefault((model, pk), cable_pk)
+    return found
+
+
+def cable_devices(cables):
+    """The pks of the devices owning a port in cable_endpoints(`cables`)."""
+    by_model = {}
+    for model, pk in cable_endpoints(cables):
+        by_model.setdefault(model, []).append(pk)
+    devices = set()
+    for model, pks in by_model.items():
+        devices.update(model.objects.filter(pk__in=pks).values_list('device', flat=True))
+    return devices
+
+
+def affected_interfaces(event, targets=None):
+    """
+    The interfaces at the ends of the event's picked cables, as a queryset
+    of affected devices' interfaces (so exclusions apply), each annotated
+    with `event_cable`: the pk of the picked cable that reaches it.
+    """
+    from django.db.models import Case, IntegerField, Value, When
+
+    from dcim.models import Interface  # NetBox's own app: always installed.
+
+    targets = targets or Targets(event)
+    cables = _picked_cables(targets.picked) if targets.rollup else []
+    ends = {pk: cable for (model, pk), cable in cable_endpoints(cables).items() if model is Interface}
+    if not ends:
+        return Interface.objects.none()
+    return Interface.objects.filter(
+        pk__in=ends, device__in=affected_devices(event, targets),
+    ).annotate(event_cable=Case(
+        *(When(pk=pk, then=Value(cable)) for pk, cable in ends.items()), output_field=IntegerField(),
+    ))
 
 
 def _picked_cables(objects):
@@ -312,7 +372,7 @@ class Targets:
         # device or VM, as affected_devices() and affected_vms() count it.
         owners = [_device_of(obj) or _vm_of(obj) for obj in self.picked] if self.rollup else []
         self.owner_keys = _keys([owner for owner in owners if owner is not None])
-        # A picked cable takes in the devices along its path, the same way.
+        # A picked cable takes in the devices at the ends of its path, the same way.
         cables = _picked_cables(self.picked) if self.rollup else []
         if cables:
             from dcim.models import Device  # NetBox's own app: always installed.
@@ -439,7 +499,7 @@ def _affected(model, matches, owner_of, targets):
             picked.add(owner.pk)
     if picked:
         condition |= Q(pk__in=picked)
-    # A picked cable takes in the devices along its path (roll-up only; no VM has cables).
+    # A picked cable takes in the devices at the ends of its path (roll-up only; no VM has cables).
     cables = _picked_cables(targets.picked) if targets.rollup and label == 'dcim.device' else []
     if cables:
         condition |= Q(pk__in=cable_devices(cables))

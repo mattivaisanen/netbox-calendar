@@ -60,6 +60,13 @@
   .nbcal-objects table { table-layout: fixed; }
   .nbcal-objects .nbcal-col-site, .nbcal-objects .nbcal-col-cluster { width: 20%; }
   .nbcal-objects .nbcal-col-role { width: 15%; }
+  /*
+   * Affected Interfaces: one interface per line, a trace icon button before
+   * each name. The button is one text line high, so rows keep the height and
+   * text line of the other affected tables.
+   */
+  .nbcal-iface { white-space: nowrap; }
+  .nbcal-iface .btn { padding: 0 .25rem; min-height: 0; height: auto; line-height: inherit; font-size: inherit; vertical-align: baseline; border: 0; margin: 0 .25rem 0 -.25rem; }
   @container (max-width: 360px) {
     .nbcal-objects table { table-layout: auto; }
   }
@@ -440,6 +447,12 @@
     {% url 'plugins:netbox_calendar:event_devices' pk=object.pk as devices_url %}
     {% trans "Affected Devices" as devices_title %}
     {% include 'netbox_calendar/inc/affected_table.html' with title=devices_title total=devices_total url=devices_url %}
+    {% if interfaces_total %}
+      {# The interfaces at the far ends of picked cables, one row per device, with trace buttons. #}
+      {% url 'plugins:netbox_calendar:event_interfaces' pk=object.pk as interfaces_url %}
+      {% trans "Affected Interfaces" as interfaces_title %}
+      {% include 'netbox_calendar/inc/affected_table.html' with title=interfaces_title total=interfaces_total url=interfaces_url %}
+    {% endif %}
     {% if vms_total %}
       {# Every VM the event concerns, worked out like the devices above. #}
       {% url 'plugins:netbox_calendar:event_vms' pk=object.pk as vms_url %}

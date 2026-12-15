@@ -2,7 +2,8 @@ from datetime import timedelta
 
 import django_tables2 as tables
 from django.utils.formats import date_format
-from django.utils.html import format_html
+from django.urls import reverse
+from django.utils.html import format_html, format_html_join
 from django.utils.timezone import localtime, now
 from django.utils.translation import gettext_lazy as _
 
@@ -221,3 +222,47 @@ class AffectedVMTable(AffectedDeviceTable):
 
     class Meta(AffectedDeviceTable.Meta):
         model = VirtualMachine
+
+
+class AffectedInterfaceTable(NetBoxTable):
+    """
+    The interfaces at the ends of an event's picked cables, one row per
+    device: its interfaces (each with a trace button) and the picked
+    cables that reach them. The view sets `ends`: {device pk: [(interface,
+    cable)]}, interfaces in name order.
+    """
+    name = tables.Column(
+        linkify=True, verbose_name=_('Device'),
+        attrs={'th': {'class': 'nbcal-col-name'}, 'td': {'class': 'nbcal-name'}},
+    )
+    ports = tables.Column(empty_values=(), orderable=False, verbose_name=_('Interfaces'))
+    event_cables = tables.Column(empty_values=(), orderable=False, verbose_name=_('Cable'))
+
+    exempt_columns = ('pk',)
+
+    class Meta(NetBoxTable.Meta):
+        model = Device
+        fields = ('pk', 'id', 'name', 'ports', 'event_cables')
+        exclude = ('actions',)
+        default_columns = ('name', 'ports', 'event_cables')
+
+    def __init__(self, *args, ends=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.ends = ends or {}
+
+    def render_ports(self, record):
+        # One line per interface: NetBox's trace icon first, so the names line up.
+        return format_html_join(
+            '', '<div class="nbcal-iface"><a href="{}" class="btn btn-sm btn-ghost-primary" title="{}" aria-label="{}">'
+            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a></div>',
+            (
+                (reverse('dcim:interface_trace', kwargs={'pk': interface.pk}), _('Trace'),
+                 _('Trace {interface}').format(interface=interface), interface.get_absolute_url(), interface)
+                for interface, _cable in self.ends.get(record.pk, [])
+            ),
+        )
+
+    def render_event_cables(self, record):
+        # The picked cables reaching this device, each once.
+        cables = list({cable.pk: cable for _interface, cable in self.ends.get(record.pk, [])}.values())
+        return format_html_join(', ', '<a href="{}">{}</a>', ((cable.get_absolute_url(), cable) for cable in cables))

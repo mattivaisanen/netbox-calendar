@@ -32,7 +32,7 @@ from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
 from . import agenda, compliance, export, filtersets, forms, ical, integrations, notifications, plugin_settings, recurrence, tables
 from .lookup import (
-    DEVICE_MATCHES, Targets, affected_devices, affected_vms, describe, filtered_objects, hidden_links, visible,
+    DEVICE_MATCHES, Targets, affected_devices, affected_interfaces, affected_vms, describe, filtered_objects, hidden_links, visible,
 )
 from .choices import ComplianceStatusChoices, TaskListChoices
 from .models import (
@@ -314,6 +314,8 @@ class EventView(generic.ObjectView):
         devices_total = devices.count()
         vms = affected_vms(instance, targets).restrict(request.user, 'view')
         vms_total = vms.count()
+        # Interfaces at the far ends of picked cables (Affected Interfaces card).
+        interfaces_total = affected_interfaces(instance, targets).restrict(request.user, 'view').count()
         now = timezone.now()
         upcoming = instance.occurrences(now, now + timedelta(days=3660))[:10] if instance.rrule else []
         # The When card shows this occurrence: for a series the running or
@@ -338,6 +340,7 @@ class EventView(generic.ObjectView):
             # The tables themselves load from EventDevicesView / EventVMsView.
             'devices_total': devices_total,
             'vms_total': vms_total,
+            'interfaces_total': interfaces_total,
             'filter_count': (filtered_objects(instance).count() if instance.filter_object_type_id else None),
             'people': instance.people.select_related('role', 'user', 'group', 'contact'),
             'upcoming': upcoming,
@@ -595,6 +598,52 @@ class EventDevicesView(EventAffectedView):
     queryset = Device.objects.select_related('site', 'cluster', 'role')
     table = tables.AffectedDeviceTable
     affected = staticmethod(affected_devices)
+
+
+class EventInterfacesView(EventAffectedView):
+    """
+    The interfaces at the ends of the event's picked cables, one row per
+    device (see tables.AffectedInterfaceTable). Interfaces the reader may
+    not view are left out, and so is a device with none left.
+    """
+    queryset = Device.objects.all()
+    table = tables.AffectedInterfaceTable
+    search_fields = ('name',)
+
+    def interface_ends(self, request):
+        """{device pk: [(interface, cable)]}, worked out once per request."""
+        if not hasattr(self, '_ends'):
+            from dcim.models import Cable
+
+            interfaces = list(
+                affected_interfaces(self.event).restrict(request.user, 'view').select_related('device')
+            )
+            cables = Cable.objects.in_bulk({interface.event_cable for interface in interfaces})
+            self._ends = {}
+            for interface in sorted(interfaces, key=lambda obj: obj._name):  # NetBox's natural order
+                self._ends.setdefault(interface.device_id, []).append((interface, cables[interface.event_cable]))
+        return self._ends
+
+    @staticmethod
+    def affected(event):
+        # Filled in by get_queryset(): the devices that have a listed interface.
+        return Device.objects.none()
+
+    def get_queryset(self, request):
+        found = Device.objects.filter(pk__in=self.interface_ends(request)).order_by('name')
+        # The filter box matches the device or one of its listed interfaces.
+        if text := request.GET.get('q', '').strip():
+            text = text.lower()
+            found = found.filter(Q(name__icontains=text) | Q(pk__in=[
+                pk for pk, ends in self.interface_ends(request).items()
+                if any(text in interface.name.lower() for interface, _cable in ends)
+            ]))
+        return found
+
+    def get_table(self, data, request, bulk_actions=True):
+        table = super().get_table(data, request, bulk_actions=False)
+        table.ends = self.interface_ends(request)
+        return table
 
 
 class EventVMsView(EventAffectedView):

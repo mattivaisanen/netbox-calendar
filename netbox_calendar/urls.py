@@ -26,6 +26,7 @@ urlpatterns = [
     path('events/<int:pk>/unlink/<int:link_pk>/', views.EventUnlinkView.as_view(), name='event_unlink'),
     path('events/<int:pk>/devices/', views.EventDevicesView.as_view(), name='event_devices'),
     path('events/<int:pk>/vms/', views.EventVMsView.as_view(), name='event_vms'),
+    path('events/<int:pk>/interfaces/', views.EventInterfacesView.as_view(), name='event_interfaces'),
     path('events/<int:pk>/affected/export/', views.EventAffectedExportView.as_view(), name='event_affected_export'),
     path('events/<int:pk>/live/', views.EventLiveView.as_view(), name='event_live'),
     path('events/<int:pk>/other/', views.EventOtherAffectedView.as_view(), name='event_other_affected'),

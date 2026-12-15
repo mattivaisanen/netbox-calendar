@@ -8,7 +8,7 @@ from dcim.models import Cable, DeviceRole, FrontPort, Interface, Location, Platf
 from ipam.models import VLAN
 from virtualization.models import VirtualMachine
 
-from ..lookup import affected_devices, affected_vms, concerns, describe, events_for_object
+from ..lookup import affected_devices, affected_interfaces, affected_vms, concerns, describe, events_for_object
 from ..models import Event, EventObject
 from .utils import make_device, make_event, make_user
 
@@ -124,7 +124,7 @@ class TargetRuleTests(TestCase):
         with mock.patch('netbox_calendar.lookup.get_setting', return_value=False):
             self.assertAffected()
 
-    def test_picked_cable_takes_in_the_devices_along_its_path(self):
+    def test_picked_cable_takes_in_the_devices_at_its_path_ends(self):
         def interface(device):
             return Interface.objects.create(device=device, name='eth9', type='1000base-t')
 
@@ -150,24 +150,50 @@ class TargetRuleTests(TestCase):
         cable(interface(self.acc_here), x_front)
         far = cable(y_front, interface(self.core_here))
 
-        # The trunk between the panels takes in both far ends and the panels.
+        # The trunk between the panels takes in the far ends, not the panels it passes through.
         self.link(trunk)
-        self.assertAffected(self.acc_here, self.core_here, panel_x, panel_y)
-        self.assertTrue(concerns(self.event, panel_y))
+        self.assertAffected(self.acc_here, self.core_here)
+        self.assertFalse(concerns(self.event, panel_y))
         self.assertIn(self.event, events_for_object(self.core_here, Event.objects.all()))
         self.assertNotIn(self.event, events_for_object(self.acc_away, Event.objects.all()))
+        ends = {(obj.device, obj.event_cable) for obj in affected_interfaces(self.event)}
+        self.assertEqual(ends, {(self.acc_here, trunk.pk), (self.core_here, trunk.pk)})
+
+        # The Affected Interfaces card: one row per device, with trace buttons.
+        self.client.force_login(make_user('admin', is_superuser=True))
+        page = self.client.get(reverse('plugins:netbox_calendar:event', args=[self.event.pk]))
+        self.assertEqual(page.context['interfaces_total'], 2)
+        table = self.client.get(
+            reverse('plugins:netbox_calendar:event_interfaces', args=[self.event.pk]),
+            {'embedded': 'True', 'q': 'core'}, HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual([row.record for row in table.context['table'].rows], [self.core_here])
+        self.assertContains(table, reverse('dcim:interface_trace', args=[far.b_terminations[0].pk]))
 
         # Re-cabled: the old far end drops out, the new one comes in.
         far.delete()
         cable(y_front, interface(self.acc_away))
-        self.assertAffected(self.acc_here, self.acc_away, panel_x, panel_y)
+        self.assertAffected(self.acc_here, self.acc_away)
         self.assertIn(self.event, events_for_object(self.acc_away, Event.objects.all()))
 
         # An excluded device stays out; without the roll-up the cable is just itself.
         self.link(self.acc_here, exclude=True)
-        self.assertAffected(self.acc_away, panel_x, panel_y)
+        self.assertAffected(self.acc_away)
+        self.assertEqual([obj.device for obj in affected_interfaces(self.event)], [self.acc_away])
         with mock.patch('netbox_calendar.lookup.get_setting', return_value=False):
             self.assertAffected()
+
+    def test_cable_on_no_path_takes_in_its_own_ends(self):
+        # Two panels with nothing patched in: no traced path, so the cable's own ends count.
+        rears = [
+            RearPort.objects.create(device=device, name='R1', type='lc', positions=1)
+            for device in (self.acc_here, self.core_here)
+        ]
+        trunk = Cable(a_terminations=[rears[0]], b_terminations=[rears[1]])
+        trunk.save()
+        self.link(trunk)
+        self.assertAffected(self.acc_here, self.core_here)
+        self.assertFalse(affected_interfaces(self.event).exists())
 
     def test_links_to_objects_the_reader_may_not_view_have_no_name(self):
         from ..views import target_groups
