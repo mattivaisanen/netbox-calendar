@@ -20,27 +20,14 @@
 {% block content %}
 <style>
   /*
-   * Affected objects tables stay inside their card. Site, role and cluster
-   * wrap between words; names and descriptions also break long words, so the
-   * Name column keeps its 25% (see below). Headers wrap only on a narrow card,
-   * and .table-responsive scrolls whatever still does not fit inside it.
+   * Every table on this page sizes its columns to their content: labels,
+   * names, sites, roles and buttons stay on one line, free text (values,
+   * descriptions, titles) takes the rest of the card and wraps. A table
+   * still wider than its card scrolls inside it (.table-responsive).
    */
-  .nbcal-objects td { overflow-wrap: break-word; }
-  .nbcal-objects th { white-space: nowrap; }
-  .nbcal-objects .nbcal-name { overflow-wrap: anywhere; }
-  .nbcal-objects .badge { white-space: normal; text-align: start; }
-  .nbcal-objects .nbcal-description { overflow-wrap: anywhere; }
-  .nbcal-objects { container-type: inline-size; }
-  @container (max-width: 480px) {
-    .nbcal-objects th { white-space: normal; }
-  }
-  /*
-   * One layout for every attribute card on this page (Event, When, Where,
-   * Scope, People): the label column is a quarter of the card wide, so
-   * labels and values line up down each column and across both columns.
-   * A fixed layout keeps that width whatever the values hold; an action
-   * column (.nbcal-act) keeps the room its buttons need.
-   */
+  .nbcal-objects table { table-layout: auto; }
+  .nbcal-objects th, .nbcal-objects td { white-space: nowrap; }
+  .nbcal-objects td.nbcal-description, .nbcal-objects td.nbcal-wrap { white-space: normal; overflow-wrap: anywhere; }
   /*
    * Every card's content starts and ends on the header's inset (.75rem):
    * table edge cells, card bodies, footers and NetBox's table paginator.
@@ -50,39 +37,23 @@
   .nbcal-page .card .htmx-container > .p-2 { padding-inline: .75rem !important; }
   /* Header buttons end on the same right line as the content below (NetBox pulls them .5rem outward). */
   .nbcal-page .card-header .card-actions { margin-right: 0; }
-  /* Affected tables: the Name column is as wide as the label column above, so Site starts on the value line. */
-  .nbcal-objects table tr > :first-child { width: 25%; }
-  /*
-   * Devices, VMs and Other share fixed column widths, so their columns
-   * line up from one card to the next. On a narrow card the widths go back
-   * to fitting the content.
-   */
-  .nbcal-objects table { table-layout: fixed; }
-  .nbcal-objects .nbcal-col-site, .nbcal-objects .nbcal-col-cluster { width: 20%; }
-  .nbcal-objects .nbcal-col-role { width: 15%; }
   /*
    * Affected Interfaces: one row per interface. A row inside its device's
    * group has no line above it, so each device reads as one block. The
    * trace button is one text line high, so rows keep the table's height.
    */
-  /*
-   * Its columns size to their longest text: device, cable, interface and
-   * peer stay on one line and the description takes the rest, wrapping.
-   */
-  .nbcal-objects table.nbcal-auto { table-layout: auto; }
-  .nbcal-objects table.nbcal-auto tr > * { width: auto; }
-  .nbcal-objects table.nbcal-auto td:not(.nbcal-description) { white-space: nowrap; }
   .nbcal-objects tr.nbcal-cont > td { border-top-width: 0; }
   .nbcal-objects tr:has(+ tr.nbcal-cont) > td { border-bottom-width: 0; }
   .nbcal-trace { padding: 0 .25rem; min-height: 0; height: auto; line-height: inherit; font-size: inherit; vertical-align: baseline; border: 0; margin: 0 .25rem 0 -.25rem; }
-  @container (max-width: 360px) {
-    .nbcal-objects table { table-layout: auto; }
-  }
-  .nbcal-attrs { table-layout: fixed; }
-  .nbcal-attrs th[scope="row"] { width: 25%; }
-  .nbcal-attrs td { overflow-wrap: break-word; }
-  .nbcal-act { width: 3.5rem; text-align: end; white-space: nowrap; }
-  .nbcal-act-2 { width: 6rem; }
+  /*
+   * Attribute cards (Event, When, Where, Scope, People): the label column is
+   * as wide as its longest label, the value takes the rest and wraps. An
+   * action column (.nbcal-act) is as wide as its buttons.
+   */
+  .nbcal-attrs { table-layout: auto; }
+  .nbcal-attrs th[scope="row"] { width: 1%; white-space: nowrap; }
+  .nbcal-attrs td { overflow-wrap: anywhere; }
+  .nbcal-act { width: 1%; text-align: end; white-space: nowrap; }
   /*
    * Count badges are one size everywhere, in a card header or in a row
    * (NetBox scales a badge to the text around it, so header badges came
@@ -94,7 +65,7 @@
   /* The Filter box in a header is as tall as the header buttons (28px). */
   .card-header .nbcal-filter { height: 1.75rem; padding-block: 0; }
   /* Scope card: a folded group of picked objects stays on one line. */
-  table.nbcal-attrs td.nbcal-joined { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.nbcal-attrs td.nbcal-joined { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
   /*
    * Free text (journal entries, reasons, names) wraps inside its card: a long
    * word, path or link breaks instead of making the table wider than the card.
@@ -107,14 +78,13 @@
   .nbcal-wrap { overflow-wrap: anywhere; }
   /* Tasks card (inc/tasks_card.html; here, so redrawing the card adds no styles). */
   .nbcal-task-waiting { opacity: .5; }
-  .nbcal-tasks { table-layout: fixed; }
-  .nbcal-task-act { width: 25%; }
-  .nbcal-task-num { width: 2.75rem; }
-  .nbcal-task-time { width: 8rem; }
+  /* Buttons, number and time are as wide as their content; the title takes the rest. */
+  .nbcal-tasks { table-layout: auto; }
+  .nbcal-tasks td.nbcal-task-fit { width: 1%; white-space: nowrap; }
   /*
    * Start and Done: compact (20px, the height of a text line, so task rows are
    * as tall as the attribute rows above) and the same width whatever their
-   * state. On a narrow card they show only their icons so they fit the 25%.
+   * state. On a narrow card they show only their icons.
    */
   .nbcal-task-btn { --tblr-btn-padding-x: .375rem; --tblr-btn-padding-y: 1px; --tblr-btn-line-height: 1rem; min-width: 4.75rem; }
   .nbcal-task-btn .nbcal-btn-label { margin-left: .25rem; }
@@ -469,7 +439,7 @@
     {% endif %}
     {% if object.other_affected or can_edit %}
       {# Things the event affects that are not in NetBox, by name only; laid out like the tables above. #}
-      <div class="card">
+      <div class="card nbcal-objects">
         <h2 class="card-header">
           {% trans "Affected Other" %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ object.other_affected|length }}</span>
           {% if can_edit %}
@@ -503,12 +473,12 @@
                 <td class="nbcal-wrap">{{ name }}</td>
                 {% if can_edit %}
                   <td class="nbcal-act">
-                    <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-inline">
-                      {% csrf_token %}
-                      <button type="submit" name="remove" value="{{ name }}" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}">
-                        <i class="mdi mdi-close" aria-hidden="true"></i>
-                      </button>
-                    </form>
+                    {# Asks for confirmation in NetBox's pop-up before removing. #}
+                    <button type="button" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}"
+                            hx-get="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}?remove={{ name|urlencode:'' }}"
+                            hx-target="#htmx-modal-content" data-bs-toggle="modal" data-bs-target="#htmx-modal">
+                      <i class="mdi mdi-close" aria-hidden="true"></i>
+                    </button>
                   </td>
                 {% endif %}
               </tr>
@@ -537,7 +507,7 @@
             <tr>
               <th scope="row">{% trans "Owner" %}</th>
               <td>{{ object.owner_name }}</td>
-              {% if can_edit %}<td class="nbcal-act nbcal-act-2"></td>{% endif %}
+              {% if can_edit %}<td class="nbcal-act"></td>{% endif %}
             </tr>
           {% endif %}
           {% for person in people %}
@@ -554,7 +524,7 @@
                 {% if person.email %}<span class="small text-secondary">{{ person.email }}</span>{% endif %}
               </td>
               {% if can_edit %}
-                <td class="nbcal-act nbcal-act-2">
+                <td class="nbcal-act">
                   <a href="{% url 'plugins:netbox_calendar:event_person_edit' pk=object.pk person_pk=person.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Change role' %}"><i class="mdi mdi-pencil"></i></a>
                   {# Asks for confirmation in NetBox's pop-up before removing. #}
                   <button type="button" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}"

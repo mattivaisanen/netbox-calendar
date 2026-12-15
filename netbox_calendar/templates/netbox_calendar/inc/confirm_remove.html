@@ -2,6 +2,8 @@
 {# Body of NetBox's pop-up: asks before removing something from an event. #}
 <form action="{{ form_url }}" method="post">
   {% csrf_token %}
+  {# What to remove, when the URL alone doesn't say (fields: {name: value}). #}
+  {% for field, value in fields.items %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endfor %}
   <div class="modal-header">
     <h5 class="modal-title">{{ title }}</h5>
   </div>

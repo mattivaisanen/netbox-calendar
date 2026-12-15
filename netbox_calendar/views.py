@@ -1005,7 +1005,23 @@ class EventUnlinkView(EventChangeMixin, View):
 
 
 class EventOtherAffectedView(EventChangeMixin, View):
-    """Add names to, or remove one from, the event's "Other affected" list (POST only)."""
+    """
+    Add names to, or remove one from, the event's "Other affected" list.
+    GET ?remove=<name> asks first, in NetBox's pop-up (the Remove button on
+    the event page loads it); POST adds or removes.
+    """
+
+    def get(self, request, pk):
+        event = self.get_event(request, pk)
+        name = request.GET.get('remove', '')
+        if not htmx_partial(request) or not name:
+            return redirect(event.get_absolute_url())
+        return render(request, 'netbox_calendar/inc/confirm_remove.html', {
+            'title': _('Remove affected'),
+            'question': _('Remove {name} from {event}?').format(name=name, event=event),
+            'form_url': request.path,
+            'fields': {'remove': name},
+        })
 
     def post(self, request, pk):
         event = self.get_event(request, pk)

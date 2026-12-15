@@ -2,6 +2,12 @@
 
 ## 0.1.3 (2026-12-11)
 
+- Event page: every card's columns size to their content instead of fixed
+  widths. Names, labels and buttons stay on one line; free text takes the
+  rest and wraps. Removes the gap between the task buttons and titles.
+
+- Removing an Affected Other name asks first, like the other removals.
+
 - A cable in an event's scope affects the devices at both far ends of its
   traced path (cable trace through front and rear ports; patch panels are
   passed through). Shown in Affected Devices, the Events card on device
