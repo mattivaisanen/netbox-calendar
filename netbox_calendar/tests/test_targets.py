@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from dcim.models import DeviceRole, Interface, Location, Platform
+from dcim.models import Cable, DeviceRole, FrontPort, Interface, Location, Platform, PortMapping, RearPort
 from ipam.models import VLAN
 from virtualization.models import VirtualMachine
 
@@ -121,6 +121,51 @@ class TargetRuleTests(TestCase):
         self.assertAffected(self.acc_here)
         self.assertIn(self.event, events_for_object(self.acc_here, Event.objects.all()))
         # Without the roll-up the interface is just itself.
+        with mock.patch('netbox_calendar.lookup.get_setting', return_value=False):
+            self.assertAffected()
+
+    def test_picked_cable_takes_in_the_devices_along_its_path(self):
+        def interface(device):
+            return Interface.objects.create(device=device, name='eth9', type='1000base-t')
+
+        def panel(name):
+            # A one-port patch panel: front port 1 passes through to rear port 1.
+            device = make_device(name)
+            rear = RearPort.objects.create(device=device, name='R1', type='lc', positions=1)
+            front = FrontPort.objects.create(device=device, name='F1', type='lc', positions=1)
+            PortMapping.objects.create(
+                device=device, front_port=front, rear_port=rear, front_port_position=1, rear_port_position=1,
+            )
+            return device, front, rear
+
+        def cable(a, b):
+            obj = Cable(a_terminations=[a], b_terminations=[b])
+            obj.save()
+            return obj
+
+        # acc-here -> panel-x front, panel-x rear -> panel-y rear, panel-y front -> core-here.
+        panel_x, x_front, x_rear = panel('panel-x')
+        panel_y, y_front, y_rear = panel('panel-y')
+        trunk = cable(x_rear, y_rear)
+        cable(interface(self.acc_here), x_front)
+        far = cable(y_front, interface(self.core_here))
+
+        # The trunk between the panels takes in both far ends and the panels.
+        self.link(trunk)
+        self.assertAffected(self.acc_here, self.core_here, panel_x, panel_y)
+        self.assertTrue(concerns(self.event, panel_y))
+        self.assertIn(self.event, events_for_object(self.core_here, Event.objects.all()))
+        self.assertNotIn(self.event, events_for_object(self.acc_away, Event.objects.all()))
+
+        # Re-cabled: the old far end drops out, the new one comes in.
+        far.delete()
+        cable(y_front, interface(self.acc_away))
+        self.assertAffected(self.acc_here, self.acc_away, panel_x, panel_y)
+        self.assertIn(self.event, events_for_object(self.acc_away, Event.objects.all()))
+
+        # An excluded device stays out; without the roll-up the cable is just itself.
+        self.link(self.acc_here, exclude=True)
+        self.assertAffected(self.acc_away, panel_x, panel_y)
         with mock.patch('netbox_calendar.lookup.get_setting', return_value=False):
             self.assertAffected()
 
