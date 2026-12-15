@@ -238,14 +238,14 @@ class AffectedInterfaceTable(NetBoxTable):
     """
     device = tables.Column(
         linkify=True, order_by=('device__name', 'device_id', 'event_cable', '_name'),
-        attrs={'th': {'class': 'nbcal-col-device'}, 'td': {'class': 'nbcal-name'}},
+        attrs={'td': {'class': 'nbcal-name'}},
     )
     event_cable = tables.Column(
-        orderable=False, verbose_name=_('Cable'), attrs={'th': {'class': 'nbcal-col-cable'}},
+        orderable=False, verbose_name=_('Cable'),
     )
-    name = tables.Column(orderable=False, verbose_name=_('Interface'), attrs={'th': {'class': 'nbcal-col-iface'}})
+    name = tables.Column(orderable=False, verbose_name=_('Interface'))
     peer = tables.Column(
-        empty_values=(), orderable=False, verbose_name=_('Peer'), attrs={'th': {'class': 'nbcal-col-peer'}},
+        empty_values=(), orderable=False, verbose_name=_('Peer'),
     )
     description = tables.Column(orderable=False, attrs={'td': {'class': 'nbcal-description'}})
 
@@ -256,6 +256,8 @@ class AffectedInterfaceTable(NetBoxTable):
         fields = ('pk', 'id', 'device', 'event_cable', 'name', 'peer', 'description')
         exclude = ('actions',)
         default_columns = ('device', 'event_cable', 'name', 'peer', 'description')
+        # Columns size to their content (event.html, .nbcal-auto).
+        attrs = {'class': 'table table-hover object-list nbcal-auto'}
         # Rows inside a device's group: no line above (see row_class()).
         row_attrs = {'class': lambda record, table: table.row_class(record)}
 
@@ -282,14 +284,13 @@ class AffectedInterfaceTable(NetBoxTable):
         cable = self.cables.get(value)
         if cable is None or not record.first_of_cable:
             return ''
-        return format_html('<a href="{}" class="nbcal-nowrap">{}</a>', cable.get_absolute_url(), cable)
+        return format_html('<a href="{}">{}</a>', cable.get_absolute_url(), cable)
 
     def render_name(self, record):
         # NetBox's trace icon first, so the names line up.
         return format_html(
-            '<span class="nbcal-nowrap"><a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" '
-            'aria-label="{}"><i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a>'
-            '<a href="{}">{}</a></span>',
+            '<a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" aria-label="{}">'
+            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a>',
             reverse('dcim:interface_trace', kwargs={'pk': record.pk}), _('Trace'),
             _('Trace {interface}').format(interface=record), record.get_absolute_url(), record,
         )
@@ -308,7 +309,6 @@ class AffectedInterfaceTable(NetBoxTable):
         if device is None:
             return format_html('<a href="{}">{}</a>', peer.get_absolute_url(), peer)
         return format_html(
-            '<span class="nbcal-nowrap"><a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
-            '<a href="{}" class="nbcal-nowrap">{}</a>',
+            '<a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i> <a href="{}">{}</a>',
             device.get_absolute_url(), device, peer.get_absolute_url(), peer,
         )

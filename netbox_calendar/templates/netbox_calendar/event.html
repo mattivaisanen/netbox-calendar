@@ -65,13 +65,13 @@
    * group has no line above it, so each device reads as one block. The
    * trace button is one text line high, so rows keep the table's height.
    */
-  /* Five columns: the device column gives up the 25% label line for room. */
-  .nbcal-objects table tr > .nbcal-col-device { width: 18%; }
-  .nbcal-objects .nbcal-col-cable { width: 15%; }
-  .nbcal-objects .nbcal-col-iface { width: 22%; }
-  .nbcal-objects .nbcal-col-peer { width: 23%; }
-  /* Names never break inside: a peer wraps only between its device and interface. */
-  .nbcal-objects .nbcal-nowrap { white-space: nowrap; }
+  /*
+   * Its columns size to their longest text: device, cable, interface and
+   * peer stay on one line and the description takes the rest, wrapping.
+   */
+  .nbcal-objects table.nbcal-auto { table-layout: auto; }
+  .nbcal-objects table.nbcal-auto tr > * { width: auto; }
+  .nbcal-objects table.nbcal-auto td:not(.nbcal-description) { white-space: nowrap; }
   .nbcal-objects tr.nbcal-cont > td { border-top-width: 0; }
   .nbcal-objects tr:has(+ tr.nbcal-cont) > td { border-bottom-width: 0; }
   .nbcal-trace { padding: 0 .25rem; min-height: 0; height: auto; line-height: inherit; font-size: inherit; vertical-align: baseline; border: 0; margin: 0 .25rem 0 -.25rem; }
