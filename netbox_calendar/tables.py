@@ -3,7 +3,8 @@ from datetime import timedelta
 import django_tables2 as tables
 from django.utils.formats import date_format
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime, now
 from django.utils.translation import gettext_lazy as _
 
@@ -227,7 +228,9 @@ class AffectedVMTable(AffectedDeviceTable):
 class AffectedInterfaceTable(NetBoxTable):
     """
     The interfaces at the ends of an event's picked cables, one row each:
-    device, picked cable, interface (with a trace button) and description.
+    device, picked cable, interface (with a trace button), the peer at the
+    far end of its traced path ("Incomplete" when the path ends early) and
+    description.
     Rows come grouped by device, then cable (see EventInterfacesView); a
     device or cable is named on the first row of its group only, and rows
     after it in the group have no line above them. The view sets `cables`:
@@ -235,21 +238,24 @@ class AffectedInterfaceTable(NetBoxTable):
     """
     device = tables.Column(
         linkify=True, order_by=('device__name', 'device_id', 'event_cable', '_name'),
-        attrs={'th': {'class': 'nbcal-col-name'}, 'td': {'class': 'nbcal-name'}},
+        attrs={'th': {'class': 'nbcal-col-device'}, 'td': {'class': 'nbcal-name'}},
     )
     event_cable = tables.Column(
         orderable=False, verbose_name=_('Cable'), attrs={'th': {'class': 'nbcal-col-cable'}},
     )
     name = tables.Column(orderable=False, verbose_name=_('Interface'), attrs={'th': {'class': 'nbcal-col-iface'}})
+    peer = tables.Column(
+        empty_values=(), orderable=False, verbose_name=_('Peer'), attrs={'th': {'class': 'nbcal-col-peer'}},
+    )
     description = tables.Column(orderable=False, attrs={'td': {'class': 'nbcal-description'}})
 
     exempt_columns = ('pk',)
 
     class Meta(NetBoxTable.Meta):
         model = Interface
-        fields = ('pk', 'id', 'device', 'event_cable', 'name', 'description')
+        fields = ('pk', 'id', 'device', 'event_cable', 'name', 'peer', 'description')
         exclude = ('actions',)
-        default_columns = ('device', 'event_cable', 'name', 'description')
+        default_columns = ('device', 'event_cable', 'name', 'peer', 'description')
         # Rows inside a device's group: no line above (see row_class()).
         row_attrs = {'class': lambda record, table: table.row_class(record)}
 
@@ -276,13 +282,33 @@ class AffectedInterfaceTable(NetBoxTable):
         cable = self.cables.get(value)
         if cable is None or not record.first_of_cable:
             return ''
-        return format_html('<a href="{}">{}</a>', cable.get_absolute_url(), cable)
+        return format_html('<a href="{}" class="nbcal-nowrap">{}</a>', cable.get_absolute_url(), cable)
 
     def render_name(self, record):
         # NetBox's trace icon first, so the names line up.
         return format_html(
-            '<a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" aria-label="{}">'
-            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a>',
+            '<span class="nbcal-nowrap"><a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" '
+            'aria-label="{}"><i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a>'
+            '<a href="{}">{}</a></span>',
             reverse('dcim:interface_trace', kwargs={'pk': record.pk}), _('Trace'),
             _('Trace {interface}').format(interface=record), record.get_absolute_url(), record,
+        )
+
+    def render_peer(self, record):
+        # The far end of the interface's traced path, as the trace shows it.
+        path = record.path
+        if path is None or not path.is_complete:
+            return format_html('<span class="text-secondary">{}</span>', _('Incomplete'))
+        return format_html_join(mark_safe('<br>'), '{}', ((self.peer_link(peer),) for peer in path.destinations))
+
+    @staticmethod
+    def peer_link(peer):
+        """'device › interface' for a device port, the object's own name for anything else (circuit, power feed)."""
+        device = getattr(peer, 'device', None)
+        if device is None:
+            return format_html('<a href="{}">{}</a>', peer.get_absolute_url(), peer)
+        return format_html(
+            '<span class="nbcal-nowrap"><a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
+            '<a href="{}" class="nbcal-nowrap">{}</a>',
+            device.get_absolute_url(), device, peer.get_absolute_url(), peer,
         )
