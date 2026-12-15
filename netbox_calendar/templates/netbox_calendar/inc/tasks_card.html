@@ -76,7 +76,7 @@ back once a later one was started.
                  title="{% if row.done %}{% trans 'Done' %}{% elif row.started %}{% trans 'In progress' %}{% else %}{% trans 'Not started' %}{% endif %}"></i>
             {% endif %}
           </td>
-          {% if tasks_numbered %}<td class="nbcal-task-fit text-secondary">{{ forloop.counter }}.</td>{% endif %}
+          {% if tasks_numbered %}<td class="nbcal-task-fit nbcal-task-num text-secondary">{{ forloop.counter }}.</td>{% endif %}
           {# The time column only when some task has a time, so titles sit next to the box or number. #}
           {% if tasks_timed %}
           <td class="nbcal-task-fit" title="{{ row.task.offset_text }}">

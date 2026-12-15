@@ -81,6 +81,9 @@
   /* Buttons, number and time are as wide as their content; the title takes the rest. */
   .nbcal-tasks { table-layout: auto; }
   .nbcal-tasks td.nbcal-task-fit { width: 1%; white-space: nowrap; }
+  /* The number sits close to what follows it ("1. Title"), not a full cell gap away. */
+  .nbcal-tasks td.nbcal-task-num { padding-right: 0; }
+  .nbcal-tasks td.nbcal-task-num + td { padding-left: .375rem; }
   /*
    * Start and Done: compact (20px, the height of a text line, so task rows are
    * as tall as the attribute rows above) and the same width whatever their
