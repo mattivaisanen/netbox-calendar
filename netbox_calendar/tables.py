@@ -259,8 +259,9 @@ class AffectedInterfaceTable(NetBoxTable):
     def render_name(self, record):
         # NetBox's trace icon first, so the names line up.
         return format_html(
-            '<a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" aria-label="{}">'
-            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a>',
+            '<span class="text-nowrap"><a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" '
+            'aria-label="{}"><i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a>'
+            '<a href="{}">{}</a></span>',
             reverse('dcim:interface_trace', kwargs={'pk': record.pk}), _('Trace'),
             _('Trace {interface}').format(interface=record), record.get_absolute_url(), record,
         )
@@ -279,6 +280,8 @@ class AffectedInterfaceTable(NetBoxTable):
         if device is None:
             return format_html('<a href="{}">{}</a>', peer.get_absolute_url(), peer)
         return format_html(
-            '<a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i> <a href="{}">{}</a>',
+            # Device and chevron stay together, so a narrow column wraps only before the interface.
+            '<span class="text-nowrap"><a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
+            '<a href="{}">{}</a>',
             device.get_absolute_url(), device, peer.get_absolute_url(), peer,
         )

@@ -20,14 +20,19 @@
 {% block content %}
 <style>
   /*
-   * Every table on this page sizes its columns to their content: labels,
-   * names, sites, roles and buttons stay on one line, free text (values,
-   * descriptions, titles) takes the rest of the card and wraps. A table
-   * still wider than its card scrolls inside it (.table-responsive).
+   * Every table on this page sizes its columns to their content. A column is
+   * never narrower than its longest name (TwentyFiveGigE1/0/1), so a name is
+   * never cut and a cell never spills into the next one; when the card is too
+   * narrow, cells wrap between names and words. A table still wider than its
+   * card scrolls inside it.
    */
-  .nbcal-objects table { table-layout: auto; }
-  .nbcal-objects th, .nbcal-objects td { white-space: nowrap; }
-  .nbcal-objects td.nbcal-description, .nbcal-objects td.nbcal-wrap { white-space: normal; overflow-wrap: anywhere; }
+  .nbcal-objects table { table-layout: auto !important; width: 100%; }
+  .nbcal-objects th { white-space: nowrap; }
+  .nbcal-objects td { white-space: normal !important; overflow-wrap: break-word; }
+  /* A name (link) is never broken, not even at a hyphen; cells wrap between names. */
+  .nbcal-objects td a { white-space: nowrap; }
+  /* The description keeps room to read instead of shrinking to a word per line. */
+  .nbcal-objects td.nbcal-description { min-width: 9rem; }
   /*
    * Every card's content starts and ends on the header's inset (.75rem):
    * table edge cells, card bodies, footers and NetBox's table paginator.
