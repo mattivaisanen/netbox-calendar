@@ -136,7 +136,7 @@ virtual machines, IP prefixes, and other plugins' models.
 | Several of one kind (two device roles) | **OR**: devices of either role. |
 | *Exclude* rows (a location, a role, a device) | **NOT**: those devices are left out. |
 | Devices, VMs and other objects picked one by one | Always in, unless excluded. |
-| A cable | Every device along its traced path: both far ends and the patch panels between. |
+| A cable | The devices at both far ends of its traced path. |
 
 Example: device roles *Access* and *Core*, location *Floor 2*, except
 location *Floor 2 / Lab*, plus the device *edge-1*: every access or core
@@ -204,10 +204,15 @@ opens the event list for the object. A device or VM page shows the events
 whose rule takes it in, and not those that exclude it.
 
 A picked cable follows NetBox's cable trace through front and rear ports,
-so a trunk between two patch panels also affects the devices patched in on
-either side. A circuit or power feed on the path adds no device itself. The path is
-read as cabled now: re-cabling after the event was made changes the list.
+so a trunk between two patch panels affects the devices patched in on
+either side; the panels themselves are passed through. A cable on no
+traced path yet affects the devices on its own two ends. The path is read
+as cabled now: re-cabling after the event was made changes the list.
 Needs *Scope roll-up* (below); without it a cable is only itself.
+
+**Affected Interfaces** lists those far-end interfaces, one row per
+device: the device, its interfaces (each with a trace button) and the
+picked cable that reaches them.
 
 With *Scope roll-up* on (the default), events higher up also show:
 

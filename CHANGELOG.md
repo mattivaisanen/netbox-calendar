@@ -2,10 +2,12 @@
 
 ## 0.1.3 (2026-12-11)
 
-- A cable in an event's scope affects every device along its traced path
-  (cable trace through front and rear ports): both far ends and the patch
-  panels between. Shown in Affected Devices, the Events card on device
-  pages, compliance, exports and notices, and read as cabled now.
+- A cable in an event's scope affects the devices at both far ends of its
+  traced path (cable trace through front and rear ports; patch panels are
+  passed through). Shown in Affected Devices, the Events card on device
+  pages, compliance, exports and notices, and read as cabled now. A new
+  **Affected Interfaces** card lists the far-end interfaces per device,
+  with trace buttons and the cable that reaches them.
 
 - Event page: the **Tasks** and **Journal** cards update live. An open
   page checks every ten seconds for task progress and journal entries
