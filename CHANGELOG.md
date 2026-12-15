@@ -7,7 +7,13 @@
   passed through). Shown in Affected Devices, the Events card on device
   pages, compliance, exports and notices, and read as cabled now. A new
   **Affected Interfaces** card lists the far-end interfaces per device,
-  with trace buttons and the cable that reaches them.
+  grouped by the cable that reaches them, with descriptions and trace
+  buttons.
+
+- Event form: the cable picker finds unlabelled cables by number (`#121`)
+  and cables by a device on either end. NetBox's own search matches only
+  the label, so such cables showed "No results found". Pasted cable lists
+  match labels too.
 
 - Event page: the **Tasks** and **Journal** cards update live. An open
   page checks every ten seconds for task progress and journal entries

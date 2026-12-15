@@ -7,6 +7,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db.models import CharField, Q
 from django.db.models.functions import Lower
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
@@ -409,16 +410,28 @@ def target_type_groups(exclude=False):
 def target_picker(label):
     """The objects picker of one row, for objects of type `label` ("dcim.site")."""
     model = ContentType.objects.get_by_natural_key(*label.split('.')).model_class()
-    return DynamicModelMultipleChoiceField(
+    field = DynamicModelMultipleChoiceField(
         queryset=model.objects.all(), required=False, label=model._meta.verbose_name_plural.capitalize(),
     )
+    use_picker_api(field, label)
+    return field
+
+
+def use_picker_api(field, label):
+    """
+    Point a picker at this plugin's search where NetBox's own falls short:
+    NetBox finds cables by label only, so an unlabelled cable ("#121") could
+    not be picked. See api.views.CableSearchViewSet.
+    """
+    if label == 'dcim.cable':
+        field.widget.attrs['data-url'] = reverse('plugins-api:netbox_calendar-api:cable-list')
 
 
 #: The most names one paste resolves; the rest are left out.
 PASTE_LIMIT = 500
 
-#: Fields a pasted name is looked up in, first match wins (a circuit's ID, a tag's slug, ...).
-PASTE_FIELDS = ('name', 'cid', 'model', 'slug')
+#: Fields a pasted name is looked up in, first match wins (a circuit's ID, a tag's slug, a cable's label, ...).
+PASTE_FIELDS = ('name', 'cid', 'model', 'slug', 'label')
 
 
 def split_pasted(text):
@@ -1033,6 +1046,7 @@ class LinkFieldsMixin:
         field.queryset = model.objects.all()
         field.label = _('{type} to link').format(type=model._meta.verbose_name_plural.capitalize())
         field.widget.attrs['selector'] = model._meta.label_lower
+        use_picker_api(field, model._meta.label_lower)
 
     def save_links(self, event):
         """Link the picked objects to `event` (already saved), included or excluded. Adds only."""

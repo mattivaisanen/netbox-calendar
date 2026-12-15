@@ -159,7 +159,7 @@ class TargetRuleTests(TestCase):
         ends = {(obj.device, obj.event_cable) for obj in affected_interfaces(self.event)}
         self.assertEqual(ends, {(self.acc_here, trunk.pk), (self.core_here, trunk.pk)})
 
-        # The Affected Interfaces card: one row per device, with trace buttons.
+        # The Affected Interfaces card: one row per interface, with trace buttons.
         self.client.force_login(make_user('admin', is_superuser=True))
         page = self.client.get(reverse('plugins:netbox_calendar:event', args=[self.event.pk]))
         self.assertEqual(page.context['interfaces_total'], 2)
@@ -167,8 +167,23 @@ class TargetRuleTests(TestCase):
             reverse('plugins:netbox_calendar:event_interfaces', args=[self.event.pk]),
             {'embedded': 'True', 'q': 'core'}, HTTP_HX_REQUEST='true',
         )
-        self.assertEqual([row.record for row in table.context['table'].rows], [self.core_here])
+        self.assertEqual([row.record.device for row in table.context['table'].rows], [self.core_here])
         self.assertContains(table, reverse('dcim:interface_trace', args=[far.b_terminations[0].pk]))
+        # Interface descriptions show under the card and are filtered on.
+        Interface.objects.filter(device=self.core_here).update(description='Uplink east')
+        table = self.client.get(
+            reverse('plugins:netbox_calendar:event_interfaces', args=[self.event.pk]),
+            {'embedded': 'True', 'q': 'uplink'}, HTTP_HX_REQUEST='true',
+        )
+        self.assertContains(table, 'Uplink east')
+
+        # The picker finds an unlabelled cable by its number or by a device on its ends.
+        cables = reverse('plugins-api:netbox_calendar-api:cable-list')
+        for text in (f'#{trunk.pk}', str(trunk.pk), 'panel-x'):
+            with self.subTest(q=text):
+                found = self.client.get(cables, {'q': text, 'brief': 'true'}).json()['results']
+                self.assertIn(trunk.pk, [row['id'] for row in found])
+        self.assertEqual(self.client.get(cables, {'q': 'no-such-cable'}).json()['count'], 0)
 
         # Re-cabled: the old far end drops out, the new one comes in.
         far.delete()

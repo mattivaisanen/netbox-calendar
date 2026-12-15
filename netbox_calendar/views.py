@@ -21,7 +21,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.views.generic import View
 
-from dcim.models import Device
+from dcim.models import Cable, Device, Interface
 from virtualization.models import VirtualMachine
 from extras.models import JournalEntry
 from netbox.views import generic
@@ -602,47 +602,27 @@ class EventDevicesView(EventAffectedView):
 
 class EventInterfacesView(EventAffectedView):
     """
-    The interfaces at the ends of the event's picked cables, one row per
-    device (see tables.AffectedInterfaceTable). Interfaces the reader may
-    not view are left out, and so is a device with none left.
+    The interfaces at the ends of the event's picked cables, one row each,
+    grouped by device and then by cable (see tables.AffectedInterfaceTable).
+    Only interfaces the reader may view.
     """
-    queryset = Device.objects.all()
+    queryset = Interface.objects.select_related('device')
     table = tables.AffectedInterfaceTable
-    search_fields = ('name',)
-
-    def interface_ends(self, request):
-        """{device pk: [(interface, cable)]}, worked out once per request."""
-        if not hasattr(self, '_ends'):
-            from dcim.models import Cable
-
-            interfaces = list(
-                affected_interfaces(self.event).restrict(request.user, 'view').select_related('device')
-            )
-            cables = Cable.objects.in_bulk({interface.event_cable for interface in interfaces})
-            self._ends = {}
-            for interface in sorted(interfaces, key=lambda obj: obj._name):  # NetBox's natural order
-                self._ends.setdefault(interface.device_id, []).append((interface, cables[interface.event_cable]))
-        return self._ends
+    search_fields = ('device__name', 'name', 'description')
+    #: Device, then cable, then interface: the order the table groups rows by.
+    ordering = ('device__name', 'device_id', 'event_cable', '_name')
 
     @staticmethod
     def affected(event):
-        # Filled in by get_queryset(): the devices that have a listed interface.
-        return Device.objects.none()
+        return affected_interfaces(event)
 
     def get_queryset(self, request):
-        found = Device.objects.filter(pk__in=self.interface_ends(request)).order_by('name')
-        # The filter box matches the device or one of its listed interfaces.
-        if text := request.GET.get('q', '').strip():
-            text = text.lower()
-            found = found.filter(Q(name__icontains=text) | Q(pk__in=[
-                pk for pk, ends in self.interface_ends(request).items()
-                if any(text in interface.name.lower() for interface, _cable in ends)
-            ]))
-        return found
+        return super().get_queryset(request).order_by(*self.ordering)
 
     def get_table(self, data, request, bulk_actions=True):
         table = super().get_table(data, request, bulk_actions=False)
-        table.ends = self.interface_ends(request)
+        # The picked cables the rows name, in one query.
+        table.cables = Cable.objects.in_bulk({pk for pk in data.values_list('event_cable', flat=True)})
         return table
 
 

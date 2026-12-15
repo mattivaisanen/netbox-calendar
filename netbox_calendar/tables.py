@@ -3,11 +3,11 @@ from datetime import timedelta
 import django_tables2 as tables
 from django.utils.formats import date_format
 from django.urls import reverse
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html
 from django.utils.timezone import localtime, now
 from django.utils.translation import gettext_lazy as _
 
-from dcim.models import Device
+from dcim.models import Device, Interface
 from netbox.tables import NetBoxTable, columns
 from virtualization.models import VirtualMachine
 
@@ -226,43 +226,63 @@ class AffectedVMTable(AffectedDeviceTable):
 
 class AffectedInterfaceTable(NetBoxTable):
     """
-    The interfaces at the ends of an event's picked cables, one row per
-    device: its interfaces (each with a trace button) and the picked
-    cables that reach them. The view sets `ends`: {device pk: [(interface,
-    cable)]}, interfaces in name order.
+    The interfaces at the ends of an event's picked cables, one row each:
+    device, picked cable, interface (with a trace button) and description.
+    Rows come grouped by device, then cable (see EventInterfacesView); a
+    device or cable is named on the first row of its group only, and rows
+    after it in the group have no line above them. The view sets `cables`:
+    {pk: Cable} for the `event_cable` annotation.
     """
-    name = tables.Column(
-        linkify=True, verbose_name=_('Device'),
+    device = tables.Column(
+        linkify=True, order_by=('device__name', 'device_id', 'event_cable', '_name'),
         attrs={'th': {'class': 'nbcal-col-name'}, 'td': {'class': 'nbcal-name'}},
     )
-    ports = tables.Column(empty_values=(), orderable=False, verbose_name=_('Interfaces'))
-    event_cables = tables.Column(empty_values=(), orderable=False, verbose_name=_('Cable'))
+    event_cable = tables.Column(
+        orderable=False, verbose_name=_('Cable'), attrs={'th': {'class': 'nbcal-col-cable'}},
+    )
+    name = tables.Column(orderable=False, verbose_name=_('Interface'), attrs={'th': {'class': 'nbcal-col-iface'}})
+    description = tables.Column(orderable=False, attrs={'td': {'class': 'nbcal-description'}})
 
     exempt_columns = ('pk',)
 
     class Meta(NetBoxTable.Meta):
-        model = Device
-        fields = ('pk', 'id', 'name', 'ports', 'event_cables')
+        model = Interface
+        fields = ('pk', 'id', 'device', 'event_cable', 'name', 'description')
         exclude = ('actions',)
-        default_columns = ('name', 'ports', 'event_cables')
+        default_columns = ('device', 'event_cable', 'name', 'description')
+        # Rows inside a device's group: no line above (see row_class()).
+        row_attrs = {'class': lambda record, table: table.row_class(record)}
 
-    def __init__(self, *args, ends=None, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.ends = ends or {}
+        self.cables = {}
+        self._previous = None
 
-    def render_ports(self, record):
-        # One line per interface: NetBox's trace icon first, so the names line up.
-        return format_html_join(
-            '', '<div class="nbcal-iface"><a href="{}" class="btn btn-sm btn-ghost-primary" title="{}" aria-label="{}">'
-            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a></div>',
-            (
-                (reverse('dcim:interface_trace', kwargs={'pk': interface.pk}), _('Trace'),
-                 _('Trace {interface}').format(interface=interface), interface.get_absolute_url(), interface)
-                for interface, _cable in self.ends.get(record.pk, [])
-            ),
+    def row_class(self, record):
+        """
+        Mark where the row stands in its groups, rows being drawn in order:
+        `record.first_of_device` and `record.first_of_cable`. Each page
+        starts its groups afresh, so a page never opens on a blank device.
+        """
+        previous, self._previous = self._previous, record
+        record.first_of_device = previous is None or previous.device_id != record.device_id
+        record.first_of_cable = record.first_of_device or previous.event_cable != record.event_cable
+        return '' if record.first_of_device else 'nbcal-cont'
+
+    def render_device(self, record, value):
+        return format_html('<a href="{}">{}</a>', value.get_absolute_url(), value) if record.first_of_device else ''
+
+    def render_event_cable(self, record, value):
+        cable = self.cables.get(value)
+        if cable is None or not record.first_of_cable:
+            return ''
+        return format_html('<a href="{}">{}</a>', cable.get_absolute_url(), cable)
+
+    def render_name(self, record):
+        # NetBox's trace icon first, so the names line up.
+        return format_html(
+            '<a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" aria-label="{}">'
+            '<i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a><a href="{}">{}</a>',
+            reverse('dcim:interface_trace', kwargs={'pk': record.pk}), _('Trace'),
+            _('Trace {interface}').format(interface=record), record.get_absolute_url(), record,
         )
-
-    def render_event_cables(self, record):
-        # The picked cables reaching this device, each once.
-        cables = list({cable.pk: cable for _interface, cable in self.ends.get(record.pk, [])}.values())
-        return format_html_join(', ', '<a href="{}">{}</a>', ((cable.get_absolute_url(), cable) for cable in cables))

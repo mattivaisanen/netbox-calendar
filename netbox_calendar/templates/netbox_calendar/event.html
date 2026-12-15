@@ -61,12 +61,15 @@
   .nbcal-objects .nbcal-col-site, .nbcal-objects .nbcal-col-cluster { width: 20%; }
   .nbcal-objects .nbcal-col-role { width: 15%; }
   /*
-   * Affected Interfaces: one interface per line, a trace icon button before
-   * each name. The button is one text line high, so rows keep the height and
-   * text line of the other affected tables.
+   * Affected Interfaces: one row per interface. A row inside its device's
+   * group has no line above it, so each device reads as one block. The
+   * trace button is one text line high, so rows keep the table's height.
    */
-  .nbcal-iface { white-space: nowrap; }
-  .nbcal-iface .btn { padding: 0 .25rem; min-height: 0; height: auto; line-height: inherit; font-size: inherit; vertical-align: baseline; border: 0; margin: 0 .25rem 0 -.25rem; }
+  .nbcal-objects .nbcal-col-cable { width: 20%; }
+  .nbcal-objects .nbcal-col-iface { width: 25%; }
+  .nbcal-objects tr.nbcal-cont > td { border-top-width: 0; }
+  .nbcal-objects tr:has(+ tr.nbcal-cont) > td { border-bottom-width: 0; }
+  .nbcal-trace { padding: 0 .25rem; min-height: 0; height: auto; line-height: inherit; font-size: inherit; vertical-align: baseline; border: 0; margin: 0 .25rem 0 -.25rem; }
   @container (max-width: 360px) {
     .nbcal-objects table { table-layout: auto; }
   }
