@@ -37,13 +37,7 @@
   .nbcal-page .card .htmx-container > .p-2 { padding-inline: .75rem !important; }
   /* Header buttons end on the same right line as the content below (NetBox pulls them .5rem outward). */
   .nbcal-page .card-header .card-actions { margin-right: 0; }
-  /*
-   * Affected Interfaces: one row per interface. A row inside its device's
-   * group has no line above it, so each device reads as one block. The
-   * trace button is one text line high, so rows keep the table's height.
-   */
-  .nbcal-objects tr.nbcal-cont > td { border-top-width: 0; }
-  .nbcal-objects tr:has(+ tr.nbcal-cont) > td { border-bottom-width: 0; }
+  /* Affected Interfaces: the trace button is one text line high, so rows keep the table's height. */
   .nbcal-trace { padding: 0 .25rem; min-height: 0; height: auto; line-height: inherit; font-size: inherit; vertical-align: baseline; border: 0; margin: 0 .25rem 0 -.25rem; }
   /*
    * Attribute cards (Event, When, Where, Scope, People): the label column is

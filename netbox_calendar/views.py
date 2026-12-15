@@ -602,15 +602,14 @@ class EventDevicesView(EventAffectedView):
 
 class EventInterfacesView(EventAffectedView):
     """
-    The interfaces at the ends of the event's picked cables, one row each,
-    grouped by device and then by cable (see tables.AffectedInterfaceTable).
-    Only interfaces the reader may view.
+    The interfaces at the ends of the event's picked cables, one row each
+    (see tables.AffectedInterfaceTable). Only interfaces the reader may view.
     """
     queryset = Interface.objects.select_related('device')
     table = tables.AffectedInterfaceTable
     search_fields = ('device__name', 'name', 'description')
-    #: Device, then cable, then interface: the order the table groups rows by.
-    ordering = ('device__name', 'device_id', 'event_cable', '_name')
+    #: Unsorted: by device, then interface.
+    ordering = ('device__name', 'device_id', '_name')
 
     @staticmethod
     def affected(event):
