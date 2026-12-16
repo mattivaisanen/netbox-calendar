@@ -602,15 +602,14 @@ class EventDevicesView(EventAffectedView):
 
 class EventInterfacesView(EventAffectedView):
     """
-    The interfaces at the ends of the event's picked cables, one row each,
-    grouped by device and then by cable (see tables.AffectedInterfaceTable).
-    Only interfaces the reader may view.
+    The interfaces at the ends of the event's picked cables, one row each
+    (see tables.AffectedInterfaceTable). Only interfaces the reader may view.
     """
     queryset = Interface.objects.select_related('device')
     table = tables.AffectedInterfaceTable
     search_fields = ('device__name', 'name', 'description')
-    #: Device, then cable, then interface: the order the table groups rows by.
-    ordering = ('device__name', 'device_id', 'event_cable', '_name')
+    #: Unsorted: by device, then interface.
+    ordering = ('device__name', 'device_id', '_name')
 
     @staticmethod
     def affected(event):
@@ -1005,7 +1004,23 @@ class EventUnlinkView(EventChangeMixin, View):
 
 
 class EventOtherAffectedView(EventChangeMixin, View):
-    """Add names to, or remove one from, the event's "Other affected" list (POST only)."""
+    """
+    Add names to, or remove one from, the event's "Other affected" list.
+    GET ?remove=<name> asks first, in NetBox's pop-up (the Remove button on
+    the event page loads it); POST adds or removes.
+    """
+
+    def get(self, request, pk):
+        event = self.get_event(request, pk)
+        name = request.GET.get('remove', '')
+        if not htmx_partial(request) or not name:
+            return redirect(event.get_absolute_url())
+        return render(request, 'netbox_calendar/inc/confirm_remove.html', {
+            'title': _('Remove affected'),
+            'question': _('Remove {name} from {event}?').format(name=name, event=event),
+            'form_url': request.path,
+            'fields': {'remove': name},
+        })
 
     def post(self, request, pk):
         event = self.get_event(request, pk)

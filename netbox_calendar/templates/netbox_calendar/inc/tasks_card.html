@@ -42,18 +42,12 @@ back once a later one was started.
     </div>
   {% endif %}
   {% if tasks %}
-    {# Fixed columns: the buttons take the label column's 25%, so numbers, times and titles start on the value line of the cards above. #}
+    {# Columns fit their content: buttons, number and time stay narrow, the title takes the rest. #}
     <table class="table table-hover align-middle nbcal-tasks">
-      <colgroup>
-        <col class="nbcal-task-act">
-        {% if tasks_numbered %}<col class="nbcal-task-num">{% endif %}
-        {% if tasks_timed %}<col class="nbcal-task-time">{% endif %}
-        <col>
-      </colgroup>
       {% for row in tasks %}
         {# A row waiting for an earlier task (forced order) is grayed out whole. #}
         <tr class="{% if row.done %}text-secondary{% endif %}{% if row.waiting and not row.done %} nbcal-task-waiting{% endif %}">
-          <td class="text-nowrap">
+          <td class="nbcal-task-fit">
             {% if row.can_tick %}
               {# Two labelled buttons: Start (lit as Working) and Done. Pressing a lit one takes that step back. #}
               <form method="post" action="{% url 'plugins:netbox_calendar:event_task_done' pk=object.pk task_pk=row.task.pk %}"
@@ -82,10 +76,10 @@ back once a later one was started.
                  title="{% if row.done %}{% trans 'Done' %}{% elif row.started %}{% trans 'In progress' %}{% else %}{% trans 'Not started' %}{% endif %}"></i>
             {% endif %}
           </td>
-          {% if tasks_numbered %}<td class="text-nowrap text-secondary">{{ forloop.counter }}.</td>{% endif %}
+          {% if tasks_numbered %}<td class="nbcal-task-fit nbcal-task-num text-secondary">{{ forloop.counter }}.</td>{% endif %}
           {# The time column only when some task has a time, so titles sit next to the box or number. #}
           {% if tasks_timed %}
-          <td class="nbcal-wrap" title="{{ row.task.offset_text }}">
+          <td class="nbcal-task-fit" title="{{ row.task.offset_text }}">
             {# Always 24-hour times. #}
             {% if row.due_shown == 'time' %}{{ row.due|time:"H:i" }}
             {% elif row.due_shown == 'date' %}{{ row.due|date:"SHORT_DATE_FORMAT" }}

@@ -304,6 +304,20 @@ class PageTests(TestCase):
         self.assertEqual(self.client.get(url('event_unlink', self.event.pk, link.pk)).status_code, 200)
         self.assertTrue(self.event.links.exists())
 
+    def test_other_affected_removal_asks_first(self):
+        self.event.other_affected = ['Lobby kiosk', 'Spare uplink']
+        self.event.save()
+        target = url('event_other_affected', self.event.pk)
+        # The Remove button loads a confirmation pop-up; that changes nothing.
+        page = self.client.get(target, {'remove': 'Lobby kiosk'}, HTTP_HX_REQUEST='true')
+        self.assertContains(page, 'name="remove" value="Lobby kiosk"')
+        self.event.refresh_from_db()
+        self.assertEqual(len(self.event.other_affected), 2)
+        # Confirming removes just that name.
+        self.client.post(target, {'remove': 'Lobby kiosk'})
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.other_affected, ['Spare uplink'])
+
     def test_edit_sets_users_per_role(self):
         # The form opens with a row per role the event's users are in.
         role, other = EventRole.objects.all()[:2]

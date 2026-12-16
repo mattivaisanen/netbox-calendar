@@ -210,9 +210,9 @@ traced path yet affects the devices on its own two ends. The path is read
 as cabled now: re-cabling after the event was made changes the list.
 Needs *Scope roll-up* (below); without it a cable is only itself.
 
-**Affected Interfaces** lists those far-end interfaces, one row each,
-grouped by device and then by the picked cable that reaches them: device,
-cable, interface (with a trace button), peer and description. The peer is
+**Affected Interfaces** lists those far-end interfaces, one row each:
+device, the picked cable that reaches it, interface (with a trace button),
+peer and description. Click a header to sort. The peer is
 the far end of the interface's own cable trace, or *Incomplete* when the
 trace stops before reaching one.
 

@@ -199,13 +199,13 @@ class AffectedDeviceTable(NetBoxTable):
     """
     The devices an event concerns, embedded in its event page. Columns sort by
     clicking their header; the card's search box filters the rows. It has the
-    same columns as AffectedVMTable (a host's cluster here), so the two tables
-    on the event page line up column by column.
+    same columns as AffectedVMTable (a host's cluster here). Columns size to
+    their content (event.html).
     """
-    name = tables.Column(linkify=True, attrs={'th': {'class': 'nbcal-col-name'}, 'td': {'class': 'nbcal-name'}})
-    site = tables.Column(linkify=True, attrs={'th': {'class': 'nbcal-col-site'}})
-    cluster = tables.Column(linkify=True, attrs={'th': {'class': 'nbcal-col-cluster'}})
-    role = columns.ColoredLabelColumn(attrs={'th': {'class': 'nbcal-col-role'}})
+    name = tables.Column(linkify=True)
+    site = tables.Column(linkify=True)
+    cluster = tables.Column(linkify=True)
+    role = columns.ColoredLabelColumn()
     description = tables.Column(attrs={'td': {'class': 'nbcal-description'}})
 
     # Only the selection box stays fixed; there is no edit/delete menu here.
@@ -227,27 +227,18 @@ class AffectedVMTable(AffectedDeviceTable):
 
 class AffectedInterfaceTable(NetBoxTable):
     """
-    The interfaces at the ends of an event's picked cables, one row each:
-    device, picked cable, interface (with a trace button), the peer at the
-    far end of its traced path ("Incomplete" when the path ends early) and
-    description.
-    Rows come grouped by device, then cable (see EventInterfacesView); a
-    device or cable is named on the first row of its group only, and rows
-    after it in the group have no line above them. The view sets `cables`:
-    {pk: Cable} for the `event_cable` annotation.
+    The interfaces at the ends of an event's picked cables, one row each with
+    every detail: device, picked cable, interface (with a trace button), the
+    peer at the far end of its traced path ("Incomplete" when the path ends
+    early) and description. The view sets `cables`: {pk: Cable} for the
+    `event_cable` annotation.
     """
-    device = tables.Column(
-        linkify=True, order_by=('device__name', 'device_id', 'event_cable', '_name'),
-        attrs={'th': {'class': 'nbcal-col-device'}, 'td': {'class': 'nbcal-name'}},
-    )
-    event_cable = tables.Column(
-        orderable=False, verbose_name=_('Cable'), attrs={'th': {'class': 'nbcal-col-cable'}},
-    )
-    name = tables.Column(orderable=False, verbose_name=_('Interface'), attrs={'th': {'class': 'nbcal-col-iface'}})
-    peer = tables.Column(
-        empty_values=(), orderable=False, verbose_name=_('Peer'), attrs={'th': {'class': 'nbcal-col-peer'}},
-    )
-    description = tables.Column(orderable=False, attrs={'td': {'class': 'nbcal-description'}})
+    device = tables.Column(linkify=True, order_by=('device__name', 'device_id', '_name'))
+    # Picked cables sort by number: the annotation holds the cable's pk.
+    event_cable = tables.Column(verbose_name=_('Cable'), order_by=('event_cable', 'device__name', '_name'))
+    name = tables.Column(verbose_name=_('Interface'), order_by=('_name', 'device__name'))
+    peer = tables.Column(empty_values=(), orderable=False, verbose_name=_('Peer'))
+    description = tables.Column(attrs={'td': {'class': 'nbcal-description'}})
 
     exempt_columns = ('pk',)
 
@@ -256,38 +247,19 @@ class AffectedInterfaceTable(NetBoxTable):
         fields = ('pk', 'id', 'device', 'event_cable', 'name', 'peer', 'description')
         exclude = ('actions',)
         default_columns = ('device', 'event_cable', 'name', 'peer', 'description')
-        # Rows inside a device's group: no line above (see row_class()).
-        row_attrs = {'class': lambda record, table: table.row_class(record)}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.cables = {}
-        self._previous = None
 
-    def row_class(self, record):
-        """
-        Mark where the row stands in its groups, rows being drawn in order:
-        `record.first_of_device` and `record.first_of_cable`. Each page
-        starts its groups afresh, so a page never opens on a blank device.
-        """
-        previous, self._previous = self._previous, record
-        record.first_of_device = previous is None or previous.device_id != record.device_id
-        record.first_of_cable = record.first_of_device or previous.event_cable != record.event_cable
-        return '' if record.first_of_device else 'nbcal-cont'
-
-    def render_device(self, record, value):
-        return format_html('<a href="{}">{}</a>', value.get_absolute_url(), value) if record.first_of_device else ''
-
-    def render_event_cable(self, record, value):
+    def render_event_cable(self, value):
         cable = self.cables.get(value)
-        if cable is None or not record.first_of_cable:
-            return ''
-        return format_html('<a href="{}" class="nbcal-nowrap">{}</a>', cable.get_absolute_url(), cable)
+        return format_html('<a href="{}">{}</a>', cable.get_absolute_url(), cable) if cable else ''
 
     def render_name(self, record):
         # NetBox's trace icon first, so the names line up.
         return format_html(
-            '<span class="nbcal-nowrap"><a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" '
+            '<span class="text-nowrap"><a href="{}" class="btn btn-sm btn-ghost-primary nbcal-trace" title="{}" '
             'aria-label="{}"><i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a>'
             '<a href="{}">{}</a></span>',
             reverse('dcim:interface_trace', kwargs={'pk': record.pk}), _('Trace'),
@@ -308,7 +280,8 @@ class AffectedInterfaceTable(NetBoxTable):
         if device is None:
             return format_html('<a href="{}">{}</a>', peer.get_absolute_url(), peer)
         return format_html(
-            '<span class="nbcal-nowrap"><a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
-            '<a href="{}" class="nbcal-nowrap">{}</a>',
+            # Device and chevron stay together, so a narrow column wraps only before the interface.
+            '<span class="text-nowrap"><a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
+            '<a href="{}">{}</a>',
             device.get_absolute_url(), device, peer.get_absolute_url(), peer,
         )
