@@ -147,6 +147,26 @@ class OutlookSyncTests(TestCase):
         self.connection.refresh_from_db()
         self.assertEqual(self.connection.status, CalendarConnection.STATUS_EXPIRED)
 
+    def test_error_is_retried(self):
+        event = make_event(self.user)
+        with mock.patch.object(OutlookProvider, '_http', side_effect=SyncError('timeout')):
+            engine.sync_all()
+        self.connection.refresh_from_db()
+        self.assertEqual(self.connection.status, CalendarConnection.STATUS_ERROR)
+
+        # Saving one event is sent, but doesn't hide the error: the rest is still unsent.
+        engine.sync_events([event.pk])
+        self.connection.refresh_from_db()
+        self.assertEqual(len(self.graph.events), 1)
+        self.assertEqual(self.connection.status, CalendarConnection.STATUS_ERROR)
+        self.assertIn('timeout', self.connection.last_error)
+
+        # The next hourly sync works again and clears it.
+        self.assertEqual(engine.sync_all(), 1)
+        self.connection.refresh_from_db()
+        self.assertEqual(self.connection.status, CalendarConnection.STATUS_ACTIVE)
+        self.assertEqual(self.connection.last_error, '')
+
 
 GOOGLE_CONFIG = {
     **PLUGIN_CONFIG,

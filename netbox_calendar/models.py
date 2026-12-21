@@ -1198,10 +1198,6 @@ class CalendarConnection(models.Model):
         provider = get_provider(self.provider)
         return provider.label if provider else self.provider
 
-    @property
-    def is_active(self):
-        return self.status == self.STATUS_ACTIVE
-
     def get_absolute_url(self):
         return reverse('plugins:netbox_calendar:my_feed')
 

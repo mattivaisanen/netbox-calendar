@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Calendar sync recovers by itself after an error. A connection that shows
+  *Error* is tried again on the next sync; before, it stopped until the
+  user pressed **Sync Now** or connected again. An expired sign-in still
+  needs **Connect Again**.
+
+- `migrate netbox_calendar zero` no longer fails when a user has a calendar
+  feed. Going back past migration 0009 deletes the feed addresses.
+
 ## 0.1.3 (2026-12-11)
 
 - Event page: every card's columns size to their content instead of fixed

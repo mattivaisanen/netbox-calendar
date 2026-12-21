@@ -98,7 +98,10 @@ def sync_connection(connection, event_ids=None):
     one is removed). Returns (pushed, removed), or None when skipped.
     """
     provider = get_provider(connection.provider)
-    if provider is None or not provider.is_ready() or not connection.is_active:
+    if provider is None or not provider.is_ready():
+        return None
+    # Only an expired sign-in needs the user. A connection with an error is tried again.
+    if connection.status == CalendarConnection.STATUS_EXPIRED:
         return None
     with _Lock(connection) as locked:
         if not locked:
@@ -166,6 +169,9 @@ def _sync_as_viewer(provider, connection, event_ids):
         logger.exception('Sync of connection #%s failed', connection.pk)
         errors.append(f'{type(error).__name__}: {error}')
 
+    if event_ids is not None and not errors and connection.status == CalendarConnection.STATUS_ERROR:
+        # These events went through, but others may still fail: only a full sync clears the error.
+        return pushed, removed
     connection.last_error = '\n'.join(errors)[:2000]
     if event_ids is None or not errors:
         # A partial sync (one event) doesn't count as a full one.

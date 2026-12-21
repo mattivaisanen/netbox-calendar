@@ -26,6 +26,11 @@ def hide_tokens(apps, schema_editor):
         row.save(update_fields=('token_hash', 'token_encrypted'))
 
 
+def delete_tokens(apps, schema_editor):
+    """Going back: the clear text can't be restored, and the old column doesn't allow empty values."""
+    apps.get_model('netbox_calendar', 'FeedToken').objects.all().delete()
+
+
 class Migration(migrations.Migration):
     """iCal feed tokens: stored as a hash and an encrypted copy, no longer in clear text."""
 
@@ -45,7 +50,7 @@ class Migration(migrations.Migration):
             field=models.TextField(default=''),
             preserve_default=False,
         ),
-        # Existing feed addresses keep working. Going back would need the clear text: not supported.
+        # Existing feed addresses keep working.
         migrations.RunPython(hide_tokens, migrations.RunPython.noop),
         migrations.RemoveField(model_name='feedtoken', name='token'),
         migrations.AlterField(
@@ -53,4 +58,6 @@ class Migration(migrations.Migration):
             name='token_hash',
             field=models.CharField(max_length=64, unique=True),
         ),
+        # Last here, so it runs first when going back: before the old column returns.
+        migrations.RunPython(migrations.RunPython.noop, delete_tokens),
     ]
