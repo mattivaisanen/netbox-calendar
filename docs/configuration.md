@@ -14,7 +14,7 @@ value.
 | Key | Default | Description |
 |---|---|---|
 | `notifications` | `True` | NetBox notifications (the bell) about events. `False` sends none; Event Rules still run. |
-| `direct_email` | `False` | E-mail notices through NetBox's `EMAIL` settings, with a calendar invite attached. **Each event type also needs Send e-mail on.** See [notifications.md](notifications.md#direct-e-mail). |
+| `direct_email` | `False` | Email notices through NetBox's `EMAIL` settings, with a calendar invite attached. **Each event type also needs Send email on.** See [notifications.md](notifications.md#direct-email). |
 | `ical_feeds` | `True` | Personal calendar feed addresses. `False` makes every feed address return "not found". |
 | `restrict_editing` | `True` | Only the owner, people in a role that can edit, superusers and users with the `manage` action may change an event. `False`: NetBox permissions only. See [usage.md](usage.md#who-can-edit-an-event). |
 | `conflict_warnings` | `True` | Warn on the event page when another event overlaps on the same object. |
@@ -25,10 +25,10 @@ value.
 | `auto_status` | `True` | Events move to *In progress* at their start and *Done* at their end; a series is *In progress* while an occurrence runs. |
 | `live_refresh` | `10` | Seconds between an open event page's checks for task and journal changes: `5`, `10`, `30` or `60`; `0` turns live updates off. A check with nothing new is one small query. See [usage.md](usage.md#live-updates). |
 | `first_weekday` | `0` | First column of the month view and first day in date pickers: `0` Monday ... `6` Sunday. |
-| `netbox_url` | `''` | NetBox's address as users reach it, such as `https://netbox.example.com`. Gives full links in notices, e-mails and the iCal feed. Empty: links are paths only, and feed addresses use the address of the browser that opened the feed page. |
+| `netbox_url` | `''` | NetBox's address as users reach it, such as `https://netbox.example.com`. Gives full links in notices, emails and the iCal feed. Empty: links are paths only, and feed addresses use the address of the browser that opened the feed page. |
 | `message` | see [notifications.md](notifications.md#the-message) | Jinja2 template of the notice text: `{{ data.message }}` for webhooks. |
-| `email_subject` | see [notifications.md](notifications.md#e-mail-subject-and-body) | Jinja2 template of the direct e-mail subject. |
-| `email_body` | see [notifications.md](notifications.md#e-mail-subject-and-body) | Jinja2 template of the direct e-mail body (plain text). |
+| `email_subject` | see [notifications.md](notifications.md#email-subject-and-body) | Jinja2 template of the direct email subject. |
+| `email_body` | see [notifications.md](notifications.md#email-subject-and-body) | Jinja2 template of the direct email body (plain text). |
 | `outlook_sync` | `False` | Users can connect their Outlook calendar, and their events are pushed to it. See [calendar-sync.md](calendar-sync.md). |
 | `outlook_client_id` | `''` | Application (client) ID of the Entra app registration. |
 | `outlook_client_secret` | `''` | Its client secret. Only in `configuration.py`. |
@@ -79,7 +79,7 @@ tab. A number on a tab counts its settings saved on the page.
   notified.
 - **Permissions** (Admin → Permissions): see
   [installation.md](installation.md#first-steps).
-- **E-mail server**: NetBox's own `EMAIL` setting in `configuration.py`.
+- **Email server**: NetBox's own `EMAIL` setting in `configuration.py`.
 - **Webhooks**: Operations → Event Rules. See
   [notifications.md](notifications.md).
 

@@ -157,7 +157,7 @@ class CalDAVProvider(Provider):
         for _hop in range(MAX_REDIRECTS):
             # Checked on every hop: a redirect must not lead the password elsewhere.
             if not self.allowed_url(url):
-                raise SyncError(f'{url} is not an allowed CalDAV server. Ask an administrator.')
+                raise SyncError(f'{url} is not an allowed CalDAV server. Contact your administrator.')
             try:
                 response = requests.request(
                     method, url, data=body.encode() if isinstance(body, str) else body, headers=headers or {},
@@ -166,7 +166,7 @@ class CalDAVProvider(Provider):
                 )
             except requests.RequestException as error:
                 # Unreachable, DNS, TLS or timeout: shown to the user, never a server error.
-                raise SyncError(f'Could not reach {url}: {type(error).__name__}')
+                raise SyncError(f'Could not connect to {url}: {type(error).__name__}')
             if response.status_code in (301, 302, 303, 307, 308) and response.headers.get('Location'):
                 url = urljoin(url, response.headers['Location'])
                 continue
@@ -175,7 +175,7 @@ class CalDAVProvider(Provider):
             raise SyncError(f'{url}: too many redirects.')
         status = response.status_code
         if status == 401:
-            raise AuthExpired('The server refused the user name or password.')
+            raise AuthExpired('The server did not accept the username or password.')
         if status == 404:
             raise NotFound(f'{method} {url}: not found')
         if status >= 400:
@@ -191,7 +191,7 @@ class CalDAVProvider(Provider):
         try:
             root = ElementTree.fromstring(text)
         except Exception:
-            raise SyncError(f'{url} is not a CalDAV address (the answer was not WebDAV XML).')
+            raise SyncError(f'{url} is not a CalDAV address. The server did not answer with WebDAV XML.')
         found = {'calendar': False, 'principal': '', 'home': '', 'url': final}
         for response in root.iter(f'{DAV}response'):
             for prop in response.iter(f'{DAV}prop'):
@@ -228,13 +228,13 @@ class CalDAVProvider(Provider):
         if not home and found['principal']:
             home = self._propfind(connection, found['principal'], password)['home']
         if not home:
-            raise SyncError(f'No calendars found at {server}. Give the address of a calendar instead.')
+            raise SyncError(f'No calendars were found at {server}. Enter the address of a calendar instead.')
         calendar = urljoin(home if home.endswith('/') else home + '/', f'netbox-{secrets.token_hex(4)}/')
         try:
             self._dav(connection, 'MKCALENDAR', calendar, _mkcalendar_body(self.calendar_name()),
                       {'Content-Type': 'application/xml; charset=utf-8'}, password)
         except SyncError as error:
-            raise SyncError(f'The server would not create a calendar ({error}). Make one yourself and '
+            raise SyncError(f'The server did not create a calendar ({error}). Create a calendar yourself and '
                             'connect with its address.')
         return calendar, True
 
@@ -246,11 +246,12 @@ class CalDAVProvider(Provider):
     def connect_password(self, connection, server, username, password):
         server = (self.fixed_server() or server or '').strip()
         if not server.startswith(('https://', 'http://')):
-            raise SyncError('Give the server address, starting with https://.')
+            raise SyncError('Enter the server address, starting with https://.')
         if not self.allowed_url(server):
-            raise SyncError('NetBox may not connect to this server. Ask an administrator to allow it.')
+            raise SyncError('NetBox is not allowed to connect to this server. Ask your administrator to '
+                            'allow it.')
         if not username or not password:
-            raise SyncError('Give the user name and the app password.')
+            raise SyncError('Enter the username and the app password.')
         # Connecting again (a new app password, say): keep the calendar in use
         # when it is still there, so events already pushed stay where they are.
         previous = connection.calendar_id if connection.pk and connection.server == server[:500] else ''
@@ -283,7 +284,7 @@ class CalDAVProvider(Provider):
             return False
         except NotFound:
             if not connection.own_calendar:
-                raise SyncError('The calendar is gone from the server. Disconnect and connect again.')
+                raise SyncError('The calendar no longer exists on the server. Disconnect and connect again.')
         connection.calendar_id, _created = self._discover(connection, connection.server)
         connection.save(update_fields=('calendar_id',))
         return True

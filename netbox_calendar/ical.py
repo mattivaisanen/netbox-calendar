@@ -199,7 +199,7 @@ def _details(event, objects_text, where_text, attendees, organizer, note=''):
     description = '\n\n'.join(part for part in (
         note,
         event.description,
-        f'Concerns: {objects_text}' if objects_text else '',
+        f'Affected objects: {objects_text}' if objects_text else '',
         f'Owner: {event.owner_name}' if event.event_owner_id else '',
         event.comments,
         link,
@@ -252,7 +252,9 @@ def event_lines(event, objects_text='', attendees=(), organizer=None, where_text
             else:
                 lines.append(_date_or_time_line(event, 'EXDATE', original))
     # An ongoing event ends with today, and a day later tomorrow: say so.
-    note = 'Ongoing: no end yet. Shown up to today until resolved.' if event.ongoing else ''
+    note = ''
+    if event.ongoing:
+        note = 'Ongoing: the end is not known yet. The event is shown up to today until it is resolved.'
     lines += _details(event, objects_text, where_text, attendees, organizer, note)
     lines.append('END:VEVENT')
 

@@ -326,7 +326,7 @@ class OutlookProvider(Provider):
             return token
         refresh = tokens.decrypt(connection.refresh_token)
         if not refresh:
-            raise AuthExpired('No stored sign-in. Connect again.')
+            raise AuthExpired('The saved sign-in is missing. Connect again.')
         self._store_tokens(connection, self._token_request({'grant_type': 'refresh_token', 'refresh_token': refresh}))
         connection.save(update_fields=('access_token', 'access_expires', 'refresh_token'))
         return tokens.decrypt(connection.access_token)
@@ -359,11 +359,11 @@ class OutlookProvider(Provider):
         text = f"{error.get('code', f'HTTP {status}')}: {error.get('message', '')}".strip(': ')
         if error.get('code') == 'MailboxNotEnabledForRESTAPI':
             # Graph answers 404 for an account without an Exchange Online mailbox.
-            raise SyncError(f'{text} The signed-in account has no Outlook mailbox.')
+            raise SyncError(f'{text} The account that you signed in with has no Outlook mailbox.')
         if status == 404:
             raise NotFound(f'{method} {path}: {text}')
         if status == 401:
-            raise AuthExpired('Microsoft refused the sign-in. Connect again.')
+            raise AuthExpired('Microsoft did not accept the sign-in. Connect again.')
         raise SyncError(text)
 
     # Signing in
@@ -390,7 +390,7 @@ class OutlookProvider(Provider):
             'code_verifier': verifier,
         })
         if not body.get('refresh_token'):
-            raise SyncError('Microsoft gave no refresh token; check that offline_access is allowed.')
+            raise SyncError('Microsoft did not return a refresh token. Check that offline_access is allowed.')
         self._store_tokens(connection, body)
         claims = id_token_claims(body.get('id_token', ''))
         connection.account = (

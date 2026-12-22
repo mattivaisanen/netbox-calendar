@@ -14,7 +14,7 @@
         <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
         <tr><th scope="row">{% trans "Default duration" %}</th><td>{% blocktrans with minutes=object.default_duration %}{{ minutes }} minutes{% endblocktrans %}</td></tr>
         <tr><th scope="row">{% trans "Change freeze" %}</th><td>{% checkmark object.change_freeze %}</td></tr>
-        <tr><th scope="row">{% trans "Allows ongoing" %}</th><td>{% checkmark object.allows_ongoing %}</td></tr>
+        <tr><th scope="row">{% trans "Allow ongoing events" %}</th><td>{% checkmark object.allows_ongoing %}</td></tr>
         <tr>
           <th scope="row">{% trans "Events" %}</th>
           <td><a href="{% url 'plugins:netbox_calendar:event_list' %}?event_type_id={{ object.pk }}">{{ object.events.count }}</a></td>
@@ -29,16 +29,16 @@
       <h2 class="card-header">{% trans "Notifications" %}</h2>
       <table class="table table-hover attr-table">
         <tr>
-          <th scope="row">{% trans "Notify on" %}</th>
+          <th scope="row">{% trans "Notify about" %}</th>
           <td>{% for value in object.notify_labels %}<span class="badge text-bg-secondary">{{ value }}</span> {% empty %}<span class="text-secondary">{% trans "Nothing" %}</span>{% endfor %}</td>
         </tr>
         <tr><th scope="row">{% trans "Reminders" %}</th><td>{{ reminders_text|default:_("none") }}</td></tr>
         <tr><th scope="row">{% trans "Owner" %}</th><td>{% checkmark object.notify_owner %}</td></tr>
-        <tr><th scope="row">{% trans "People on the event" %}</th><td>{% checkmark object.notify_people %}</td></tr>
+        <tr><th scope="row">{% trans "Participants" %}</th><td>{% checkmark object.notify_people %}</td></tr>
         <tr><th scope="row">{% trans "Group" %}</th><td>{{ object.notify_group|placeholder }}</td></tr>
-        <tr><th scope="row">{% trans "Subscribers of objects" %}</th><td>{% checkmark object.notify_subscribers %}</td></tr>
-        <tr><th scope="row">{% trans "Contacts of objects" %}</th><td>{% checkmark object.notify_contacts %}</td></tr>
-        <tr><th scope="row">{% trans "Send e-mail" %}</th><td>{% checkmark object.send_email %}</td></tr>
+        <tr><th scope="row">{% trans "Subscribers of linked objects" %}</th><td>{% checkmark object.notify_subscribers %}</td></tr>
+        <tr><th scope="row">{% trans "Contacts of linked objects" %}</th><td>{% checkmark object.notify_contacts %}</td></tr>
+        <tr><th scope="row">{% trans "Send email" %}</th><td>{% checkmark object.send_email %}</td></tr>
       </table>
     </div>
     {% include 'inc/panels/custom_fields.html' %}

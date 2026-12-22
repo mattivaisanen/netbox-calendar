@@ -38,7 +38,7 @@ class EventChangeMixin(ConditionalLoginRequiredMixin):
     def get_event(self, request, pk):
         event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=pk)
         if not can_edit(request.user, event):
-            raise PermissionDenied(_('You may not change this event.'))
+            raise PermissionDenied(_('You do not have permission to change this event.'))
         return event
 
     def lock_event(self, event):
@@ -71,7 +71,7 @@ class EventLinkView(EventChangeMixin, View):
         if not form.is_valid():
             return render(request, self.template_name, {'object': event, 'form': form})
         form.save_links(event)
-        messages.success(request, _('Linked {count} object(s).').format(count=len(form.cleaned_data['link_objects'])))
+        messages.success(request, _('Linked objects: {count}.').format(count=len(form.cleaned_data['link_objects'])))
         return redirect(event.get_absolute_url())
 
 
@@ -89,7 +89,7 @@ class EventUnlinkView(EventChangeMixin, View):
         link = EventObject.objects.filter(pk=link_pk, event=event).first()
         if link is None:
             # Removed by someone else since this page was loaded.
-            messages.info(request, _('Already removed.'))
+            messages.info(request, _('This was already removed.'))
             return redirect(event.get_absolute_url())
         link.snapshot()
         link.delete()
@@ -110,7 +110,7 @@ class EventOtherAffectedView(EventChangeMixin, View):
         if not htmx_partial(request) or not name:
             return redirect(event.get_absolute_url())
         return render(request, 'netbox_calendar/inc/confirm_remove.html', {
-            'title': _('Remove affected'),
+            'title': _('Remove affected item'),
             'question': _('Remove {name} from {event}?').format(name=name, event=event),
             'form_url': request.path,
             'fields': {'remove': name},
@@ -133,14 +133,16 @@ class EventOtherAffectedView(EventChangeMixin, View):
             if form is None:
                 name = request.POST['remove']
                 if name not in event.other_affected:
-                    messages.info(request, _('Already removed.'))
+                    messages.info(request, _('This was already removed.'))
                     return redirect(event.get_absolute_url())
                 event.other_affected = [other for other in event.other_affected if other != name]
                 message = _('Removed {name}.').format(name=name)
             else:
                 new = [name for name in form.cleaned_data['names'] if name not in event.other_affected]
                 event.other_affected = [*event.other_affected, *new]
-                message = _('Added {names}.').format(names=', '.join(new)) if new else _('Already listed.')
+                message = _('These items are already in the list.')
+                if new:
+                    message = _('Added {names}.').format(names=', '.join(new))
             event.save()
         messages.success(request, message)
         return redirect(event.get_absolute_url())
@@ -174,7 +176,7 @@ class EventPeopleAddView(EventChangeMixin, View):
         if added:
             messages.success(request, _('Added {count} as {role}.').format(count=added, role=role))
         else:
-            messages.info(request, _('Everyone picked is already {role}.').format(role=role))
+            messages.info(request, _('All selected people already have the role {role}.').format(role=role))
         if '_addanother' in request.POST:
             return redirect(request.path)
         return redirect(event.get_absolute_url())
@@ -197,7 +199,7 @@ class EventPersonView(EventChangeMixin, View):
         person = EventPerson.objects.filter(pk=person_pk, event=event).first()
         if person is None:
             # Removed by someone else while this form was open.
-            messages.info(request, _('This person was removed from the event meanwhile.'))
+            messages.info(request, _('Another user already removed this person from the event.'))
             return redirect(event.get_absolute_url())
         person.snapshot()
         form = forms.EventPersonForm(data=request.POST, instance=person)
@@ -232,7 +234,7 @@ class EventPersonDeleteView(EventChangeMixin, View):
         event = self.get_event(request, pk)
         person = EventPerson.objects.filter(pk=person_pk, event=event).first()
         if person is None:
-            messages.info(request, _('Already removed.'))
+            messages.info(request, _('This was already removed.'))
             return redirect(event.get_absolute_url())
         person.snapshot()
         person.delete()
@@ -252,7 +254,7 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
         task = get_object_or_404(EventTask, pk=task_pk, event=event)
         editor = can_edit(request.user, event)
         if not (editor or (task.assignee_id and task.assignee_id == request.user.pk)):
-            raise PermissionDenied(_('You may not tick off this task.'))
+            raise PermissionDenied(_('You do not have permission to complete this task.'))
 
         # The occurrence, by its original start; for a one-off event the event itself.
         occurrence = occurrence_from(event, request.POST.get('occurrence'))
@@ -280,7 +282,7 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
                     event, list(event.tasks.all()), done_pks, {c.task_id for c in progress},
                 )
                 if (action != 'undo' and task.pk in waiting) or (action == 'undo' and task.pk in locked):
-                    raise PermissionDenied(_('Tasks of this event are done in order.'))
+                    raise PermissionDenied(_('The tasks of this event must be completed in order.'))
             # The page sends the state it showed. If someone changed the task
             # since (the page is up to one live refresh behind), the press would
             # act on a state the user never saw: change nothing and say why.
@@ -324,13 +326,14 @@ def task_state(completion):
 def task_changed_text(task, completion):
     """Why a press on a task changed nothing: its state now, by whom and when."""
     if completion is None:
-        return _('{task}: changed by another user, now not started. Nothing saved.').format(task=task.title)
+        return _('{task}: another user changed this task. It is now not started. Your change was not '
+                 'saved.').format(task=task.title)
     if completion.is_done:
         who, when = completion.done_by, completion.done_at
-        text = _('{task}: already done by {who}, {when}. Nothing saved.')
+        text = _('{task}: already completed by {who}, {when}. Your change was not saved.')
     else:
         who, when = completion.started_by, completion.started_at
-        text = _('{task}: already started by {who}, {when}. Nothing saved.')
+        text = _('{task}: already started by {who}, {when}. Your change was not saved.')
     return text.format(task=task.title, who=display_name(who) or _('another user'), when=short_moment(when))
 
 
@@ -374,9 +377,9 @@ class EventOccurrenceView(EventChangeMixin, View):
             })
         action = form.save()
         message = {
-            form.SKIP: _('Skipped the occurrence of {when}.'),
-            form.MOVE: _('Moved the occurrence of {when}.'),
-            form.RESTORE: _('Brought back the occurrence of {when}.'),
+            form.SKIP: _('The occurrence of {when} was skipped.'),
+            form.MOVE: _('The occurrence of {when} was moved.'),
+            form.RESTORE: _('The original time of the occurrence of {when} was restored.'),
         }[action]
         messages.success(request, message.format(when=moment_text(original_start, event.all_day)))
         return redirect(event.get_absolute_url())
@@ -408,7 +411,7 @@ class EventResolveView(EventChangeMixin, View):
         with transaction.atomic():
             # Someone else may have resolved or ended it since the form was opened.
             if not self.lock_event(event).ongoing:
-                messages.info(request, _('Already resolved.'))
+                messages.info(request, _('This event is already resolved.'))
                 return redirect(event.get_absolute_url())
             form.save(request.user)
         messages.success(request, _('Resolved {event}.').format(event=event))
@@ -447,7 +450,7 @@ class EventEndNowView(EventChangeMixin, View):
         event = self.get_event(request, pk)
         now = timezone.now()
         if not event.can_end_now(now):
-            messages.info(request, _('This event is not running.'))
+            messages.info(request, _('This event is not in progress.'))
             return redirect(event.get_absolute_url())
         # Any time within today; an all-day event is rounded to the midnight after it.
         end = timezone.localtime(now).replace(hour=12, minute=0, second=0, microsecond=0) if event.all_day else now
@@ -456,7 +459,7 @@ class EventEndNowView(EventChangeMixin, View):
             # Checked again under the lock: two users pressing at once end it once.
             event = self.lock_event(event)
             if not event.can_end_now(now):
-                messages.info(request, _('Already ended.'))
+                messages.info(request, _('This event has already ended.'))
                 return redirect(event.get_absolute_url())
             forms.end_event(event, end, request.user, request.POST.get('note', ''))
         messages.success(request, done.format(event=event))
@@ -475,7 +478,7 @@ class EventJournalView(ConditionalLoginRequiredMixin, View):
     def post(self, request, pk):
         event = get_object_or_404(Event.objects.restrict(request.user, 'view'), pk=pk)
         if not request.user.has_perm('extras.add_journalentry'):
-            raise PermissionDenied(_('You may not add journal entries.'))
+            raise PermissionDenied(_('You do not have permission to add journal entries.'))
 
         # The entry always belongs to this event, whatever the browser sends.
         data = request.POST.copy()
@@ -497,10 +500,10 @@ class EventJournalView(ConditionalLoginRequiredMixin, View):
             form.save_m2m()
             # As in NetBox's edit views: undo the save if a permission constraint does not allow it.
             if not JournalEntry.objects.restrict(request.user, 'add').filter(pk=entry.pk).exists():
-                raise PermissionDenied(_('You may not add this journal entry.'))
+                raise PermissionDenied(_('You do not have permission to add this journal entry.'))
 
         if form.cleaned_data['quiet']:
-            messages.success(request, _('Added a journal entry without a notification.'))
+            messages.success(request, _('The journal entry was added. No notifications were sent.'))
         else:
-            messages.success(request, _('Added a journal entry.'))
+            messages.success(request, _('The journal entry was added.'))
         return redirect(event.get_absolute_url())

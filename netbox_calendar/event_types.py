@@ -18,7 +18,7 @@ from .choices import NoticeChoices
 EVENT_TYPES = {
     NoticeChoices.SCHEDULED: ('netbox_calendar.scheduled', _('Event scheduled'), 'info'),
     NoticeChoices.CHANGED: ('netbox_calendar.changed', _('Event changed'), 'warning'),
-    NoticeChoices.CANCELLED: ('netbox_calendar.cancelled', _('Event cancelled'), 'danger'),
+    NoticeChoices.CANCELLED: ('netbox_calendar.cancelled', _('Event canceled'), 'danger'),
     NoticeChoices.REMINDER: ('netbox_calendar.reminder', _('Event reminder'), 'info'),
     NoticeChoices.STARTED: ('netbox_calendar.started', _('Event started'), 'warning'),
     NoticeChoices.ENDED: ('netbox_calendar.ended', _('Event ended'), 'success'),

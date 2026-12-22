@@ -664,7 +664,7 @@ def describe(event, targets=None, user=None):
     if event.filter_object_type_id:
         model = targets.filter_model
         if model is not None and may_view_type(model, user):
-            criteria.append(_('{type} matching {filter}').format(
+            criteria.append(_('{type} that match {filter}').format(
                 type=model._meta.verbose_name_plural.capitalize(), filter=event.filter_query,
             ))
         else:

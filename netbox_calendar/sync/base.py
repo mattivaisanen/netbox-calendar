@@ -69,7 +69,7 @@ def event_text(event):
     link = absolute_url(event.get_absolute_url())
     text = '\n\n'.join(part for part in (
         event.description,
-        f'Concerns: {objects_text}' if objects_text else '',
+        f'Affected objects: {objects_text}' if objects_text else '',
         f'Owner: {event.owner_name}' if event.event_owner_id else '',
         f'Impact: {event.get_impact_display()}',
         event.comments,
@@ -117,7 +117,7 @@ class Provider:
             )
         except requests.RequestException as error:
             # Unreachable, DNS, TLS or timeout: kept on the connection like any other failure.
-            raise SyncError(f'Could not reach {url.split("?")[0]}: {type(error).__name__}')
+            raise SyncError(f"Could not connect to {url.split('?')[0]}: {type(error).__name__}")
         try:
             body = response.json() if response.content else {}
         except ValueError:

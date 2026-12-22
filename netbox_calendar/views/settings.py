@@ -19,7 +19,7 @@ class SettingsView(ConditionalLoginRequiredMixin, View):
         if not request.user.is_authenticated:
             return redirect(f"{reverse('login')}?next={request.path}")
         if not request.user.is_superuser:
-            raise PermissionDenied(_('Only superusers can change Calendar settings.'))
+            raise PermissionDenied(_('Only superusers can change the Calendar settings.'))
         return super().dispatch(request, *args, **kwargs)
 
     @staticmethod
@@ -56,7 +56,7 @@ class SettingsView(ConditionalLoginRequiredMixin, View):
         reset_key = request.POST.get('reset')
         if reset_key in plugin_settings.BY_KEY:
             plugin_settings.reset(reset_key)
-            messages.success(request, _('{setting} now follows configuration.py.').format(
+            messages.success(request, _('{setting} now uses the value from configuration.py.').format(
                 setting=plugin_settings.BY_KEY[reset_key].label,
             ))
             return redirect(self._tab_url(tab))
@@ -65,5 +65,5 @@ class SettingsView(ConditionalLoginRequiredMixin, View):
             return self._render(request, tab, form)
         for key, value in form.stored_values().items():
             plugin_settings.save(key, value, user=request.user)
-        messages.success(request, _('{tab} settings saved.').format(tab=tab.label))
+        messages.success(request, _('The {tab} settings were saved.').format(tab=tab.label))
         return redirect(self._tab_url(tab))

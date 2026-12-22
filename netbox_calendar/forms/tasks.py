@@ -61,7 +61,7 @@ def parse_task_time(text, start):
         try:
             due = datetime.fromisoformat(f'{moment.group(1)} {moment.group(2)}')
         except ValueError:
-            raise ValidationError(_('"{text}" is not a date and time.').format(text=text))
+            raise ValidationError(_('"{text}" is not a valid date and time.').format(text=text))
         if start is None:
             return None
         due = timezone.make_aware(due, timezone.get_current_timezone())
@@ -70,7 +70,7 @@ def parse_task_time(text, start):
     if clock:
         days, hours, minutes = int(clock.group(1) or 0), int(clock.group(2)), int(clock.group(3))
         if hours > 23 or minutes > 59:
-            raise ValidationError(_('"{text}" is not a time of day.').format(text=text))
+            raise ValidationError(_('"{text}" is not a valid time.').format(text=text))
         if start is None:
             return None
         local = timezone.localtime(start)
@@ -82,7 +82,7 @@ def parse_task_time(text, start):
     relative = re.fullmatch(r'([+-])?\s*((?:\d+\s*[wdhm]?\s*)+)', text)
     if not relative:
         raise ValidationError(
-            _('"{text}" is not a time; pick a date and time, or type one such as 09:30 or -30m.').format(
+            _('"{text}" is not a valid time. Select a date and time, or enter a time such as 09:30 or -30m.').format(
                 text=text,
             )
         )
@@ -142,9 +142,9 @@ def assignee_choices(event, editor=None, keep=()):
     first_pks = {user.pk for user in first}
     others = User.objects.filter(Q(is_active=True) | Q(pk__in=keep)).exclude(pk__in=first_pks)
     others = sorted(others, key=lambda user: label(user).lower())
-    choices = [('', _('Assign to user...'))]
+    choices = [('', _('Assign to user…'))]
     if first:
-        choices.append((_('On this event'), [(user.pk, label(user)) for user in first]))
+        choices.append((_('In this event'), [(user.pk, label(user)) for user in first]))
     if others:
         choices.append((_('Other users') if first else _('Users'), [(user.pk, label(user)) for user in others]))
     return choices
@@ -170,7 +170,7 @@ def task_fields(key, assignees=None):
     if assignees is not None:
         fields[task_field(key, 'assignee')] = forms.TypedChoiceField(
             choices=assignees, coerce=int, empty_value=None, required=False, label=_('Assignee'),
-            widget=forms.Select(attrs={'placeholder': _('Assign to user...')}),
+            widget=forms.Select(attrs={'placeholder': _('Assign to user…')}),
         )
     return fields
 
@@ -285,7 +285,7 @@ class TaskFieldsMixin(LoadedAtMixin):
             assignee = User.objects.filter(pk=assignee_pk).first() if assignee_pk else None
             if not title:
                 if at or assignee:
-                    self.add_error(task_field(key, 'title'), _('Give the task a title, or remove the row.'))
+                    self.add_error(task_field(key, 'title'), _('Enter a title for the task, or remove the row.'))
                 continue  # An empty row is left out.
             try:
                 offset = parse_task_time(at, start)
@@ -297,7 +297,7 @@ class TaskFieldsMixin(LoadedAtMixin):
             if object_type is not None and (key, object_type.pk, object_id) not in saved and not (
                 linkable_types().filter(pk=object_type.pk).exists() and self.task_object(object_type, object_id)
             ):
-                self.add_error(task_field(key, 'title'), _('The object this task is about was not found.'))
+                self.add_error(task_field(key, 'title'), _('The object of this task was not found.'))
                 continue
             self.tasks_wanted.append({
                 'key': key, 'title': title, 'offset': offset, 'assignee': assignee,

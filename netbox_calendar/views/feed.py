@@ -119,7 +119,7 @@ class MyFeedView(ConditionalLoginRequiredMixin, View):
         if not request.user.is_authenticated:
             raise PermissionDenied
         feed_token(request.user, reset=True)
-        messages.success(request, _('Your feed has a new address. The old one no longer works.'))
+        messages.success(request, _('Your feed has a new address. The old address no longer works.'))
         return redirect('plugins:netbox_calendar:my_feed')
 
 

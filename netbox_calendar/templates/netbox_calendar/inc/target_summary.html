@@ -11,7 +11,7 @@
         </span>
         {% if vm_count %}
           <span class="badge text-bg-primary">
-            {% blocktrans count counter=vm_count %}{{ counter }} VM{% plural %}{{ counter }} VMs{% endblocktrans %}
+            {% blocktrans count counter=vm_count %}{{ counter }} virtual machine{% plural %}{{ counter }} virtual machines{% endblocktrans %}
           </span>
         {% endif %}
         {% if other_count %}
@@ -23,7 +23,7 @@
     {% endif %}
   </div>
   {% if not included %}
-    <div class="card-body text-secondary">{% trans "Nothing yet. Add a row above." %}</div>
+    <div class="card-body text-secondary">{% trans "No objects yet. Add a row above." %}</div>
   {% else %}
     <ul class="list-group list-group-flush">
       {% for line in included %}

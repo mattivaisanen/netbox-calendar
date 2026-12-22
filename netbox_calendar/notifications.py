@@ -225,13 +225,13 @@ def occurrence_info(change, action, reason=None):
     event = change.event
     original = _moment_text(event, change.original_start)
     if action == MOVED:
-        text = _('Occurrence of {original} moved to {when}').format(
+        text = _('The occurrence of {original} was moved to {when}').format(
             original=original, when=when_text(event, change.start, change.end),
         )
     elif action == RESTORED:
-        text = _('Occurrence of {original} brought back').format(original=original)
+        text = _('The original time of the occurrence of {original} was restored').format(original=original)
     else:
-        text = _('Occurrence of {original} skipped').format(original=original)
+        text = _('The occurrence of {original} was skipped').format(original=original)
     return {
         'action': action,
         'original_start': change.original_start.isoformat(),
@@ -540,4 +540,4 @@ def send_email(event, data, context, users, contacts, invite=True, method=None, 
         except JobTimeoutException:
             raise
         except Exception:
-            logger.exception('E-mail about event #%s could not be sent', event.pk)
+            logger.exception('The email about event #%s could not be sent', event.pk)

@@ -102,5 +102,5 @@ class TaskListChoices(ChoiceSet):
 
     CHOICES = (
         (UNORDERED, _('Any order')),
-        (ORDERED, _('Ordered')),
+        (ORDERED, _('In order')),
     )

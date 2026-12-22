@@ -144,7 +144,7 @@ class EditNoticeTests(TestCase):
         )
         for action in (notifications.SKIPPED, notifications.MOVED, notifications.RESTORED):
             with self.subTest(action=action):
-                self.assertIn('Occurrence of', notifications.occurrence_info(change, action)['text'])
+                self.assertIn('ccurrence of', notifications.occurrence_info(change, action)['text'])
 
     def test_scheduled_then_cancelled(self):
         with mock.patch.object(notifications, 'notify') as notify:

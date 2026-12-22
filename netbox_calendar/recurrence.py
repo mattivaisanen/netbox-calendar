@@ -133,11 +133,11 @@ def normalize(text, start):
         text = text[6:]
     parts = _parts(text)
     if not parts:
-        raise ValueError(_('Not a recurrence rule.'))
+        raise ValueError(_('This is not a recurrence rule.'))
     if parts.get('FREQ') not in ALLOWED_FREQS:
         raise ValueError(_('FREQ must be one of {choices}.').format(choices=', '.join(ALLOWED_FREQS)))
     if 'UNTIL' in parts and 'COUNT' in parts:
-        raise ValueError(_('Give UNTIL or COUNT, not both.'))
+        raise ValueError(_('Enter UNTIL or COUNT, not both.'))
     if 'UNTIL' in parts and not parts['UNTIL'].endswith('Z'):
         parts['UNTIL'] = _until_utc(parts['UNTIL'])
     text = _join(parts)
@@ -146,20 +146,21 @@ def normalize(text, start):
     try:
         rule = _rule(text, start)
     except (ValueError, TypeError) as error:
-        raise ValueError(_('Not a valid recurrence rule: {error}').format(error=error))
+        raise ValueError(_('This recurrence rule is not valid: {error}').format(error=error))
     begin = _local(start).replace(microsecond=0)  # dateutil drops microseconds.
     first = rule.after(begin, inc=True)
     if first is None:
-        raise ValueError(_('This rule never happens after the start.'))
+        raise ValueError(_('This rule gives no occurrences after the start.'))
     if first != begin:
         # RFC 5545 counts the start as an occurrence even off the rule, and
         # dateutil does not: feeds and synced calendars would show one more.
-        raise ValueError(_('The start is not on the rule. Move the start to its first time, {first}.').format(
+        raise ValueError(_('The start does not match the rule. Change the start to the first time of the '
+                           'rule, {first}.').format(
             first=_local(first).strftime('%Y-%m-%d %H:%M'),
         ))
     if ('COUNT' in parts or 'UNTIL' in parts) and next(islice(rule, MAX_SERIES, None), None) is not None:
-        raise ValueError(_('The rule has more than {count} occurrences. Repeat less often, end it sooner, '
-                           'or leave out the end.').format(count=MAX_SERIES))
+        raise ValueError(_('The rule gives more than {count} occurrences. Use a longer interval, an earlier '
+                           'end, or no end.').format(count=MAX_SERIES))
     return text
 
 
@@ -171,7 +172,7 @@ def _until_utc(value):
         else:
             local = datetime.combine(datetime.strptime(value, '%Y%m%d').date(), time(23, 59, 59))
     except ValueError:
-        raise ValueError(_('UNTIL must be a date (YYYYMMDD) or date and time (YYYYMMDDTHHMMSS).'))
+        raise ValueError(_('UNTIL must be a date (YYYYMMDD) or a date and time (YYYYMMDDTHHMMSS).'))
     aware = timezone.make_aware(local, timezone.get_current_timezone())
     return aware.astimezone(dt_timezone.utc).strftime('%Y%m%dT%H%M%SZ')
 
@@ -371,7 +372,7 @@ def describe(text, start):
             'n': interval, 'day': local.day,
         }
         if simple.get('skips_short_months'):
-            words += ' ' + _('(skips months without that day)')
+            words += ' ' + _('(months without this day are skipped)')
         elif local.day >= 29:
             words += ' ' + _('(or the last day of shorter months)')
     elif kind == MONTHLY_WEEKDAY:

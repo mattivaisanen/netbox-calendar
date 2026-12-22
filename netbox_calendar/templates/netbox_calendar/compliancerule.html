@@ -18,7 +18,7 @@ buttons show one status only.
         <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
         <tr><th scope="row">{% trans "Enabled" %}</th><td>{% checkmark object.enabled %}</td></tr>
         <tr>
-          <th scope="row">{% trans "Required" %}</th>
+          <th scope="row">{% trans "Required events" %}</th>
           <td>
             {% for event_type in object.event_types.all %}
               {% badge event_type hex_color=event_type.color url=event_type.get_absolute_url %}
@@ -28,7 +28,7 @@ buttons show one status only.
         </tr>
         <tr>
           <th scope="row">{% trans "Due soon" %}</th>
-          <td>{% if object.warn_days %}{% blocktrans with days=object.warn_days %}{{ days }} days before{% endblocktrans %}{% else %}<span class="text-secondary">{% trans "No warning" %}</span>{% endif %}</td>
+          <td>{% if object.warn_days %}{% blocktrans with days=object.warn_days %}{{ days }} days before the due date{% endblocktrans %}{% else %}<span class="text-secondary">{% trans "No warning" %}</span>{% endif %}</td>
         </tr>
         <tr><th scope="row">{% trans "Last checked" %}</th><td>{{ object.checked|isodatetime|placeholder }}</td></tr>
       </table>
@@ -45,11 +45,11 @@ buttons show one status only.
             <th scope="row">{% if link.exclude %}{% trans "Exclude" %}{% else %}{% trans "Include" %}{% endif %}</th>
             <td>
               <span class="text-secondary">{{ link.object_type.name|capfirst }}:</span>
-              {% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}<a href="{{ link.object.get_absolute_url }}">{{ link.object }}</a>{% else %}{{ link.object_repr }} <span class="text-secondary">({% trans "deleted" %})</span>{% endif %}
+              {% if link.hidden %}<span class="text-secondary">{% trans "Object that you do not have permission to view" %}</span>{% elif link.object %}<a href="{{ link.object.get_absolute_url }}">{{ link.object }}</a>{% else %}{{ link.object_repr }} <span class="text-secondary">({% trans "deleted" %})</span>{% endif %}
             </td>
           </tr>
         {% empty %}
-          <tr><td class="text-secondary">{% trans "None: the rule covers nothing." %}</td></tr>
+          <tr><td class="text-secondary">{% trans "None. The rule does not apply to any objects." %}</td></tr>
         {% endfor %}
       </table>
     </div>

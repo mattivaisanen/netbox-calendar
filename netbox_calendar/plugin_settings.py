@@ -107,148 +107,155 @@ VARIABLES = ('notice, title, event_type, status, impact, start, end, when, objec
 SETTINGS = (
     Setting(
         'notifications', _('Notifications'),
-        _('NetBox notifications (the bell) about events. Off: none; Event Rules still run.'),
+        _('Send NetBox notifications (bell icon) about events. When off, no notifications are sent, but '
+          'event rules still run.'),
         KIND_BOOL,
     ),
     Setting(
-        'direct_email', _('Direct e-mail'),
-        _("E-mail the people notified through NetBox's EMAIL settings, with a calendar invite attached. "
-          'Each event type must also have "Send e-mail" on (Calendar -> Event types).'),
+        'direct_email', _('Direct email'),
+        _('Send an email with a calendar invitation to the people who are notified. This uses the EMAIL '
+          'settings of NetBox. "Send email" must also be enabled for the event type (Calendar -> Event '
+          'Types).'),
         KIND_BOOL,
     ),
     Setting(
         'ical_feeds', _('iCal feeds'),
-        _('Personal calendar feed addresses for Outlook, Google Calendar and phones. Off: the feeds stop working.'),
+        _('Personal calendar feed addresses for Outlook, Google Calendar and phones. When off, the feeds '
+          'stop working.'),
         KIND_BOOL,
     ),
     Setting(
         'restrict_editing', _('Restrict editing'),
-        _('Only the owner, people whose role can edit, superusers and users with the "manage" action may change '
-          'an event. Off: NetBox permissions only.'),
+        _('Only the owner, people whose role can edit, superusers and users with the "manage" action can '
+          'change an event. When off, only the NetBox permissions apply.'),
         KIND_BOOL,
     ),
     Setting(
         'conflict_warnings', _('Conflict warnings'),
-        _('Warn on an event page when another event overlaps on the same object.'),
+        _('Show a warning on an event page when another event affects the same object at the same time.'),
         KIND_BOOL,
     ),
     Setting(
         'freeze_banner', _('Change freeze banner'),
-        _('Show a banner on every page while an event of a change freeze type runs.'),
+        _('Show a banner on every page while an event of a change freeze type is in progress.'),
         KIND_BOOL,
     ),
     Setting(
-        'card_models', _('Events card on'),
-        _('Object types whose pages show the Events card and the running event banner, as app_label.model '
-          'separated by commas, such as dcim.device, virtualization.virtualmachine. Empty: no object pages.'),
+        'card_models', _('Object types with an Events card'),
+        _('The pages of these object types show the Events card and the banner for current events. Use the '
+          'format app_label.model, separated by commas, for example dcim.device, '
+          'virtualization.virtualmachine. Leave blank to show them on no pages.'),
         KIND_MODELS,
     ),
     Setting(
-        'scope_rollup', _('Scope roll-up'),
-        _('Events on a site, region, location, rack, cluster, device role, device type, platform or tenant also '
-          'concern its devices and virtual machines.'),
+        'scope_rollup', _('Include child objects'),
+        _('An event for a site, region, location, rack, cluster, device role, device type, platform or '
+          'tenant also applies to its devices and virtual machines.'),
         KIND_BOOL,
     ),
     Setting(
         'change_requests', _('Change requests on the calendar'),
-        _('Show scheduled change requests of netbox-change-approval, when it is installed.'),
+        _('Show the scheduled change requests of netbox-change-approval, if it is installed.'),
         KIND_BOOL,
     ),
     Setting(
         'auto_status', _('Automatic status'),
         _(
-            'Events move to "In progress" at their start and "Done" at their end; '
-            'a series is "In progress" while an occurrence runs.'
+            'The status changes to "In progress" when an event starts and to "Done" when it ends. The status '
+            'of a repeating event is "In progress" during each occurrence.'
         ),
         KIND_BOOL,
     ),
     Setting(
-        'live_refresh', _('Live refresh'),
-        _("How often an open event page checks for task and journal changes made by others, and shows them. "
-          'A check with nothing new costs one small query.'),
+        'live_refresh', _('Automatic refresh'),
+        _('How often an open event page checks for changes to tasks and the journal by other users. Each '
+          'check uses one small database query.'),
         KIND_CHOICE, choices=LIVE_REFRESH_CHOICES,
     ),
     Setting(
         'first_weekday', _('First day of the week'),
-        _('The first column of the month view and the first day in date pickers.'),
+        _('The first day in the month view and in date pickers.'),
         KIND_CHOICE, choices=WEEKDAY_CHOICES,
     ),
     Setting(
         'netbox_url', _('NetBox address'),
-        _("NetBox's address as users reach it, such as https://netbox.example.com, for full links in "
-          'notifications, e-mails and the iCal feed. Empty: links are paths only.'),
+        _('The address that users enter to open NetBox, for example https://netbox.example.com. It is used '
+          'for links in notifications, emails and the iCal feed. If this is blank, the links contain only '
+          'the path.'),
         KIND_TEXT,
     ),
     Setting(
         'outlook_sync', _('Outlook sync'),
-        _('Users can connect their Outlook calendar on the Calendar Feed page, and their events are pushed '
-          'to it. Needs an Entra app registration; see docs/calendar-sync.md.'),
+        _('Users can connect their Outlook calendar on the Calendar Feed page, and NetBox adds their events '
+          'to it. This requires an app registration in Microsoft Entra. See docs/calendar-sync.md.'),
         KIND_BOOL,
     ),
     Setting(
         'outlook_client_id', _('Outlook client ID'),
-        _('The Application (client) ID of the Entra app registration. Its client secret goes in '
-          "configuration.py as outlook_client_secret."),
+        _('The Application (client) ID of the Entra app registration. Enter the client secret in '
+          'configuration.py as outlook_client_secret.'),
         KIND_TEXT,
     ),
     Setting(
         'outlook_tenant', _('Outlook tenant'),
-        _("Who may connect: your tenant's ID or domain (your organization only), \"organizations\" (any work "
-          'or school account) or "common" (personal Microsoft accounts too). Empty: organizations.'),
+        _('Who can connect. Enter the ID or domain of your tenant to allow only your organization, '
+          '"organizations" to allow any work or school account, or "common" to also allow personal Microsoft '
+          'accounts. If this is blank, "organizations" is used.'),
         KIND_TEXT,
     ),
     Setting(
         'google_sync', _('Google Calendar sync'),
-        _('Users can connect their Google Calendar on the Calendar Feed page. Needs a Google Cloud OAuth '
-          'client; see docs/calendar-sync.md.'),
+        _('Users can connect their Google Calendar on the Calendar Feed page. This requires an OAuth client '
+          'in Google Cloud. See docs/calendar-sync.md.'),
         KIND_BOOL,
     ),
     Setting(
         'google_client_id', _('Google client ID'),
-        _('The client ID of the Google OAuth client. Its secret goes in configuration.py as '
+        _('The client ID of the Google OAuth client. Enter the client secret in configuration.py as '
           'google_client_secret.'),
         KIND_TEXT,
     ),
     Setting(
         'caldav_sync', _('CalDAV sync'),
-        _('Users can connect a CalDAV calendar (Nextcloud, Fastmail, iCloud and others) with an app password.'),
+        _('Users can connect a CalDAV calendar, such as Nextcloud, Fastmail or iCloud, with an app password.'),
         KIND_BOOL,
     ),
     Setting(
         'caldav_server', _('CalDAV server'),
-        _('The one server users connect to, such as https://dav.example.net/remote.php/dav. Empty: users '
-          'type the address of a server on one of the allowed hosts.'),
+        _('The server that all users connect to, for example https://dav.example.net/remote.php/dav. If this '
+          'is blank, users enter the address of a server on one of the allowed hosts.'),
         KIND_TEXT,
     ),
     Setting(
-        'caldav_allowed_hosts', _('CalDAV allowed hosts'),
-        _('Host names users may connect to when no server is set, separated by commas, such as '
-          'dav.example.net, .example.org (every host under example.org). Only https:// is allowed. Empty with '
-          'no server set: CalDAV cannot be used.'),
+        'caldav_allowed_hosts', _('Allowed CalDAV hosts'),
+        _('The hosts that users can connect to when no CalDAV server is set, separated by commas. For '
+          'example, dav.example.net, or .example.org for all hosts in example.org. Only https:// is allowed. '
+          'If this is blank and no server is set, CalDAV cannot be used.'),
         KIND_TEXT,
     ),
     Setting(
-        'sync_calendar_name', _('Synced calendar name'),
-        _('The name of the calendar NetBox creates in each connected account. Empty: NetBox.'),
+        'sync_calendar_name', _('Name of the synced calendar'),
+        _('The name of the calendar that NetBox creates in each connected account. If this is blank, the '
+          'name is "NetBox".'),
         KIND_TEXT,
     ),
     Setting(
         'message', _('Notification message'),
         # format_lazy() fills in the names after translation; doubled braces stay single.
-        format_lazy(_('The text webhooks get as {{{{ data.message }}}}, in Jinja2. Variables: {variables}. '
-                      'Empty: the default text.'), variables=VARIABLES),
+        format_lazy(_('The text that webhooks receive as {{{{ data.message }}}}, written as a Jinja2 '
+                      'template. Variables: {variables}. Leave blank to use the default text.'), variables=VARIABLES),
         KIND_TEMPLATE,
     ),
     Setting(
-        'email_subject', _('E-mail subject'),
-        _('The subject of direct e-mail, in Jinja2, on one line. Same variables as the notification message. '
-          'Empty: the default subject.'),
+        'email_subject', _('Email subject'),
+        _('The subject of direct emails, written as a one-line Jinja2 template. It uses the same variables '
+          'as the notification message. Leave blank to use the default subject.'),
         KIND_TEMPLATE, default=message_template.EMAIL_SUBJECT,
     ),
     Setting(
-        'email_body', _('E-mail body'),
-        _('The plain text body of direct e-mail, in Jinja2. Same variables as the notification message. '
-          'Empty: the default text.'),
+        'email_body', _('Email body'),
+        _('The plain text body of direct emails, written as a Jinja2 template. It uses the same variables as '
+          'the notification message. Leave blank to use the default text.'),
         KIND_TEMPLATE, default=message_template.EMAIL_BODY,
     ),
 )
@@ -276,14 +283,14 @@ TABS = (
     )),
     Tab('notifications', _('Notifications'), (
         'notifications', 'direct_email', 'message', 'email_subject', 'email_body',
-    ), _('Who is notified is set per event type and event role.')),
+    ), _('The recipients are set for each event type and event role.')),
     Tab('feed', _('iCal Feed'), ('ical_feeds',)),
     Tab('outlook', _('Outlook'), ('outlook_sync', 'outlook_client_id', 'outlook_tenant', 'sync_calendar_name'),
-        _('Calendar → Calendar Sync lists what is still missing and who is connected.')),
+        _('Calendar → Calendar Sync shows which settings are missing and who is connected.')),
     Tab('google', _('Google'), ('google_sync', 'google_client_id', 'sync_calendar_name'),
-        _('Calendar → Calendar Sync lists what is still missing and who is connected.')),
+        _('Calendar → Calendar Sync shows which settings are missing and who is connected.')),
     Tab('caldav', _('CalDAV'), ('caldav_sync', 'caldav_server', 'caldav_allowed_hosts', 'sync_calendar_name'),
-        _('Calendar → Calendar Sync lists who is connected.')),
+        _('Calendar → Calendar Sync shows who is connected.')),
 )
 
 TAB_BY_SLUG = {tab.slug: tab for tab in TABS}
@@ -337,7 +344,7 @@ def _problem(key, value):
             try:
                 message_template.check(value)
             except ValueError as error:
-                return f'has an error ({error}); the default text is used'
+                return f'has an error ({error}). The default text is used'
     elif setting.kind == KIND_BOOL and not isinstance(value, bool):
         return 'must be True or False'
     elif setting.kind == KIND_CHOICE and str(value) not in dict(setting.choices):
@@ -346,7 +353,7 @@ def _problem(key, value):
         if not _usable(key, value):
             return 'must be a list such as ["dcim.device"]'
         if unknown := unknown_models(value):
-            return f'names unknown object types: {", ".join(unknown)}'
+            return f"contains unknown object types: {', '.join(unknown)}"
     return None
 
 

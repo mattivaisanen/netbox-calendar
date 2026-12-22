@@ -29,15 +29,15 @@ back once a later one was started.
     {# Not an error: prep before and checks after are fine, but often a typo. #}
     <div class="card-body py-2 small text-warning border-bottom">
       <i class="mdi mdi-alert"></i>
-      {% blocktrans count count=tasks_outside %}{{ count }} task outside the event time{% plural %}{{ count }} tasks outside the event time{% endblocktrans %}
+      {% blocktrans count count=tasks_outside %}{{ count }} task is outside the time of the event{% plural %}{{ count }} tasks are outside the time of the event{% endblocktrans %}
     </div>
   {% endif %}
   {% if object.rrule and tasks %}
     <div class="card-body py-2 small text-secondary border-bottom">
       {% if object.all_day %}
-        {% blocktrans with when=task_occurrence.start|date:"SHORT_DATE_FORMAT" %}Occurrence: {{ when }} (progress is per occurrence){% endblocktrans %}
+        {% blocktrans with when=task_occurrence.start|date:"SHORT_DATE_FORMAT" %}Occurrence: {{ when }}. Each occurrence has its own progress.{% endblocktrans %}
       {% else %}
-        {% blocktrans with when=task_occurrence_text %}Occurrence: {{ when }} (progress is per occurrence){% endblocktrans %}
+        {% blocktrans with when=task_occurrence_text %}Occurrence: {{ when }}. Each occurrence has its own progress.{% endblocktrans %}
       {% endif %}
     </div>
   {% endif %}
@@ -61,11 +61,11 @@ back once a later one was started.
                         class="btn btn-sm nbcal-task-btn {% if row.started %}btn-warning{% else %}btn-outline-secondary{% endif %}"
                         title="{% if row.started %}{% trans 'Undo Start' %}{% else %}{% trans 'Start' %}{% endif %}"
                         {% if row.done or row.waiting %}disabled{% endif %}>
-                  <i class="mdi mdi-wrench"></i><span class="nbcal-btn-label">{% if row.started %}{% trans "Working" %}{% else %}{% trans "Start" %}{% endif %}</span>
+                  <i class="mdi mdi-wrench"></i><span class="nbcal-btn-label">{% if row.started %}{% trans "In progress" %}{% else %}{% trans "Start" %}{% endif %}</span>
                 </button>
                 <button type="submit" name="action" value="{% if row.done %}undo{% else %}done{% endif %}"
                         class="btn btn-sm nbcal-task-btn {% if row.done %}btn-success{% else %}btn-outline-secondary{% endif %}"
-                        title="{% if row.done %}{% trans 'Undo Done' %}{% else %}{% trans 'Mark as Done' %}{% endif %}"
+                        title="{% if row.done %}{% trans 'Mark as Not Done' %}{% else %}{% trans 'Mark as Done' %}{% endif %}"
                         {% if row.done and row.locked or not row.done and row.waiting %}disabled{% endif %}>
                   <i class="mdi mdi-check"></i><span class="nbcal-btn-label">{% trans "Done" %}</span>
                 </button>

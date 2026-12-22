@@ -54,9 +54,9 @@ class EventFilterSet(NetBoxModelFilterSet):
     group_id = django_filters.ModelMultipleChoiceFilter(
         field_name='people__group', queryset=Group.objects.all(), label=_('Person (group ID)'),
     )
-    mine = django_filters.BooleanFilter(method='filter_mine', label=_('Owned by or including me'))
+    mine = django_filters.BooleanFilter(method='filter_mine', label=_('My events (owner or participant)'))
     recurring = django_filters.BooleanFilter(method='filter_recurring', label=_('Repeating'))
-    past = django_filters.BooleanFilter(method='filter_past', label=_('Past (over, nothing left to come)'))
+    past = django_filters.BooleanFilter(method='filter_past', label=_('Past (ended, with no future occurrences)'))
     # A repeating event counts while its series may still run.
     after = django_filters.IsoDateTimeFilter(method='filter_after', label=_('Ends after'))
     before = django_filters.IsoDateTimeFilter(method='filter_before', label=_('Starts before'))
@@ -65,16 +65,16 @@ class EventFilterSet(NetBoxModelFilterSet):
     object_id = django_filters.NumberFilter(method='filter_object_id', label=_('Linked object ID'))
     # Where the event happens, counting what is around and inside (see lookup.where_q()).
     region_id = django_filters.ModelMultipleChoiceFilter(
-        queryset=Region.objects.all(), method='filter_where', label=_('At region (ID)'),
+        queryset=Region.objects.all(), method='filter_where', label=_('Region (ID)'),
     )
     site_group_id = django_filters.ModelMultipleChoiceFilter(
-        queryset=SiteGroup.objects.all(), method='filter_where', label=_('At site group (ID)'),
+        queryset=SiteGroup.objects.all(), method='filter_where', label=_('Site group (ID)'),
     )
     site_id = django_filters.ModelMultipleChoiceFilter(
-        queryset=Site.objects.all(), method='filter_where', label=_('At site (ID)'),
+        queryset=Site.objects.all(), method='filter_where', label=_('Site (ID)'),
     )
     location_id = django_filters.ModelMultipleChoiceFilter(
-        queryset=Location.objects.all(), method='filter_where', label=_('At location (ID)'),
+        queryset=Location.objects.all(), method='filter_where', label=_('Location (ID)'),
     )
 
     class Meta:
@@ -167,7 +167,7 @@ class ComplianceRuleFilterSet(NetBoxModelFilterSet):
         label=_('Event type (slug)'),
     )
     notify_group_id = django_filters.ModelMultipleChoiceFilter(
-        field_name='notify_group', queryset=Group.objects.all(), label=_('Notify group (ID)'),
+        field_name='notify_group', queryset=Group.objects.all(), label=_('Notified group (ID)'),
     )
 
     class Meta:

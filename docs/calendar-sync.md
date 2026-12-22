@@ -164,7 +164,7 @@ Turn on **CalDAV sync** on **Calendar → Settings** (`caldav_sync`). There
 is nothing to register.
 
 - **CalDAV server** (`caldav_server`) empty: each user types their
-  server's address, which must be on one of the **CalDAV allowed hosts**
+  server's address, which must be on one of the **Allowed CalDAV hosts**
   (`caldav_allowed_hosts`, such as `dav.example.net, .example.org`). Only
   `https://` is accepted, and redirects to other hosts are refused, so
   users can't point NetBox at an address of their choosing. With both
@@ -207,7 +207,7 @@ Python (`REQUESTS_CA_BUNDLE`).
 
 Under **Events**, choose what goes in:
 
-- **Events I own or am on** (the default): events you own, and events
+- **My events (owner or participant)** (the default): events you own, and events
   where you, or a group you belong to, have a role.
 - **All events I can see**: every event you may view in NetBox.
 
@@ -268,7 +268,7 @@ time when daylight saving time starts or ends.
 - whether the sync is turned on, which settings are missing, and the
   redirect URI to register;
 - every connected user, with their account, status, last sync, the number
-  of events synced, the last problem, and **Re-sync** and **Disconnect**
+  of events synced, the last problem, and **Sync Again** and **Disconnect**
   buttons.
 
 ## Problems
@@ -294,7 +294,7 @@ Google and CalDAV:
 | *redirect_uri_mismatch* | Add the Google redirect URI from **Calendar → Calendar Sync** to the OAuth client. |
 | *access_denied* or *org_internal* | The account is outside the Workspace of an *Internal* app, or not a test user of an app in testing. |
 | *Sign-in expired* (Google) | The user removed NetBox under their Google account's third-party access, or an app in testing mode passed 7 days. Connect again. |
-| *The server refused the user name or password* | Wrong user name or app password, or an expired app password. Connect again with a new one. |
+| *The server did not accept the username or password* | Wrong user name or app password, or an expired app password. Connect again with a new one. |
 | *No calendars found* | The address isn't the server's CalDAV address. Give the address of one calendar instead. |
 | *The server would not create a calendar* | Make a calendar yourself on the server and connect with its address. |
 
@@ -330,9 +330,9 @@ addresses in `configuration.py`. For example, for US Government L4:
 
 - **iCal feed** (Calendar → Calendar Feed): works with any calendar app
   that can reach NetBox. See [usage.md](usage.md#in-outlook-and-other-calendars).
-- **E-mail invites**: with direct e-mail on, notices arrive as calendar
+- **Email invites**: with direct email on, notices arrive as calendar
   invites. Any mail client can add them to any calendar, with no app
-  registration. See [notifications.md](notifications.md#direct-e-mail).
+  registration. See [notifications.md](notifications.md#direct-email).
 - **Teams or Slack channels**: an Event Rule on the calendar's notices
   with a webhook posts to a channel. See
   [notifications.md](notifications.md#event-rules-and-webhooks).

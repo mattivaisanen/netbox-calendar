@@ -12,8 +12,8 @@ class NetBoxCalendarConfig(PluginConfig):
     name = 'netbox_calendar'
     verbose_name = 'Calendar'
     description = (
-        'Schedule upgrades, downtime, maintenance and other events on NetBox objects, '
-        'with calendar views, reminders, an iCal feed and Outlook, Google and CalDAV sync.'
+        'Schedule upgrades, downtime, maintenance and other events for NetBox objects. Includes calendar '
+        'views, reminders, an iCal feed, and sync with Outlook, Google and CalDAV calendars.'
     )
     version = '0.2.0'
     author = 'Matti'

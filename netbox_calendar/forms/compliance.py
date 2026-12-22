@@ -30,10 +30,10 @@ class ComplianceRuleForm(TargetFieldsMixin, NetBoxModelForm):
 
     event_types = DynamicModelMultipleChoiceField(
         queryset=EventType.objects.all(), label=_('Event types'),
-        help_text=_('An event of any of these types counts, such as Upgrade.'),
+        help_text=_('An event of any of these types meets the rule, for example Upgrade.'),
     )
-    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Notify group'))
-    notify_users = UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Notify users'))
+    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Group to notify'))
+    notify_users = UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Users to notify'))
     # Marks that the objects section was sent; its rows' pickers are added in __init__().
     objects_shown = forms.CharField(required=False, initial='1', widget=forms.HiddenInput)
     comments = CommentField()
@@ -53,7 +53,7 @@ class ComplianceRuleForm(TargetFieldsMixin, NetBoxModelForm):
             'notify_users', 'comments', 'tags',
         )
         help_texts = {
-            'every': _('With the unit: 1 year, 6 months, 90 days.'),
+            'every': _('Enter a number and a unit, for example 1 year, 6 months or 90 days.'),
         }
 
     def __init__(self, *args, **kwargs):
@@ -69,7 +69,7 @@ class ComplianceRuleForm(TargetFieldsMixin, NetBoxModelForm):
     def clean_every(self):
         every = self.cleaned_data['every']
         if not every:
-            raise ValidationError(_('At least 1.'))
+            raise ValidationError(_('The value must be at least 1.'))
         return every
 
     def clean(self):
@@ -98,10 +98,10 @@ class ComplianceRuleFilterForm(NetBoxModelFilterSetForm):
 class ComplianceRuleBulkEditForm(NetBoxModelBulkEditForm):
     model = ComplianceRule
     enabled = forms.NullBooleanField(required=False, label=_('Enabled'))
-    every = forms.IntegerField(required=False, min_value=1, label=_('Every'))
+    every = forms.IntegerField(required=False, min_value=1, label=_('Interval'))
     unit = forms.ChoiceField(choices=add_blank_choice(IntervalUnitChoices), required=False, label=_('Unit'))
-    warn_days = forms.IntegerField(required=False, min_value=0, label=_('Warn days'))
-    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Notify group'))
+    warn_days = forms.IntegerField(required=False, min_value=0, label=_('Warning period (days)'))
+    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Group to notify'))
     description = forms.CharField(required=False, max_length=200, label=_('Description'))
 
     fieldsets = (FieldSet('enabled', 'every', 'unit', 'warn_days', 'notify_group', 'description'),)

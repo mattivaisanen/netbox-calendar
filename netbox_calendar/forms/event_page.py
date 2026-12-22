@@ -67,8 +67,9 @@ class LinkObjectsForm(LinkFieldsMixin, forms.Form):
     link_objects = DynamicModelMultipleChoiceField(queryset=ContentType.objects.none(), label=_('Objects'))
     exclude = forms.BooleanField(
         required=False, label=_('Exclude'),
-        help_text=_('Leave these out of the event, with the devices and VMs they cover. For devices, VMs and '
-                    'what groups them (sites, roles, ...).'),
+        help_text=_('These objects are not part of the event, and neither are the devices and virtual '
+                    'machines they contain. You can exclude devices, virtual machines, and objects that '
+                    'group them, such as sites and roles.'),
     )
 
     def __init__(self, *args, **kwargs):
@@ -80,7 +81,7 @@ class LinkObjectsForm(LinkFieldsMixin, forms.Form):
         super().clean()
         content_type = self.cleaned_data.get('link_type')
         if self.cleaned_data.get('exclude') and content_type and type_label(content_type) not in EXCLUDABLE:
-            self.add_error('exclude', _('Objects of this kind cannot be excluded.'))
+            self.add_error('exclude', _('Objects of this type cannot be excluded.'))
         return self.cleaned_data
 
 
@@ -93,11 +94,11 @@ class AddPeopleForm(forms.Form):
     users = UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Users'))
     groups = DynamicModelMultipleChoiceField(
         queryset=Group.objects.all(), required=False, label=_('Groups'),
-        help_text=_('Everyone in the group is on the event.'),
+        help_text=_('All members of the group take part in the event.'),
     )
     contacts = DynamicModelMultipleChoiceField(
         queryset=Contact.objects.all(), required=False, label=_('Contacts'),
-        help_text=_('People without a NetBox account; notified by e-mail.'),
+        help_text=_('People without a NetBox account. They are notified by email.'),
     )
 
     fieldsets = (FieldSet('role', 'users', 'groups', 'contacts'),)
@@ -113,7 +114,7 @@ class AddPeopleForm(forms.Form):
     def clean(self):
         super().clean()
         if not any(self.cleaned_data.get(name) for name in ('users', 'groups', 'contacts')):
-            raise ValidationError(_('Pick at least one user, group or contact.'))
+            raise ValidationError(_('Select at least one user, group or contact.'))
         return self.cleaned_data
 
     def save(self, event):
@@ -154,7 +155,7 @@ class OccurrenceForm(forms.Form):
     end = forms.DateTimeField(label=_('New end'), required=False, widget=CalendarDateTimePicker())
     reason = forms.CharField(
         label=_('Reason'), max_length=200,
-        help_text=_('Why. Shown on the event, in its journal and in the notice people get.'),
+        help_text=_('The reason is shown on the event, in its journal and in the notifications.'),
     )
 
     def __init__(self, event, original_start, *args, **kwargs):
@@ -168,7 +169,7 @@ class OccurrenceForm(forms.Form):
 
         choices = [(self.SKIP, _('Skip this occurrence')), (self.MOVE, _('Move this occurrence'))]
         if self.change is not None:
-            choices.append((self.RESTORE, _('Bring back to the original time')))
+            choices.append((self.RESTORE, _('Restore the original time')))
         self.fields['action'].choices = choices
         if event.all_day:
             self.fields['start'] = forms.DateField(
@@ -209,7 +210,7 @@ class OccurrenceForm(forms.Form):
         if data.get('action') == self.MOVE:
             for name in ('start', 'end'):
                 if not data.get(name):
-                    self.add_error(name, _('Required to move the occurrence.'))
+                    self.add_error(name, _('Required when you move the occurrence.'))
         if self.errors or data.get('action') == self.RESTORE:
             return data
         change = self.change or OccurrenceChange(event=self.event, original_start=self.original_start)
@@ -249,11 +250,11 @@ class ResolveForm(forms.Form):
     """
     resolved = forms.DateTimeField(
         label=_('Resolved'), widget=CalendarDateTimePicker(),
-        help_text=_('When it was fixed. Becomes the end of the event.'),
+        help_text=_('The time when the problem was resolved. This becomes the end of the event.'),
     )
     note = forms.CharField(
         label=_('Note'), required=False, widget=forms.Textarea(attrs={'rows': 3}),
-        help_text=_("Resolution (optional). Added to the event's journal."),
+        help_text=_('How the problem was resolved (optional). The text is added to the journal of the event.'),
     )
 
     #: A resolve time a few minutes ahead (a slow clock, a slow form) is still taken as now.
@@ -281,9 +282,9 @@ class ResolveForm(forms.Form):
             # Any time within the last day; the model rounds to the midnight after it.
             return timezone.make_aware(datetime.combine(value, time(12)), timezone.get_current_timezone())
         if value <= event.start:
-            raise ValidationError(_('Must be after the start.'))
+            raise ValidationError(_('The time must be after the start.'))
         if value > timezone.now() + self.SLACK:
-            raise ValidationError(_('Cannot be in the future.'))
+            raise ValidationError(_('The time cannot be in the future.'))
         return value
 
     def save(self, user):
@@ -330,7 +331,7 @@ class EventJournalForm(JournalEntryForm):
     add the entry without telling anyone (signals.journal_saved()).
     """
     quiet = forms.BooleanField(
-        label=_("Don't send notification"),
+        label=_('Do not send notifications'),
         required=False,
-        help_text=_('Add the entry without a notice to the bell, Event Rules or e-mail.'),
+        help_text=_('Add the entry without sending NetBox notifications, event rule actions or emails.'),
     )

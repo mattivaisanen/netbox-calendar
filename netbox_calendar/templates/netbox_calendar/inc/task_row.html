@@ -9,7 +9,7 @@ A row made for an affected object keeps it in a hidden field and links to it.
 <div class="nbcal-form-target-row nbcal-form-task-row">
   {# A slim grip along the row's left edge: drag it to move the row; with the keyboard, Alt+Up / Alt+Down. #}
   <span class="nbcal-form-task-handle" data-nbcal-drag-handle tabindex="0"
-        title="{% trans 'Drag to reorder (Alt+Up / Alt+Down)' %}" aria-label="{% trans 'Reorder' %}">
+        title="{% trans 'Drag to change the order (Alt+Up / Alt+Down)' %}" aria-label="{% trans 'Change order' %}">
   </span>
   {# The row's number, shown for an ordered list (a CSS counter, so it follows moves). #}
   <div class="nbcal-form-task-move"><span class="nbcal-form-task-num text-secondary"></span></div>
@@ -31,7 +31,7 @@ A row made for an affected object keeps it in a hidden field and links to it.
   <div class="nbcal-form-task-at">
     {{ row.at }}
     {% for error in row.at.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
-    {% if row.outside %}<div class="form-text text-warning"><i class="mdi mdi-alert"></i> {% trans "Outside the event's time" %}</div>{% endif %}
+    {% if row.outside %}<div class="form-text text-warning"><i class="mdi mdi-alert"></i> {% trans "Outside the time of the event" %}</div>{% endif %}
   </div>
   <div class="nbcal-form-task-assignee">
     {% if row.assignee %}

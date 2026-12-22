@@ -178,7 +178,7 @@ def _set_status(event, status, request, queue):
     event.status = status
     # Tells signals.py the status changed on its own: no "Event changed" notice.
     event._calendar_auto_status = True
-    event._changelog_message = _('Status set automatically')
+    event._changelog_message = _('The status was set automatically')
     event.save()
     # Without a signed-in user NetBox writes no change log itself: write it here, under SYSTEM_NAME.
     change = event.to_objectchange(ObjectChangeActionChoices.ACTION_UPDATE)
@@ -280,11 +280,11 @@ def send_notices(now=None):
 @system_job(interval=5)
 class CalendarNoticesJob(JobRunner):
     class Meta:
-        name = 'Calendar reminders and notices'
+        name = 'Calendar reminders and notifications'
 
     def run(self, *args, **kwargs):
         count = send_notices()
-        self.logger.info(f'Sent {count} calendar notice(s).')
+        self.logger.info(f'Sent calendar notifications: {count}.')
 
 
 @system_job(interval=60)
@@ -298,7 +298,7 @@ class CalendarSyncJob(JobRunner):
         if not any_enabled():
             return
         count = engine.sync_all()
-        self.logger.info(f'Synced {count} calendar connection(s).')
+        self.logger.info(f'Synced calendar connections: {count}.')
 
 
 @system_job(interval=60)
@@ -310,7 +310,7 @@ class ComplianceJob(JobRunner):
         from .compliance import run_checks
 
         count = run_checks()
-        self.logger.info(f'{count} object(s) newly out of compliance or due soon.')
+        self.logger.info(f'Objects that became non-compliant or are due soon: {count}.')
 
 
 #: The registered system jobs, for watchdog.py.

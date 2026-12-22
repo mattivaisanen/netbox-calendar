@@ -11,7 +11,7 @@
 <div class="row">
   <div class="col-12 col-lg-8">
     {% if not enabled %}
-      <div class="alert alert-warning">{% trans "Calendar feeds are turned off on this NetBox." %}</div>
+      <div class="alert alert-warning">{% trans "Calendar feeds are disabled in this NetBox." %}</div>
     {% endif %}
     {% for card in sync_providers %}
       {% with provider=card.provider connection=card.connection %}
@@ -19,10 +19,10 @@
         <h2 class="card-header"><i class="mdi mdi-{{ provider.icon }}"></i> {{ provider.title }}</h2>
         <div class="card-body">
           {% if not card.ready %}
-            <p class="text-secondary mb-0">{% blocktrans with name=provider.label %}{{ name }} sync is turned on but not set up yet. Ask an admin to finish it on Calendar → Calendar Sync.{% endblocktrans %}</p>
+            <p class="text-secondary mb-0">{% blocktrans with name=provider.label %}{{ name }} sync is enabled, but the setup is not complete. Ask your administrator to complete it in Calendar → Calendar Sync.{% endblocktrans %}</p>
           {% elif not connection %}
             {% if provider.uses_oauth %}
-              <p>{% blocktrans with name=provider.label %}Connect your {{ name }} account and NetBox puts your events in a calendar of their own there, and keeps them up to date. You sign in with your own account; NetBox only touches that calendar.{% endblocktrans %}</p>
+              <p>{% blocktrans with name=provider.label %}Connect your {{ name }} account to see your NetBox events there. NetBox creates a separate calendar in your account and keeps it up to date. You sign in with your own account, and NetBox changes only this calendar.{% endblocktrans %}</p>
               <a href="{% url 'plugins:netbox_calendar:sync_connect' provider.name %}" class="btn btn-primary">
                 <i class="mdi mdi-link-variant"></i> {% blocktrans with name=provider.title %}Connect {{ name }}{% endblocktrans %}
               </a>
@@ -59,13 +59,13 @@
               </tr>
               {% if connection.last_error %}
                 <tr>
-                  <th scope="row">{% trans "Problem" %}</th>
+                  <th scope="row">{% trans "Error" %}</th>
                   <td class="text-danger small" style="white-space: pre-line">{{ connection.last_error }}</td>
                 </tr>
               {% endif %}
             </table>
             {% if connection.status == 'expired' %}
-              <div class="alert alert-warning">{% trans "NetBox can no longer sign in to this calendar. Connect again to carry on; nothing is lost." %}</div>
+              <div class="alert alert-warning">{% trans "NetBox can no longer sign in to this calendar. Connect again to continue. No events are lost." %}</div>
               {% if provider.uses_oauth %}
                 <a href="{% url 'plugins:netbox_calendar:sync_connect' provider.name %}" class="btn btn-primary mb-3">
                   <i class="mdi mdi-link-variant"></i> {% trans "Connect Again" %}
@@ -96,13 +96,13 @@
                 <div class="form-check mb-0">
                   {# Enter would send the form without asking. #}
                   <input class="form-check-input" type="checkbox" name="remove_calendar" id="sync-remove-{{ connection.pk }}" checked onkeydown="return event.key !== 'Enter'">
-                  <label class="form-check-label" for="sync-remove-{{ connection.pk }}">{% if connection.own_calendar %}{% blocktrans with name=provider.label %}Also delete the NetBox calendar from {{ name }}{% endblocktrans %}{% else %}{% trans "Also delete NetBox's events from the calendar" %}{% endif %}</label>
+                  <label class="form-check-label" for="sync-remove-{{ connection.pk }}">{% if connection.own_calendar %}{% blocktrans with name=provider.label %}Also delete the NetBox calendar from {{ name }}{% endblocktrans %}{% else %}{% trans "Also delete the NetBox events from the calendar" %}{% endif %}</label>
                 </div>
               </form>
               {% with pk=connection.pk|stringformat:'s' %}{% with modal_id='nbcal-disconnect-modal-'|add:pk form_id='nbcal-disconnect-'|add:pk %}{% trans "NetBox stops updating this calendar." as question %}{% trans "Disconnect" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id=modal_id form_id=form_id name='action' value='disconnect' %}{% endwith %}{% endwith %}
             </div>
           {% endif %}
-          <p class="small text-secondary mt-3 mb-0">{% trans "Changes reach the calendar within a minute or two, and everything is checked again every hour. Edits made there are not sent back to NetBox." %}</p>
+          <p class="small text-secondary mt-3 mb-0">{% trans "Changes appear in the calendar within a few minutes. NetBox also checks all events every hour. Changes that you make in the calendar are not saved in NetBox." %}</p>
         </div>
       </div>
       {% endwith %}
@@ -118,49 +118,45 @@
           </button>
         </div>
         <p class="text-secondary small">
-          {% trans "This address works without a NetBox login, so keep it to yourself. It shows the events you may view. Reset it if it gets out." %}
-          {% if not base_url %}{% trans "Calendars outside your network may not reach it; ask an admin to set the NetBox address in the plugin settings." %}{% endif %}
+          {% trans "Anyone who has this address can see the events that you can view, without signing in to NetBox. Do not share it. If another person gets the address, reset it." %}
+          {% if not base_url %}{% trans "Calendars outside your network may not be able to open this address. Ask your administrator to set the NetBox address in the plugin settings." %}{% endif %}
         </p>
         <form method="post" id="nbcal-reset">
           {% csrf_token %}
           <button type="button" data-bs-toggle="modal" data-bs-target="#nbcal-reset-modal" class="btn btn-outline-danger"><i class="mdi mdi-refresh"></i> {% trans "Reset Address" %}</button>
         </form>
-        {% trans "The current address stops working. Calendars that use it need the new one." as question %}{% trans "Reset Address" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id='nbcal-reset-modal' form_id='nbcal-reset' %}
+        {% trans "The current address stops working. You must enter the new address in every calendar that uses the feed." as question %}{% trans "Reset Address" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id='nbcal-reset-modal' form_id='nbcal-reset' %}
       </div>
     </div>
 
     <div class="card">
-      <h2 class="card-header">{% trans "Only Some Events" %}</h2>
+      <h2 class="card-header">{% trans "Filter the Feed" %}</h2>
       <div class="card-body">
-        <p>{% trans "Add filters to the address, the same as on the event list:" %}</p>
+        <p>{% trans "You can add filters to the address. They are the same as in the event list:" %}</p>
         <table class="table table-sm">
-          <tr><td class="font-monospace">?mine=true</td><td>{% trans "Events you own or are on" %}</td></tr>
+          <tr><td class="font-monospace">?mine=true</td><td>{% trans "Events where you are the owner or a participant" %}</td></tr>
           {% for event_type in event_types %}
             <tr><td class="font-monospace">?event_type={{ event_type.slug }}</td><td>{{ event_type.name }}</td></tr>
           {% endfor %}
           <tr><td class="font-monospace">?impact=outage</td><td>{% trans "Only outages" %}</td></tr>
           <tr><td class="font-monospace">?tag=&lt;slug&gt;</td><td>{% trans "Events with a tag" %}</td></tr>
         </table>
-        <p class="small text-secondary">{% trans "Combine them with &, such as ?mine=true&impact=outage." %}</p>
+        <p class="small text-secondary">{% trans "Use & between filters, for example ?mine=true&impact=outage." %}</p>
       </div>
     </div>
 
     <div class="card">
-      <h2 class="card-header">{% trans "Adding It" %}</h2>
+      <h2 class="card-header">{% trans "Add the Feed to Your Calendar" %}</h2>
       <div class="card-body">
         <ul class="mb-0">
-          <li><strong>Outlook:</strong> {% trans "Add calendar → Subscribe from web, paste the address." %}</li>
+          <li><strong>Outlook:</strong> {% trans "Add calendar → Subscribe from web, then paste the address." %}</li>
           <li><strong>Google Calendar:</strong> {% trans "Other calendars → From URL." %}</li>
           <li><strong>{% trans "iPhone" %}:</strong> {% trans "Settings → Calendar → Accounts → Add Subscribed Calendar." %}</li>
         </ul>
-        <p class="small text-secondary mt-2 mb-0">{% trans "Calendars refresh a subscribed feed on their own schedule, often every few hours." %}</p>
+        <p class="small text-secondary mt-2 mb-0">{% trans "Each calendar decides how often it updates a subscribed feed. This is often every few hours." %}</p>
         <div class="alert alert-info small mt-3 mb-0">
           {% blocktrans trimmed %}
-            Outlook on the web, the new Outlook and Google Calendar download the feed from their own
-            servers on the internet, not from your computer. If NetBox is only reachable inside your
-            network, or uses a certificate from an internal CA, they fail with a message such as
-            "We can't add the calendar". Classic Outlook for Windows and Apple Calendar download it
-            from your computer, so an internal address works there.
+            Outlook on the web, the new Outlook and Google Calendar download the feed from servers on the internet, not from your computer. They cannot open the feed if NetBox is available only in your network, or if it uses a certificate from an internal CA. You then see a message such as "We can't add the calendar". Classic Outlook for Windows and Apple Calendar download the feed from your computer, so they can use an internal address.
           {% endblocktrans %}
         </div>
       </div>

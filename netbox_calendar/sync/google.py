@@ -181,7 +181,7 @@ class GoogleProvider(Provider):
             return token
         refresh = tokens.decrypt(connection.refresh_token)
         if not refresh:
-            raise AuthExpired('No stored sign-in. Connect again.')
+            raise AuthExpired('The saved sign-in is missing. Connect again.')
         self._store_tokens(connection, self._token_request({'grant_type': 'refresh_token', 'refresh_token': refresh}))
         connection.save(update_fields=('access_token', 'access_expires', 'refresh_token'))
         return tokens.decrypt(connection.access_token)
@@ -202,7 +202,7 @@ class GoogleProvider(Provider):
         if status in (404, 410):
             raise NotFound(f'{method} {path}: {text}')
         if status == 401:
-            raise AuthExpired('Google refused the sign-in. Connect again.')
+            raise AuthExpired('Google did not accept the sign-in. Connect again.')
         raise SyncError(text)
 
     # Signing in
@@ -231,10 +231,11 @@ class GoogleProvider(Provider):
             'code_verifier': verifier,
         })
         if not body.get('refresh_token'):
-            raise SyncError('Google gave no refresh token. Remove NetBox under your Google account\'s '
-                            'third-party access and connect again.')
+            raise SyncError('Google did not return a refresh token. Open the third-party access settings of '
+                            'your Google account, remove NetBox, and connect again.')
         if 'calendar.app.created' not in body.get('scope', 'calendar.app.created'):
-            raise SyncError('The calendar permission was not granted. Connect again and allow it.')
+            raise SyncError('NetBox did not receive permission to use the calendar. Connect again and allow '
+                            'access.')
         self._store_tokens(connection, body)
         connection.account = (id_token_claims(body.get('id_token', '')).get('email') or '')[:255]
 

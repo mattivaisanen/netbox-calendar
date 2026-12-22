@@ -276,7 +276,7 @@ class EventBulkImportView(generic.BulkImportView):
         # A row with an id changes that event: only allowed on events the user may edit, as in the form.
         instance = object_form.instance
         if instance.pk and not editable(Event.objects.filter(pk=instance.pk), request.user).exists():
-            raise AbortRequest(_('You may not change event {id}.').format(id=instance.pk))
+            raise AbortRequest(_('You do not have permission to change event {id}.').format(id=instance.pk))
         return super().save_object(object_form, request)
 
 
