@@ -1,11 +1,14 @@
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from utilities.urls import get_model_urls
 
 from . import views
 
 urlpatterns = [
-    path('', views.MonthView.as_view(), name='month'),
+    # The menu lights up every item whose address starts the page's address, so the month view has its own.
+    path('', RedirectView.as_view(pattern_name='plugins:netbox_calendar:month', query_string=True)),
+    path('month/', views.MonthView.as_view(), name='month'),
     path('timeline/', views.TimelineView.as_view(), name='timeline'),
     path('feed/', views.MyFeedView.as_view(), name='my_feed'),
     path('feed/<str:token>.ics', views.FeedView.as_view(), name='feed'),

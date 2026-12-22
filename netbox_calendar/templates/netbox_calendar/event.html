@@ -117,7 +117,7 @@
           <th scope="row">{% trans "Type" %}</th>
           <td>{% badge object.event_type hex_color=object.event_type.color url=object.event_type.get_absolute_url %}</td>
         </tr>
-        <tr><th scope="row">{% trans "Status" %}</th><td>{% badge object.get_status_display bg_color=object.get_status_color %}</td></tr>
+        <tr><th scope="row">{% trans "Status" %}</th><td>{% badge object.status_text bg_color=object.get_status_color %}</td></tr>
         <tr><th scope="row">{% trans "Impact" %}</th><td>{% badge object.get_impact_display bg_color=object.get_impact_color %}</td></tr>
         <tr><th scope="row">{% trans "Owner" %}</th><td>{{ object.owner_name|placeholder }}</td></tr>
         <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
@@ -131,7 +131,7 @@
           <tr>
             <th scope="row">{% trans "Occurrence" %}</th>
             <td>
-              {% if shown_state == 'running' %}<span class="badge text-bg-orange">{% trans "Running now" %}</span>
+              {% if shown_state == 'running' %}<span class="badge text-bg-blue">{% trans "Running now" %}</span>
               {% elif shown_state == 'next' %}<span class="badge text-bg-blue">{% trans "Next" %}</span>
               {% else %}<span class="text-secondary">{% trans "Last occurrence (series ended)" %}</span>{% endif %}
             </td>
@@ -146,7 +146,7 @@
           <tr>
             <th scope="row">{% trans "End" %}</th>
             <td>
-              <span class="badge text-bg-red"><i class="mdi mdi-progress-clock"></i> {% trans "Ongoing" %}</span>
+              <span class="badge text-bg-blue"><i class="mdi mdi-progress-clock"></i> {% trans "Ongoing" %}</span>
               <span class="text-secondary">{% blocktrans with days=object.ongoing_days %}day {{ days }}{% endblocktrans %}</span>
               {% if can_end_now %}{% include 'netbox_calendar/inc/end_now_button.html' %}{% endif %}
             </td>
@@ -277,7 +277,7 @@
                     <span class="badge text-bg-secondary">{% trans "skipped" %}</span>
                   {% else %}
                     <span class="badge text-bg-warning">{% trans "moved" %}</span>
-                    {% if object.all_day %}{{ change.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ change.start|date:"SHORT_DATETIME_FORMAT" }} - {{ change.end|time:"TIME_FORMAT" }}{% endif %}
+                    {% if object.all_day %}{{ change.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ change.start|date:"SHORT_DATE_FORMAT" }} {{ change.start|isotime:"minutes" }} - {{ change.end|isotime:"minutes" }}{% endif %}
                   {% endif %}
                   <div class="small nbcal-wrap">{{ change.reason }}</div>
                   {% if not active %}<div class="small">{% trans "Not in the series (time or recurrence changed)" %}</div>{% endif %}

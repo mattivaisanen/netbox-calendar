@@ -16,8 +16,8 @@ Everything is under **Calendar** in the NetBox menu.
 - **Events** (Calendar → Events): the standard NetBox list, with filters,
   export, bulk edit, bulk import and bulk delete. It lists upcoming and
   running events; past ones (a series once its last time is over) sit
-  grayed out in their own **Past events** section below, newest first.
-  **Open as list** there, or the **Past** filter, gives the full list of
+  grayed out in their own **Past Events** section below, newest first.
+  **Open as List** there, or the **Past** filter, gives the full list of
   past events with bulk actions. Exports include past events.
 - **Upcoming Events** dashboard widget: the next events, set per widget to
   a number of days ahead, a maximum count, some event types or only your
@@ -34,7 +34,7 @@ object's Events card, or **Schedule Event** above an object list.
 | Field | Notes |
 |---|---|
 | Title, Type | The type sets the color, default length, reminders and who is notified. |
-| Status | *Planned*, *Confirmed*, *In progress*, *Done* or *Cancelled*. |
+| Status | *Planned*, *Confirmed*, *In progress*, *Done* or *Canceled*. |
 | Impact | *None*, *Degraded* or *Outage*. Shown on the calendar; outage and degraded events show as busy in calendar apps. |
 | Start | When the event begins. |
 | All day | Whole days in NetBox's time zone. Ticking it switches the start to a date and hides End by; **Last day** (empty: the start day only) makes it run over several days. |
@@ -305,7 +305,7 @@ first, then everyone else. **Add** gives another row, the grip on the
 left edge drags a row to a new place (or Alt+Up / Alt+Down on it), and the bin
 removes it. Tasks are listed in the order of the rows.
 
-**Add for each affected object** adds a row per device, VM and other
+**Add for Each Affected Object** adds a row per device, VM and other
 object the Scope rows cover, and per name under *Not in NetBox*, as
 the form stands. Each row is titled after its object and linked to it
 (the link icon in front of the title). Objects that already have a row
@@ -399,7 +399,7 @@ An ongoing event:
   or *Confirmed*;
 - cannot repeat, and sends no *Ended* notice.
 
-When the issue is fixed, press **Resolve now** by the end time to resolve
+When the issue is fixed, press **Resolve Now** by the end time to resolve
 it at this moment, after a confirmation with room for a note. To give an
 earlier time, press **Resolve** at the top of the event page. It asks when
 it was fixed (default: now; the last day for an all-day event) and for an
@@ -465,14 +465,14 @@ runs, goes back to its earlier status (*Planned* or *Confirmed*) between
 occurrences, and is *Done* after its last one. These automatic changes
 send no *Event changed* notice: the start and end notices cover them.
 
-A running single event has an **End now** button by its end time, for
+A running single event has an **End Now** button by its end time, for
 when it finishes earlier than planned. It asks first, showing the
 planned end, the new end, how much earlier that is and who will be
 notified, with an optional note for the journal. It then ends the event
 at that moment (today, for an all-day event) and sets it *Done*. People on the event are told of the
 new end, like any change of time. To end one occurrence of a series
 early, move it instead. An ongoing event, whose end was not known, has
-**Resolve now** there instead (see [Ongoing events](#ongoing-events)).
+**Resolve Now** there instead (see [Ongoing events](#ongoing-events)).
 
 Cancel an event, rather than deleting it, so people are told; deleting
 notifies nobody.

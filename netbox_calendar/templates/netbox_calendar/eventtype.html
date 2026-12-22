@@ -30,7 +30,7 @@
       <table class="table table-hover attr-table">
         <tr>
           <th scope="row">{% trans "Notify on" %}</th>
-          <td>{% for value in object.notify_on %}<span class="badge text-bg-secondary">{{ value|title }}</span> {% empty %}<span class="text-secondary">{% trans "Nothing" %}</span>{% endfor %}</td>
+          <td>{% for value in object.notify_labels %}<span class="badge text-bg-secondary">{{ value }}</span> {% empty %}<span class="text-secondary">{% trans "Nothing" %}</span>{% endfor %}</td>
         </tr>
         <tr><th scope="row">{% trans "Reminders" %}</th><td>{{ reminders_text|default:_("none") }}</td></tr>
         <tr><th scope="row">{% trans "Owner" %}</th><td>{% checkmark object.notify_owner %}</td></tr>

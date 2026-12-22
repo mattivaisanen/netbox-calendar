@@ -53,7 +53,7 @@ own (generic/object_list.html), plus the card headers and the past card.
             {% if split_past %}
               <h2 class="card-header d-flex align-items-center">
                 <span class="flex-grow-1">
-                  {% trans "Upcoming and running" %}
+                  {% trans "Upcoming and Running" %}
                   <span class="badge text-bg-primary ms-1 total-object-count">{{ table.page.paginator.count|default:"0" }}</span>
                 </span>
               </h2>
@@ -82,11 +82,11 @@ own (generic/object_list.html), plus the card headers and the past card.
         <div class="card mb-3 opacity-75" id="nbcal-past-events">
           <h2 class="card-header d-flex align-items-center">
             <span class="flex-grow-1">
-              {% trans "Past events" %}
+              {% trans "Past Events" %}
               <span class="badge text-bg-secondary ms-1">{{ past_count }}</span>
             </span>
             <a href="?{{ past_list_query }}" class="btn btn-sm btn-ghost-secondary">
-              <i class="mdi mdi-format-list-bulleted"></i> {% trans "Open as list" %}
+              <i class="mdi mdi-format-list-bulleted"></i> {% trans "Open as List" %}
             </a>
           </h2>
           <div class="htmx-container table-responsive"

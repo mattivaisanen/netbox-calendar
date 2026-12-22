@@ -53,10 +53,17 @@ class EventRoleTable(NetBoxTable):
         default_columns = ('pk', 'name', 'can_edit', 'notify', 'weight', 'description')
 
 
+class StatusColumn(columns.ChoiceFieldColumn):
+    """An event's status as pages show it; exports keep the stored label."""
+
+    def render(self, record, bound_column, value):
+        return super().render(record, bound_column, record.status_text())
+
+
 class EventTable(NetBoxTable):
     title = tables.Column(linkify=True)
     event_type = columns.ColoredLabelColumn(verbose_name=_('Type'))
-    status = columns.ChoiceFieldColumn()
+    status = StatusColumn()
     impact = columns.ChoiceFieldColumn()
     all_day = columns.BooleanColumn()
     event_owner = tables.Column()
@@ -166,7 +173,7 @@ class EventTable(NetBoxTable):
 
     def render_end(self, value, record):
         if record.ongoing:
-            return format_html('<span class="badge text-bg-red">{}</span>', _('Ongoing'))
+            return format_html('<span class="badge text-bg-blue">{}</span>', _('Ongoing'))
         return self._moment(record, start=False)
 
     # Exports get the same times as plain text, without the icon.

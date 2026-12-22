@@ -21,7 +21,7 @@ buttons show one status only.
           <th scope="row">{% trans "Required" %}</th>
           <td>
             {% for event_type in object.event_types.all %}
-              <a href="{{ event_type.get_absolute_url }}" class="badge" style="background-color: #{{ event_type.color }}; color: #{{ event_type.color|fgcolor }}">{{ event_type }}</a>
+              {% badge event_type hex_color=event_type.color url=event_type.get_absolute_url %}
             {% endfor %}
             {{ object.interval_text }}
           </td>

@@ -146,7 +146,7 @@ def change_request_entries(user, after, before):
                 start=start,
                 end=start + CHANGE_REQUEST_LENGTH,
                 url=change_request.get_absolute_url(),
-                color='9e9e9e',
+                color='',
                 kind='change_request',
                 icon='check-decagram-outline',
                 type_name='Change request',

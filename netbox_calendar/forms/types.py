@@ -7,7 +7,7 @@ from users.models import Group
 from utilities.forms.fields import ColorField, DynamicModelChoiceField, SlugField, TagFilterField
 from utilities.forms.rendering import FieldSet
 
-from ..choices import NoticeChoices
+from ..choices import NoticeChoices, page_choices
 from ..models import EventRole, EventType
 from .common import (
     MAX_LENGTH,
@@ -23,7 +23,7 @@ class EventTypeForm(ReminderFieldsMixin, NetBoxModelForm):
     slug = SlugField()
     color = ColorField(label=_('Color'))
     notify_on = forms.MultipleChoiceField(
-        choices=NoticeChoices, required=False, label=_('Notify on'), widget=InlineCheckboxes,
+        choices=page_choices(NoticeChoices), required=False, label=_('Notify on'), widget=InlineCheckboxes,
         help_text=_('What people are told about. None ticked: nothing.'),
     )
     reminder_presets = reminder_preset_field()
