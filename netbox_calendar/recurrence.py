@@ -11,12 +11,14 @@ parse_simple()); anything else can be typed as a rule. describe() puts a
 rule in words.
 """
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta, timezone as dt_timezone
+from datetime import datetime, time, timedelta
+from datetime import timezone as dt_timezone
 from itertools import islice
 
 from dateutil import rrule as du
 from django.utils import formats, timezone
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 # Rules repeating more often than hourly would flood the calendar.
 ALLOWED_FREQS = ('HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY')

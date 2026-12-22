@@ -60,8 +60,8 @@ class OngoingEventTests(TestCase):
             make_event(ongoing=True, rrule='FREQ=DAILY')
 
     def test_kept_out_of_calendars(self):
-        from ..sync import engine
         from ..models import CalendarConnection
+        from ..sync import engine
 
         event = self.make_ongoing()
         connection = CalendarConnection(user=self.owner, scope=CalendarConnection.SCOPE_ALL)

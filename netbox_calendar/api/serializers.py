@@ -14,9 +14,17 @@ from .. import recurrence
 from ..choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
 from ..lookup import EXCLUDABLE, hidden_links, linkable_types, visible
 from ..models import (
-    ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+    ComplianceRule,
+    ComplianceRuleObject,
+    Event,
+    EventObject,
+    EventPerson,
+    EventRole,
+    EventTask,
+    EventType,
+    OccurrenceChange,
+    TaskCompletion,
 )
-
 
 # Fields that pick users or groups, and the permission picking them needs:
 # the same rule as the event form, which hides these pickers without it.
@@ -100,8 +108,9 @@ class EventTypeSerializer(PickerPermissionMixin, NetBoxModelSerializer):
         model = EventType
         fields = (
             'id', 'url', 'display_url', 'display', 'name', 'slug', 'color', 'icon', 'description',
-            'default_duration', 'change_freeze', 'allows_ongoing', 'notify_on', 'reminders', 'notify_owner', 'notify_people',
-            'notify_group', 'notify_subscribers', 'notify_contacts', 'send_email', 'tags', 'custom_fields',
+            'default_duration', 'change_freeze', 'allows_ongoing', 'notify_on', 'reminders', 'notify_owner',
+            'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts',
+            'send_email', 'tags', 'custom_fields',
             'created', 'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'name', 'slug', 'color', 'description')
@@ -261,7 +270,9 @@ class OccurrenceChangeSerializer(ChangeLogMessageSerializer, ValidatedModelSeria
         brief_fields = ('id', 'url', 'display', 'event', 'original_start', 'start', 'end', 'reason')
 
 
-class EventTaskSerializer(HiddenObjectMixin, PickerPermissionMixin, ChangeLogMessageSerializer, ValidatedModelSerializer):
+class EventTaskSerializer(
+    HiddenObjectMixin, PickerPermissionMixin, ChangeLogMessageSerializer, ValidatedModelSerializer,
+):
     """
     One task of an event's checklist: its place in the list (`position`),
     and an optional time as minutes from the start of each occurrence

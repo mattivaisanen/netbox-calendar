@@ -23,6 +23,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.mail import EmailMultiAlternatives
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
+from rq.timeouts import JobTimeoutException
 
 from core.models import ObjectType
 from extras.events import EventContext, flush_events

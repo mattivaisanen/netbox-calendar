@@ -36,7 +36,8 @@ from extras.events import EventContext, flush_events
 from extras.models import Notification
 
 from . import integrations
-from .choices import ComplianceStatusChoices as Status, EventStatusChoices
+from .choices import ComplianceStatusChoices as Status
+from .choices import EventStatusChoices
 from .event_types import COMPLIANCE
 from .lookup import Targets, affected_devices, affected_vms, load_links
 from .models import ComplianceRule, Event

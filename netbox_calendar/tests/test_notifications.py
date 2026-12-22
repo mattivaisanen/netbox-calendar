@@ -366,8 +366,10 @@ class WatchdogTests(TestCase):
 
     def test_entry_of_a_dead_worker_is_orphaned(self):
         import django_rq
+        from rq.job import Job as RQJob
+        from rq.job import JobStatus
+
         from core.models import Job
-        from rq.job import Job as RQJob, JobStatus
 
         from .. import watchdog
 

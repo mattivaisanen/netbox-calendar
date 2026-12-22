@@ -27,8 +27,21 @@ from django.db.models import Q
 from core.choices import JobStatusChoices
 from core.models import Job, ObjectChange
 from extras.models import (
-    Bookmark, CachedValue, CustomField, CustomLink, Dashboard, EventRule, ExportTemplate, ImageAttachment,
-    JournalEntry, Notification, SavedFilter, Subscription, TableConfig, Tag, TaggedItem,
+    Bookmark,
+    CachedValue,
+    CustomField,
+    CustomLink,
+    Dashboard,
+    EventRule,
+    ExportTemplate,
+    ImageAttachment,
+    JournalEntry,
+    Notification,
+    SavedFilter,
+    Subscription,
+    TableConfig,
+    Tag,
+    TaggedItem,
 )
 from netbox.registry import registry
 from users.models import ObjectPermission

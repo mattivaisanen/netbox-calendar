@@ -16,7 +16,8 @@ e-mail invites. The one place they are written is an event's own .ics
 download, ending with today, as iCal has no event without an end.
 """
 from calendar import monthrange
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from functools import lru_cache
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo

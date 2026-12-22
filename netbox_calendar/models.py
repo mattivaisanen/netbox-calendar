@@ -32,7 +32,12 @@ from utilities.fields import ColorField
 
 from . import recurrence
 from .choices import (
-    ComplianceStatusChoices, EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices,
+    ComplianceStatusChoices,
+    EventStatusChoices,
+    ImpactChoices,
+    IntervalUnitChoices,
+    NoticeChoices,
+    TaskListChoices,
 )
 
 
@@ -759,7 +764,8 @@ class OccurrenceChange(ChangeLoggedModel):
             if self.start < self.event.start:
                 # Lists, the status job and conflicts look for a series from its start on.
                 raise ValidationError({'start': _('An occurrence cannot move before the series starts.')})
-            if self.start == self.original_start and self.end == recurrence.occurrence_end(self.event, self.original_start):
+            usual = (self.original_start, recurrence.occurrence_end(self.event, self.original_start))
+            if (self.start, self.end) == usual:
                 raise ValidationError(_('These are the original times. Bring the occurrence back instead.'))
         if not (self.reason or '').strip():
             raise ValidationError({'reason': _('Give a reason.')})

@@ -21,7 +21,8 @@ redirect, so NetBox itself needs no address reachable from the internet.
 """
 import logging
 import time as time_module
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from urllib.parse import quote, urlencode
 
 from django.conf import settings
@@ -455,7 +456,7 @@ class OutlookProvider(Provider):
             }
 
     def _apply_exceptions(self, connection, event, created, data):
-        """Delete skipped and move moved occurrences of a new series. Returns {occurrence: instance id} of moved ones."""
+        """Delete skipped and move moved occurrences of a new series. Returns {occurrence: id} of moved ones."""
         moved = {}
         for key, times in data['exceptions'].items():
             original = datetime.strptime(key, '%Y%m%dT%H%M%SZ').replace(tzinfo=dt_timezone.utc)

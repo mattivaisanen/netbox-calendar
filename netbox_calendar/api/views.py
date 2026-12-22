@@ -11,7 +11,16 @@ from netbox.api.viewsets import NetBoxModelViewSet, NetBoxReadOnlyModelViewSet
 
 from .. import filtersets
 from ..models import (
-    ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+    ComplianceRule,
+    ComplianceRuleObject,
+    Event,
+    EventObject,
+    EventPerson,
+    EventRole,
+    EventTask,
+    EventType,
+    OccurrenceChange,
+    TaskCompletion,
 )
 from ..permissions import can_edit, editable
 from . import serializers

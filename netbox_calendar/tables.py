@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 import django_tables2 as tables
-from django.utils.formats import date_format
 from django.urls import reverse
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime, now
@@ -25,7 +25,8 @@ class EventTypeTable(NetBoxTable):
     notify_group = tables.Column(linkify=True)
     # Counted by the views (EVENT_TYPE_QUERYSET in views): `events` itself is the type's related events.
     events = columns.LinkedCountColumn(
-        accessor='event_count', viewname='plugins:netbox_calendar:event_list', url_params={'event_type_id': 'pk'}, verbose_name=_('Events'),
+        accessor='event_count', viewname='plugins:netbox_calendar:event_list', url_params={'event_type_id': 'pk'},
+        verbose_name=_('Events'),
     )
     tags = columns.TagColumn(url_name='plugins:netbox_calendar:eventtype_list')
 
@@ -33,7 +34,8 @@ class EventTypeTable(NetBoxTable):
         model = EventType
         fields = (
             'pk', 'id', 'name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze',
-            'allows_ongoing', 'notify_on', 'reminders', 'notify_group', 'send_email', 'events', 'tags', 'created', 'last_updated',
+            'allows_ongoing', 'notify_on', 'reminders', 'notify_group', 'send_email', 'events', 'tags',
+            'created', 'last_updated',
         )
         default_columns = ('pk', 'name', 'color', 'default_duration', 'change_freeze', 'send_email', 'events')
 
@@ -294,7 +296,8 @@ class AffectedInterfaceTable(NetBoxTable):
             return format_html('<a href="{}">{}</a>', peer.get_absolute_url(), peer)
         return format_html(
             # Device and chevron stay together, so a narrow column wraps only before the interface.
-            '<span class="text-nowrap"><a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
+            '<span class="text-nowrap"><a href="{}">{}</a> '
+            '<i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
             '<a href="{}">{}</a>',
             device.get_absolute_url(), device, peer.get_absolute_url(), peer,
         )

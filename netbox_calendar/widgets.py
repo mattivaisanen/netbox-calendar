@@ -6,10 +6,11 @@ from datetime import timedelta
 
 from django import forms
 from django.template.loader import render_to_string
+from django.utils import timezone
+
 # Not gettext_lazy: DashboardWidget.__str__ returns the title as is, and
 # Python needs a real str there (NetBox's own widgets do the same).
 from django.utils.translation import gettext as _
-from django.utils import timezone
 
 from extras.dashboard.utils import register_widget
 from extras.dashboard.widgets import DashboardWidget, WidgetConfigForm
