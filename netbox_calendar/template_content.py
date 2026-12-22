@@ -157,7 +157,8 @@ class ScheduleSelected(PluginTemplateExtension):
     models = None
 
     def list_buttons(self):
-        model = self.context.get('model')
+        # On list pages NetBox passes the listed model as 'object'.
+        model = self.context.get('object')
         request = self.context.get('request')
         if model is None or request is None or model._meta.app_label == 'netbox_calendar':
             return ''

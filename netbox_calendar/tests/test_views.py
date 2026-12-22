@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import ObjectChange
+from dcim.models import Device
 from extras.models import JournalEntry
 
 from .. import plugin_settings, recurrence
@@ -41,6 +42,16 @@ class PageTests(TestCase):
         for page in pages:
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
+
+    def test_schedule_button_above_object_lists(self):
+        button = 'nbcal-schedule-selected'
+        self.assertContains(self.client.get(reverse('dcim:device_list')), button)
+        self.assertNotContains(self.client.get(url('event_list')), button)
+        # Only for users who may add events.
+        viewer = make_user('viewer')
+        grant(viewer, ['view'], Device)
+        self.client.force_login(viewer)
+        self.assertNotContains(self.client.get(reverse('dcim:device_list')), button)
 
     def test_export_affected(self):
         # Devices and things not in NetBox in one file, in each format.

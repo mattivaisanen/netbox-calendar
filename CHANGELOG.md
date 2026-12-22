@@ -24,6 +24,7 @@ Fixed:
   **Connect Again**.
 - `migrate netbox_calendar zero` no longer fails when a user has a calendar
   feed. Going back past migration 0009 deletes the feed addresses.
+- **Schedule Event** shows above object lists. It was always missing.
 - Tasks, compliance rule objects and the filter count follow the user's
   view permissions.
 - Object pages, the event list, the timeline and the API no longer get
