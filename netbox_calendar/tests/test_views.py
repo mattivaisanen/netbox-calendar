@@ -29,7 +29,9 @@ class PageTests(TestCase):
 
     def test_pages_load(self):
         pages = [
-            url('month'), url('month') + '?year=2026&month=2', url('month') + '?year=9999&month=12', url('month') + '?year=1&month=1', url('timeline'), url('timeline') + '?past=true',
+            url('month'), url('month') + '?year=2026&month=2',
+            url('month') + '?year=9999&month=12', url('month') + '?year=1&month=1',
+            url('timeline'), url('timeline') + '?past=true',
             url('my_feed'), url('settings'),
             url('event_list'), url('event', self.event.pk), url('event_add'), url('event_edit', self.event.pk),
             url('event_link', self.event.pk), url('event_person_add', self.event.pk),
@@ -116,7 +118,9 @@ class PageTests(TestCase):
         self.assertContains(response, 'Unknown object type: dcim.nothing')
 
         # Devices left out: the device page has no Events card.
-        self.client.post(url('settings') + '?tab=general', {'first_weekday': '0', 'live_refresh': '10', 'card_models': 'dcim.site'})
+        self.client.post(
+            url('settings') + '?tab=general', {'first_weekday': '0', 'live_refresh': '10', 'card_models': 'dcim.site'},
+        )
         self.assertEqual(plugin_settings.get_setting('card_models'), 'dcim.site')
         response = self.client.get(reverse('dcim:device', args=[self.device.pk]))
         self.assertNotContains(response, self.event.title)
@@ -157,7 +161,7 @@ class PageTests(TestCase):
         self.assertEqual(response.context['paste_found'], 2)
         self.assertEqual(response.context['paste_missing'], ['no-such-box'])
         self.assertRegex(html, rf'value="{other.pk}"\s+selected')
-        self.assertIn('data-calendar-paste-other', html)
+        self.assertIn('data-nbcal-paste-other', html)
 
     def test_add_people_in_several_roles(self):
         # People are added on the event page, several per role.
@@ -412,14 +416,18 @@ class PageTests(TestCase):
     def test_delete_event_with_a_skipped_occurrence(self):
         # Its skipped occurrence goes with it, and leaves no journal entry behind.
         value = self.event.next_occurrence().start.isoformat()
-        self.client.post(url('event_occurrence', self.event.pk), {'occurrence': value, 'action': 'skip', 'reason': 'Holiday'})
+        self.client.post(
+            url('event_occurrence', self.event.pk), {'occurrence': value, 'action': 'skip', 'reason': 'Holiday'},
+        )
         self.event.delete()
         self.assertFalse(JournalEntry.objects.exists())
 
     def test_journal_on_the_event_page(self):
         page = url('event', self.event.pk)
         self.assertContains(self.client.get(page), 'Add Entry')
-        response = self.client.post(url('event_journal_add', self.event.pk), {'kind': 'info', 'comments': 'Vendor confirmed'})
+        response = self.client.post(
+            url('event_journal_add', self.event.pk), {'kind': 'info', 'comments': 'Vendor confirmed'},
+        )
         # Back on the event, not the Journal tab, with the new entry listed.
         self.assertRedirects(response, page)
         entry = JournalEntry.objects.get()
@@ -544,7 +552,8 @@ class APITests(TestCase):
             row = f'title,event_type,start,end,event_owner\nSwap PSU,Upgrade,{start:%Y-%m-%d %H:%M},' \
                   f'{start + timedelta(hours=1):%Y-%m-%d %H:%M},{username}'
             response = self.client.post(
-                reverse('plugins:netbox_calendar:event_bulk_import'), {'data': row, 'format': 'csv', 'csv_delimiter': ','},
+                reverse('plugins:netbox_calendar:event_bulk_import'),
+                {'data': row, 'format': 'csv', 'csv_delimiter': ','},
             )
             errors.append(response.content.count(b'You may not pick other users as the owner.'))
         self.assertEqual(errors, [1, 1])

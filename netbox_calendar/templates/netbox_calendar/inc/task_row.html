@@ -6,14 +6,14 @@ One row of the event form's tasks: a grip on the left edge to drag it, its numbe
 remove button. Fields are named task__<key>__<part> (forms.task_field()).
 A row made for an affected object keeps it in a hidden field and links to it.
 {% endcomment %}
-<div class="calendar-target-row calendar-task-row">
+<div class="nbcal-form-target-row nbcal-form-task-row">
   {# A slim grip along the row's left edge: drag it to move the row; with the keyboard, Alt+Up / Alt+Down. #}
-  <span class="calendar-task-handle" data-calendar-drag-handle tabindex="0"
+  <span class="nbcal-form-task-handle" data-nbcal-drag-handle tabindex="0"
         title="{% trans 'Drag to reorder (Alt+Up / Alt+Down)' %}" aria-label="{% trans 'Reorder' %}">
   </span>
   {# The row's number, shown for an ordered list (a CSS counter, so it follows moves). #}
-  <div class="calendar-task-move"><span class="calendar-task-num text-secondary"></span></div>
-  <div class="calendar-task-title">
+  <div class="nbcal-form-task-move"><span class="nbcal-form-task-num text-secondary"></span></div>
+  <div class="nbcal-form-task-title">
     {{ row.object }}
     {% if row.linked %}
       {# Made for an affected object: a link to it in front of the title. #}
@@ -28,19 +28,19 @@ A row made for an affected object keeps it in a hidden field and links to it.
     {% endif %}
     {% for error in row.title.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
   </div>
-  <div class="calendar-task-at">
+  <div class="nbcal-form-task-at">
     {{ row.at }}
     {% for error in row.at.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
     {% if row.outside %}<div class="form-text text-warning"><i class="mdi mdi-alert"></i> {% trans "Outside the event's time" %}</div>{% endif %}
   </div>
-  <div class="calendar-task-assignee">
+  <div class="nbcal-form-task-assignee">
     {% if row.assignee %}
       {# The users on the event come first in the menu (forms.assignee_choices()). #}
       {{ row.assignee }}
       {% for error in row.assignee.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
     {% endif %}
   </div>
-  <button type="button" class="btn btn-outline-danger btn-icon" data-calendar-remove-row title="{% trans 'Remove row' %}">
+  <button type="button" class="btn btn-outline-danger btn-icon" data-nbcal-remove-row title="{% trans 'Remove row' %}">
     <i class="mdi mdi-trash-can-outline"></i>
   </button>
 </div>
