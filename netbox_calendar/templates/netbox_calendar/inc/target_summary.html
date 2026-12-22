@@ -28,12 +28,12 @@
     <ul class="list-group list-group-flush">
       {% for line in included %}
         <li class="list-group-item d-flex align-items-center gap-3">
-          <span class="badge text-bg-success calendar-result-badge">{% trans "Include" %}</span><span>{{ line }}</span>
+          <span class="badge text-bg-success nbcal-form-result-badge">{% trans "Include" %}</span><span>{{ line }}</span>
         </li>
       {% endfor %}
       {% for line in excluded %}
         <li class="list-group-item d-flex align-items-center gap-3">
-          <span class="badge text-bg-danger calendar-result-badge">{% trans "Exclude" %}</span><span>{{ line }}</span>
+          <span class="badge text-bg-danger nbcal-form-result-badge">{% trans "Exclude" %}</span><span>{{ line }}</span>
         </li>
       {% endfor %}
     </ul>
@@ -54,4 +54,4 @@
     {% endfor %}
   {% endif %}
 </div>
-<style>.calendar-result-badge { min-width: 4.5rem; }</style>
+<style>.nbcal-form-result-badge { min-width: 4.5rem; }</style>

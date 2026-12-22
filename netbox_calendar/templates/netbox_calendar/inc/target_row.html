@@ -7,19 +7,19 @@ mode changes. A list of names pasted into the picker goes to the same view
 in target_paste (see the paste handler in targets.html), and the redrawn row
 says how many were added and which names were not found.
 {% endcomment %}
-<div class="calendar-target-row">
-  <div class="calendar-target-mode">
+<div class="nbcal-form-target-row">
+  <div class="nbcal-form-target-mode">
     <select name="target_mode" class="form-select" aria-label="{% trans 'Include or exclude' %}"
             hx-get="{% url 'plugins:netbox_calendar:event_target_row' %}" hx-trigger="change"
-            hx-include="closest .calendar-target-row" hx-target="closest .calendar-target-row" hx-swap="outerHTML">
+            hx-include="closest .nbcal-form-target-row" hx-target="closest .nbcal-form-target-row" hx-swap="outerHTML">
       <option value="include"{% if not exclude %} selected{% endif %}>{% trans "Include" %}</option>
       <option value="exclude"{% if exclude %} selected{% endif %}>{% trans "Exclude" %}</option>
     </select>
   </div>
-  <div class="calendar-target-type">
+  <div class="nbcal-form-target-type">
     <select name="target_type" class="form-select" aria-label="{% trans 'Type of object' %}"
             hx-get="{% url 'plugins:netbox_calendar:event_target_row' %}" hx-trigger="change"
-            hx-include="closest .calendar-target-row" hx-target="closest .calendar-target-row" hx-swap="outerHTML">
+            hx-include="closest .nbcal-form-target-row" hx-target="closest .nbcal-form-target-row" hx-swap="outerHTML">
       <option value="">{% trans "Choose a type..." %}</option>
       {% for group, options in type_groups %}
         <optgroup label="{{ group }}">
@@ -30,15 +30,15 @@ says how many were added and which names were not found.
       {% endfor %}
     </select>
   </div>
-  <div class="calendar-target-picker">
+  <div class="nbcal-form-target-picker">
     {% if picker %}
       {{ picker }}
       {% for error in picker.errors %}<div class="form-text text-danger">{{ error }}</div>{% endfor %}
       <input type="hidden" name="target_paste" value=""
              hx-get="{% url 'plugins:netbox_calendar:event_target_row' %}" hx-trigger="calendarPaste"
-             hx-include="closest .calendar-target-row" hx-target="closest .calendar-target-row" hx-swap="outerHTML">
+             hx-include="closest .nbcal-form-target-row" hx-target="closest .nbcal-form-target-row" hx-swap="outerHTML">
       {% if pasted %}
-        <div class="form-text calendar-paste-result">
+        <div class="form-text nbcal-form-paste-result">
           {% blocktrans trimmed count counter=paste_found %}
             Added {{ counter }} object.
           {% plural %}
@@ -46,9 +46,9 @@ says how many were added and which names were not found.
           {% endblocktrans %}
           {% if paste_missing %}
             <span class="text-danger">{% trans "Not found:" %}</span>
-            {% for name in paste_missing %}<span data-calendar-missing>{{ name }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% for name in paste_missing %}<span data-nbcal-missing>{{ name }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}
             {% if not exclude %}
-              <button type="button" class="btn btn-sm btn-ghost-primary" data-calendar-paste-other>
+              <button type="button" class="btn btn-sm btn-ghost-primary" data-nbcal-paste-other>
                 <i class="mdi mdi-plus"></i> {% trans "Add to Not in NetBox" %}
               </button>
             {% endif %}
@@ -59,7 +59,7 @@ says how many were added and which names were not found.
       <input type="text" class="form-control" disabled placeholder="{% trans 'Choose a type first' %}">
     {% endif %}
   </div>
-  <button type="button" class="btn btn-outline-danger btn-icon" data-calendar-remove-row title="{% trans 'Remove row' %}">
+  <button type="button" class="btn btn-outline-danger btn-icon" data-nbcal-remove-row title="{% trans 'Remove row' %}">
     <i class="mdi mdi-trash-can-outline"></i>
   </button>
 </div>

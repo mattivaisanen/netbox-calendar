@@ -14,7 +14,9 @@ process and in the background worker, without a restart.
 from dataclasses import dataclass, field
 
 from django.apps import apps
+from django.core.checks import Warning, register
 from django.db import connection
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from netbox.context import current_request
@@ -49,6 +51,17 @@ def model_labels(value):
         if label and label not in labels:
             labels.append(label)
     return labels
+
+
+def unknown_models(value):
+    """The entries of `value` that don't name an installed model as app_label.model."""
+    unknown = []
+    for label in model_labels(value):
+        try:
+            apps.get_model(label)
+        except (LookupError, ValueError):
+            unknown.append(label)
+    return unknown
 
 
 @dataclass(frozen=True)
@@ -89,7 +102,7 @@ LIVE_REFRESH_CHOICES = (
 
 #: The variables every message template can use (message_template.py).
 VARIABLES = ('notice, title, event_type, status, impact, start, end, when, objects, owner, by, link, comment, '
-             'occurrence, reason')
+             'occurrence, reason, journal')
 
 SETTINGS = (
     Setting(
@@ -99,7 +112,7 @@ SETTINGS = (
     ),
     Setting(
         'direct_email', _('Direct e-mail'),
-        _("E-mail the people notified through NetBox's EMAIL settings, with a calendar invite attached, "
+        _("E-mail the people notified through NetBox's EMAIL settings, with a calendar invite attached. "
           'Each event type must also have "Send e-mail" on (Calendar -> Event types).'),
         KIND_BOOL,
     ),
@@ -221,8 +234,9 @@ SETTINGS = (
     ),
     Setting(
         'message', _('Notification message'),
-        _('The text webhooks get as {{ data.message }}, in Jinja2. Variables: ' + VARIABLES + '. '
-          'Empty: the default text.'),
+        # format_lazy() fills in the names after translation; doubled braces stay single.
+        format_lazy(_('The text webhooks get as {{{{ data.message }}}}, in Jinja2. Variables: {variables}. '
+                      'Empty: the default text.'), variables=VARIABLES),
         KIND_TEMPLATE,
     ),
     Setting(
@@ -279,8 +293,77 @@ _table_ready = False
 
 
 def config_value(key, default=None):
-    """The configuration.py value (or the plugin default)."""
-    return get_plugin_config(APP, key, default)
+    """
+    The configuration.py value, or the plugin default when it has none or
+    one the plugin can't use (check_settings() warns about those).
+    """
+    value = get_plugin_config(APP, key, default)
+    return value if _usable(key, value) else plugin_default(key)
+
+
+#: Settings outside SETTINGS that hold text (configuration.py only).
+TEXT_KEYS = ('outlook_client_secret', 'google_client_secret', 'outlook_login_url', 'outlook_graph_url')
+
+
+def _is_number(value):
+    try:
+        int(value)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _usable(key, value):
+    """Whether code reading the setting can work with `value`, if not always as meant."""
+    kind = BY_KEY[key].kind if key in BY_KEY else KIND_TEXT if key in TEXT_KEYS else None
+    if value is None or kind in (None, KIND_BOOL):
+        return True
+    if kind == KIND_CHOICE:
+        return _is_number(value)
+    if kind == KIND_MODELS:
+        return isinstance(value, (str, list, tuple, set))
+    return isinstance(value, str)
+
+
+def _problem(key, value):
+    """What is wrong with the configuration.py value of a setting, or None."""
+    if key == 'reminder_grace_minutes':
+        return None if _is_number(value) and int(value) >= 0 else 'must be a whole number of minutes'
+    setting = BY_KEY.get(key)
+    if setting is None or setting.kind in (KIND_TEXT, KIND_TEMPLATE):
+        if not _usable(key, value):
+            return 'must be text'
+        if setting is not None and setting.kind == KIND_TEMPLATE:
+            try:
+                message_template.check(value)
+            except ValueError as error:
+                return f'has an error ({error}); the default text is used'
+    elif setting.kind == KIND_BOOL and not isinstance(value, bool):
+        return 'must be True or False'
+    elif setting.kind == KIND_CHOICE and str(value) not in dict(setting.choices):
+        return f'must be one of {", ".join(name for name, _label in setting.choices)}'
+    elif setting.kind == KIND_MODELS:
+        if not _usable(key, value):
+            return 'must be a list such as ["dcim.device"]'
+        if unknown := unknown_models(value):
+            return f'names unknown object types: {", ".join(unknown)}'
+    return None
+
+
+@register()
+def check_settings(app_configs, **kwargs):
+    """
+    Warn about wrong values in configuration.py. Runs with manage.py commands
+    such as migrate. No database queries: the Settings page checks its own.
+    """
+    problems = []
+    for key in (*BY_KEY, *TEXT_KEYS, 'reminder_grace_minutes'):
+        value = get_plugin_config(APP, key)
+        if value is not None and (problem := _problem(key, value)):
+            problems.append(Warning(
+                f"PLUGINS_CONFIG['{APP}']['{key}'] {problem}.", id=f'{APP}.W001',
+            ))
+    return problems
 
 
 def _load():
@@ -326,6 +409,11 @@ def get_setting(key, default=None):
 def on(key):
     """Whether the on/off setting `key` is on."""
     return get_setting(key, True) is not False
+
+
+def first_weekday():
+    """The first day of the week: 0 Monday ... 6 Sunday."""
+    return int(get_setting('first_weekday', 0) or 0) % 7
 
 
 def plugin_default(key):

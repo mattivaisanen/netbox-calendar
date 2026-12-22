@@ -24,9 +24,10 @@ once; they must agree.
 from collections import OrderedDict
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.http import QueryDict
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from netbox.registry import registry
 
@@ -320,6 +321,31 @@ def _keys(objects):
     return {_key(obj) for obj in objects}
 
 
+def scope_keys(obj):
+    """The keys of `obj` and everything around it (scopes())."""
+    return _keys(scopes(obj))
+
+
+def load_links(owners):
+    """
+    Read the links of `owners` (events or rules) and the objects behind them
+    in a few queries for all, instead of one per link. Components (interfaces,
+    ports, disks) come with their device or VM, which the rule needs too.
+    """
+    owners = list(owners)
+    prefetch_related_objects(owners, 'links__object_type', 'links__object')
+    by_model = {}
+    for owner in owners:
+        for link in owner.links.all():
+            if link.object is not None:
+                by_model.setdefault(type(link.object), []).append(link.object)
+    for objects in by_model.values():
+        for field in ('device', 'virtual_machine'):
+            if hasattr(objects[0], f'{field}_id'):
+                prefetch_related_objects(objects, field)
+    return owners
+
+
 #
 # An event's links, read as rules
 #
@@ -349,7 +375,8 @@ class Targets:
         self.picked, self.excluded, self.deleted = [], [], list(deleted or [])
         if objects is None:
             objects = []
-            for link in event.links.select_related('object_type'):
+            loaded = 'links' in getattr(event, '_prefetched_objects_cache', {})
+            for link in event.links.all() if loaded else event.links.select_related('object_type'):
                 if link.object is None:
                     self.deleted.append(link)
                 else:
@@ -400,19 +427,23 @@ class Targets:
     def has_criteria(self):
         return bool(self.criteria) or bool(self.gone) or self.filter_is_criterion
 
-    def criteria_match(self, target):
-        """Whether a device or VM meets every criterion (and the device or VM filter)."""
+    def criteria_match(self, target, keys_of=scope_keys):
+        """Whether a device or VM meets every criterion (and the device or VM filter). `keys_of`: see concerns()."""
         if not self.has_criteria or self.gone:
             return False
         if self.filter_is_criterion:
             if type(target) is not self.filter_model or not self.filtered.filter(pk=target.pk).exists():
                 return False
-        around = _keys(scopes(target))
+        around = keys_of(target)
         return all(_keys(objects) & around for objects in self.criteria.values())
 
-    def concerns(self, obj):
-        """Whether the event concerns `obj` (see the module docstring)."""
-        around = _keys(scopes(obj))
+    def concerns(self, obj, keys_of=scope_keys):
+        """
+        Whether the event concerns `obj` (see the module docstring). `keys_of`
+        gives an object's scope_keys(); a caller checking many events passes
+        one that remembers them.
+        """
+        around = keys_of(obj)
         if around & self.excluded_keys:
             return False
         if _key(obj) in self.included_keys:
@@ -422,7 +453,7 @@ class Targets:
         if target._meta.label_lower in DEVICE_LABELS:
             # A device or VM (or a component of one): picked, or meeting the criteria.
             # The device or VM itself also when one of its components is picked.
-            return _key(target) in self.included_keys or self.criteria_match(target) \
+            return _key(target) in self.included_keys or self.criteria_match(target, keys_of) \
                 or (target is obj and _key(obj) in self.owner_keys)
         if self.filter_model is type(obj) and not self.filter_is_criterion:
             return self.filtered.filter(pk=obj.pk).exists()
@@ -568,6 +599,9 @@ def hidden_links(links, user):
     shown without a name, as the name itself is what the user may not see.
     Links to deleted objects are not hidden (only their stored name is left).
     """
+    links = list(links)
+    # All objects at once: one query per type instead of one per link.
+    prefetch_related_objects(links, 'object')
     links = [link for link in links if link.object is not None]
     allowed = {(type(obj), obj.pk) for obj in visible([link.object for link in links], user)}
     return {link.pk for link in links if (type(link.object), link.object.pk) not in allowed}
@@ -699,8 +733,18 @@ def events_for_object(obj, queryset):
     content_type = ContentType.objects.get_for_model(_device_of(obj) or obj)
     condition |= Q(filter_object_type=content_type)
     condition |= _component_links_q(obj)
-    candidates = Event.objects.filter(condition).distinct().select_related('filter_object_type')
-    matched = [event.pk for event in candidates if Targets(event).concerns(obj)]
+    candidates = Event.objects.filter(condition, pk__in=queryset.order_by().values('pk'))
+    candidates = load_links(candidates.distinct().select_related('filter_object_type'))
+    known = {}
+
+    def keys_of(target):
+        # The object's surroundings are the same for every event: read them once.
+        key = _key(target)
+        if key not in known:
+            known[key] = scope_keys(target)
+        return known[key]
+
+    matched = [event.pk for event in candidates if Targets(event).concerns(obj, keys_of)]
     return queryset.filter(pk__in=matched)
 
 

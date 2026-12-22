@@ -22,6 +22,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
+from rq.timeouts import JobTimeoutException
 
 from core.models import ObjectType
 from extras.models import Notification
@@ -46,13 +47,15 @@ LOCK_SECONDS = JOB_TIMEOUT + 300
 LOCK_WAIT = 60
 
 
-def events_for(connection, now=None):
-    """The events that belong in the connection's calendar."""
+def events_for(connection, now=None, event_ids=None):
+    """The events that belong in the connection's calendar, or those of them in `event_ids`."""
     user = connection.user
     since = (now or timezone.now()) - PAST
     queryset = Event.objects.restrict(user, 'view').exclude(status=EventStatusChoices.CANCELLED).exclude(
         pk__in=integrations.all_awaiting_approval(),
     )
+    if event_ids is not None:
+        queryset = queryset.filter(pk__in=event_ids)
     if connection.scope == CalendarConnection.SCOPE_MINE:
         queryset = queryset.filter(involving(user))
     # Ongoing events have no end to put in a calendar: left out (and removed) until resolved.
@@ -125,11 +128,10 @@ def _sync_as_viewer(provider, connection, event_ids):
         if provider.prepare(connection):
             # A new calendar: whatever was pushed before is gone with the old one.
             connection.synced.all().delete()
-        wanted = {event.pk: event for event in events_for(connection)}
+        wanted = {event.pk: event for event in events_for(connection, event_ids=event_ids)}
         rows = connection.synced.all()
         if event_ids is not None:
             rows = rows.filter(event_id__in=event_ids)
-            wanted = {pk: event for pk, event in wanted.items() if pk in event_ids}
         rows = {row.event_id: row for row in rows}
 
         for pk, event in wanted.items():
@@ -165,6 +167,9 @@ def _sync_as_viewer(provider, connection, event_ids):
         return pushed, removed
     except SyncError as error:
         errors.append(str(error))
+    except JobTimeoutException:
+        # The worker stops this job: let it.
+        raise
     except Exception as error:  # A bug or an unexpected answer: keep it visible, don't kill the worker.
         logger.exception('Sync of connection #%s failed', connection.pk)
         errors.append(f'{type(error).__name__}: {error}')
@@ -232,6 +237,8 @@ def sync_all():
         try:
             if sync_connection(connection) is not None:
                 count += 1
+        except JobTimeoutException:
+            raise
         except Exception:
             # One broken connection doesn't stop the others.
             logger.exception('Sync of connection #%s failed', connection.pk)

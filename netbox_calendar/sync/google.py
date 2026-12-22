@@ -16,7 +16,8 @@ schedule, so a retried create can't make a duplicate, and a new time or
 rule (a new id) replaces the series cleanly.
 """
 import logging
-from datetime import timedelta, timezone as dt_timezone
+from datetime import timedelta
+from datetime import timezone as dt_timezone
 from urllib.parse import quote, urlencode
 
 from django.conf import settings

@@ -1,6 +1,7 @@
 name: Test
 
-# Runs on pull requests that touch code, or by hand from the Actions tab.
+# Pull requests test the newest supported NetBox only, to save minutes.
+# Run by hand before a release to test the oldest one too.
 on:
   pull_request:
     paths-ignore:
@@ -9,9 +10,12 @@ on:
       - 'LICENSE'
   workflow_dispatch:
 
-# A newer push to the same pull request cancels the run still going.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run still going.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,12 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
-        # The oldest supported release and the latest patch release.
-        netbox-ref: [v4.7.0, v4.7.5]
-    env:
-      NETBOX_REF: ${{ matrix.netbox-ref }}
+        netbox: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["v4.7.0", "v4.7.7"]') || fromJSON('["v4.7.7"]') }}
 
     services:
       postgres:
@@ -58,7 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: netbox-community/netbox
-          ref: ${{ env.NETBOX_REF }}
+          ref: ${{ matrix.netbox }}
           path: netbox
 
       - uses: actions/setup-python@v5
@@ -67,9 +68,15 @@ jobs:
           cache: pip
           cache-dependency-path: netbox/requirements.txt
 
-      - name: Install NetBox + plugin
+      # Before the slow steps, so a style error fails within a minute.
+      - name: Lint
+        working-directory: plugin
         run: |
-          pip install --upgrade pip
+          pip install 'ruff==0.16.9'
+          ruff check .
+
+      - name: Install NetBox and the plugin
+        run: |
           pip install -r netbox/requirements.txt
           pip install -e plugin
 
@@ -93,14 +100,11 @@ jobs:
           PLUGINS = ['netbox_calendar']
           PYEOF
 
-      - name: Run migrations
-        working-directory: netbox/netbox
-        run: python manage.py migrate
-
-      - name: Check for migration drift
+      # Needs no migrated database; the tests build their own.
+      - name: Check for missing migrations
         working-directory: netbox/netbox
         run: python manage.py makemigrations netbox_calendar --check --dry-run
 
-      - name: Run plugin test suite
+      - name: Run the tests
         working-directory: netbox/netbox
         run: python manage.py test netbox_calendar

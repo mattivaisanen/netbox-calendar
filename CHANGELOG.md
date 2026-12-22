@@ -1,14 +1,41 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-22)
+
+New:
+
+- `manage.py` commands warn about wrong values in `configuration.py`.
+  Where the plugin can't use a value, it uses the default.
+
+Changed:
+
+- Python 3.12 or later is required, as in NetBox 4.7.
+- The API leaves out an event's regions, site groups, sites and locations
+  that the caller may not view, as the event page does.
+- Choosing the notify group or users of an event type or compliance rule
+  needs permission to view groups or users. Without it the saved choice
+  stays as it is.
+- An event task can only be linked to an object the user may view.
+
+Fixed:
 
 - Calendar sync recovers by itself after an error. A connection that shows
-  *Error* is tried again on the next sync; before, it stopped until the
-  user pressed **Sync Now** or connected again. An expired sign-in still
-  needs **Connect Again**.
-
+  *Error* is tried again on the next sync. An expired sign-in still needs
+  **Connect Again**.
 - `migrate netbox_calendar zero` no longer fails when a user has a calendar
   feed. Going back past migration 0009 deletes the feed addresses.
+- **Schedule Event** shows above object lists. It was always missing.
+- Tasks, compliance rule objects and the filter count follow the user's
+  view permissions.
+- Object pages, the event list, the timeline and the API no longer get
+  slower with every event.
+- After a save, calendar sync reads only the changed events.
+- A CalDAV server that keeps redirecting gives an error instead of counting
+  as sent.
+- A job that runs too long is stopped as NetBox expects.
+- The Events column of the event type list shows the number of events.
+- Labels: the owner field is called *Owner*, and the message template help
+  lists `journal`.
 
 ## 0.1.3 (2026-12-11)
 

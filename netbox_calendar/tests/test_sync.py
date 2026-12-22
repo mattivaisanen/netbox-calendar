@@ -245,6 +245,13 @@ class GoogleAndCalDAVTests(TestCase):
         self.assertEqual(connection.synced.count(), 1)
         self.assertEqual(len([m for m, _url in requests_made if m == 'MKCALENDAR']), 1)
 
+    def test_caldav_endless_redirect_is_an_error(self):
+        connection = CalendarConnection(user=self.user, provider='caldav', refresh_token=tokens.encrypt('secret'))
+        answer = mock.Mock(status_code=302, headers={'Location': 'https://dav.example.com/again'})
+        with mock.patch('netbox_calendar.sync.caldav.requests.request', return_value=answer), \
+                self.assertRaises(SyncError):
+            CalDAVProvider()._dav(connection, 'PUT', 'https://dav.example.com/event.ics')
+
     def test_caldav_only_allowed_servers(self):
         provider = CalDAVProvider()
         self.assertTrue(provider.allowed_url('https://cloud.example.com/dav/'))

@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 import django_tables2 as tables
-from django.utils.formats import date_format
 from django.urls import reverse
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime, now
@@ -12,7 +12,7 @@ from dcim.models import Device, Interface
 from netbox.tables import NetBoxTable, columns
 from virtualization.models import VirtualMachine
 
-from .lookup import hidden_links
+from .lookup import hidden_links, visible
 from .models import ComplianceRule, Event, EventRole, EventType
 
 
@@ -23,8 +23,10 @@ class EventTypeTable(NetBoxTable):
     allows_ongoing = columns.BooleanColumn()
     send_email = columns.BooleanColumn()
     notify_group = tables.Column(linkify=True)
+    # Counted by the views (EVENT_TYPE_QUERYSET in views): `events` itself is the type's related events.
     events = columns.LinkedCountColumn(
-        viewname='plugins:netbox_calendar:event_list', url_params={'event_type_id': 'pk'}, verbose_name=_('Events'),
+        accessor='event_count', viewname='plugins:netbox_calendar:event_list', url_params={'event_type_id': 'pk'},
+        verbose_name=_('Events'),
     )
     tags = columns.TagColumn(url_name='plugins:netbox_calendar:eventtype_list')
 
@@ -32,7 +34,8 @@ class EventTypeTable(NetBoxTable):
         model = EventType
         fields = (
             'pk', 'id', 'name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze',
-            'allows_ongoing', 'notify_on', 'reminders', 'notify_group', 'send_email', 'events', 'tags', 'created', 'last_updated',
+            'allows_ongoing', 'notify_on', 'reminders', 'notify_group', 'send_email', 'events', 'tags',
+            'created', 'last_updated',
         )
         default_columns = ('pk', 'name', 'color', 'default_duration', 'change_freeze', 'send_email', 'events')
 
@@ -80,6 +83,12 @@ class EventTable(NetBoxTable):
     #: How many linked objects the Scope column names.
     SCOPE_SHOWN = 3
 
+    def _records(self, record):
+        """The rows of this page (or of the whole export), for checks done once for all of them."""
+        page = getattr(self, 'page', None)
+        records = [row.record for row in page.object_list] if page is not None else list(self.data)
+        return records if record in records else [record]
+
     def _scope_names(self, record):
         """
         The names of the record's linked objects ("not ..." for excluded ones),
@@ -90,10 +99,7 @@ class EventTable(NetBoxTable):
         user = request.user if request else None
         checked = getattr(self, '_scope_checked', None)
         if checked is None or record.pk not in checked:
-            page = getattr(self, 'page', None)
-            records = list(page.object_list) if page is not None else list(self.data)
-            if record not in records:
-                records = [record]
+            records = self._records(record)
             self._scope_checked = {row.pk for row in records} | (checked or set())
             links = [link for row in records for link in row.links.all()]
             self._scope_hidden = getattr(self, '_scope_hidden', set()) | (
@@ -115,9 +121,18 @@ class EventTable(NetBoxTable):
 
     def render_where(self, value, record):
         # Names only; the column header says what they are. Only places the
-        # reader may view (the request is set when the table is configured).
+        # reader may view (the request is set when the table is configured),
+        # worked out once for the page like the Scope column.
         request = getattr(self, 'request', None)
-        return ', '.join(str(place) for place in record.where(request.user if request else None))
+        checked = getattr(self, '_where_checked', set())
+        if record.pk not in checked:
+            records = self._records(record)
+            places = [place for row in records for place in row.where()]
+            self._where_checked = checked | {row.pk for row in records}
+            self._where_shown = getattr(self, '_where_shown', set()) | {
+                (type(place), place.pk) for place in visible(places, request.user if request else None)
+            }
+        return ', '.join(str(place) for place in record.where() if (type(place), place.pk) in self._where_shown)
 
     # Start and End show the occurrence that matters now (Event.shown_occurrence):
     # for a series that is the one running or next, not when the series began.
@@ -281,7 +296,8 @@ class AffectedInterfaceTable(NetBoxTable):
             return format_html('<a href="{}">{}</a>', peer.get_absolute_url(), peer)
         return format_html(
             # Device and chevron stay together, so a narrow column wraps only before the interface.
-            '<span class="text-nowrap"><a href="{}">{}</a> <i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
+            '<span class="text-nowrap"><a href="{}">{}</a> '
+            '<i class="mdi mdi-chevron-right" aria-hidden="true"></i></span> '
             '<a href="{}">{}</a>',
             device.get_absolute_url(), device, peer.get_absolute_url(), peer,
         )

@@ -1,5 +1,5 @@
 """
-Compliance rules: "devices with role IP Camera must have an Upgrade event
+Compliance rules: "devices with role UPS must have an Upgrade event
 every year".
 
 A rule's links pick devices and VMs the way an event's do (lookup.Targets).
@@ -29,15 +29,17 @@ from datetime import datetime
 from django.contrib.contenttypes.models import ContentType
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
+from rq.timeouts import JobTimeoutException
 
 from core.models import ObjectType
 from extras.events import EventContext, flush_events
 from extras.models import Notification
 
 from . import integrations
-from .choices import ComplianceStatusChoices as Status, EventStatusChoices
+from .choices import ComplianceStatusChoices as Status
+from .choices import EventStatusChoices
 from .event_types import COMPLIANCE
-from .lookup import Targets, affected_devices, affected_vms
+from .lookup import Targets, affected_devices, affected_vms, load_links
 from .models import ComplianceRule, Event
 from .plugin_settings import get_setting, on
 
@@ -116,9 +118,9 @@ def check(rule, now=None):
     ).exclude(status=EventStatusChoices.CANCELLED).exclude(
         # Not yet approved: it may never happen, so it doesn't count as planned.
         pk__in=integrations.all_awaiting_approval(),
-    ).prefetch_related('links__object_type', 'occurrence_changes')
+    ).prefetch_related('occurrence_changes')
 
-    for event in events:
+    for event in load_links(events):
         found = event.occurrences(after, before)
         if not found:
             continue
@@ -205,6 +207,8 @@ def notify(rule, rows):
             object_type=ObjectType.objects.get_for_model(rule), object_id=rule.pk, object=rule,
             event_type=COMPLIANCE, snapshots=None, user=None, data=data,
         )])
+    except JobTimeoutException:
+        raise
     except Exception:
         logger.exception('Event rules for compliance rule #%s failed', rule.pk)
     return data
@@ -221,6 +225,8 @@ def run_checks(now=None):
     for rule in ComplianceRule.objects.filter(enabled=True).prefetch_related('event_types', 'notify_users'):
         try:
             rows = check(rule, now)
+        except JobTimeoutException:
+            raise
         except Exception:
             logger.exception('Compliance rule #%s could not be checked', rule.pk)
             continue

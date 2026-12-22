@@ -11,7 +11,16 @@ from netbox.api.viewsets import NetBoxModelViewSet, NetBoxReadOnlyModelViewSet
 
 from .. import filtersets
 from ..models import (
-    ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+    ComplianceRule,
+    ComplianceRuleObject,
+    Event,
+    EventObject,
+    EventPerson,
+    EventRole,
+    EventTask,
+    EventType,
+    OccurrenceChange,
+    TaskCompletion,
 )
 from ..permissions import can_edit, editable
 from . import serializers
@@ -33,7 +42,7 @@ class EventRoleViewSet(NetBoxModelViewSet):
 
 class EventViewSet(NetBoxModelViewSet):
     queryset = Event.objects.select_related('event_type', 'event_owner', 'filter_object_type').prefetch_related(
-        'tags', 'links__object_type', 'occurrence_changes',
+        'tags', 'links__object_type', 'occurrence_changes', 'regions', 'site_groups', 'sites', 'locations',
     )
     serializer_class = serializers.EventSerializer
     filterset_class = filtersets.EventFilterSet
@@ -191,6 +200,10 @@ class ComplianceRuleObjectViewSet(NetBoxModelViewSet):
     queryset = ComplianceRuleObject.objects.select_related('rule', 'object_type')
     serializer_class = serializers.ComplianceRuleObjectSerializer
     filterset_fields = ('rule', 'object_type', 'object_id')
+
+    def get_queryset(self):
+        # Only the objects of rules the caller may view.
+        return super().get_queryset().filter(rule__in=ComplianceRule.objects.restrict(self.request.user, 'view'))
 
 
 class CableSearchViewSet(NetBoxReadOnlyModelViewSet):

@@ -141,7 +141,7 @@ class EventFilterSet(NetBoxModelFilterSet):
             if objects is not None and user is not None and hasattr(objects, 'restrict'):
                 # Only an object the user may view: its events don't tell about others.
                 objects = objects.restrict(user, 'view')
-            obj = objects.filter(pk=object_id).first() if objects is not None and str(object_id).isdigit() else None
+            obj = objects.filter(pk=object_id).first() if objects is not None and str(object_id).isdecimal() else None
             if obj is None:
                 return queryset.none()
             pks = set(events_for_object(obj, queryset).values_list('pk', flat=True))
@@ -195,6 +195,6 @@ class CableSearchFilterSet(CableFilterSet):
             | Q(terminations___device__name__icontains=value)
         )
         number = value.removeprefix('#')
-        if number.isdigit():
+        if number.isdecimal():
             condition |= Q(pk=int(number))
         return queryset.filter(condition).distinct()

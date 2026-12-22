@@ -37,7 +37,7 @@ address users open NetBox at. Then open **Calendar → Calendar Sync** and
 copy the **Redirect URI**. It looks like this:
 
 ```text
-https://netbox.corp.internal/plugins/calendar/sync/outlook/callback/
+https://netbox.example.com/plugins/calendar/sync/outlook/callback/
 ```
 
 The address has to match exactly, including `https` and the trailing
@@ -101,7 +101,7 @@ never appears on a page:
 ```python
 PLUGINS_CONFIG = {
     'netbox_calendar': {
-        'netbox_url': 'https://netbox.corp.internal',
+        'netbox_url': 'https://netbox.example.com',
         'outlook_sync': True,
         'outlook_client_id': '00000000-0000-0000-0000-000000000000',
         'outlook_client_secret': os.environ.get('NETBOX_CALENDAR_OUTLOOK_SECRET', ''),
@@ -134,7 +134,7 @@ an admin of the Workspace.
 3. **APIs & Services → Credentials → Create credentials → OAuth client
    ID**, type **Web application**. Under **Authorized redirect URIs** add
    the Google redirect URI from **Calendar → Calendar Sync**, such as
-   `https://netbox.corp.internal/plugins/calendar/sync/google/callback/`.
+   `https://netbox.example.com/plugins/calendar/sync/google/callback/`.
    Google accepts `http://` only for `localhost`.
 4. Copy the client ID and client secret into `configuration.py`:
 
@@ -170,7 +170,7 @@ is nothing to register.
   users can't point NetBox at an address of their choosing. With both
   settings empty, CalDAV can't be used.
 - **CalDAV server** set, such as your company's Nextcloud
-  `https://cloud.corp.internal/remote.php/dav`: users only give their user
+  `https://cloud.example.com/remote.php/dav`: users only give their user
   name and app password.
 
 NetBox finds the user's calendar home on the server and creates a

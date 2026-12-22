@@ -12,11 +12,19 @@ from users.api.serializers import GroupSerializer, UserSerializer
 
 from .. import recurrence
 from ..choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
-from ..lookup import EXCLUDABLE, hidden_links, linkable_types
+from ..lookup import EXCLUDABLE, hidden_links, linkable_types, visible
 from ..models import (
-    ComplianceRule, ComplianceRuleObject, Event, EventObject, EventPerson, EventRole, EventTask, EventType, OccurrenceChange, TaskCompletion,
+    ComplianceRule,
+    ComplianceRuleObject,
+    Event,
+    EventObject,
+    EventPerson,
+    EventRole,
+    EventTask,
+    EventType,
+    OccurrenceChange,
+    TaskCompletion,
 )
-
 
 # Fields that pick users or groups, and the permission picking them needs:
 # the same rule as the event form, which hides these pickers without it.
@@ -25,6 +33,8 @@ PICKER_PERMS = {
     'user': 'users.view_user',
     'assignee': 'users.view_user',
     'group': 'users.view_group',
+    'notify_group': 'users.view_group',
+    'notify_users': 'users.view_user',
 }
 
 
@@ -45,10 +55,44 @@ class PickerPermissionMixin:
                 if name not in data or user.has_perm(perm):
                     continue
                 value = data[name]
-                if value == getattr(self.instance, name, None) or (value is not None and value == user):
+                current = getattr(self.instance, name, None)
+                if isinstance(value, (list, tuple)):
+                    # Several (notify_users): only the newly picked ones matter.
+                    kept = set(current.all()) if current is not None else set()
+                    if set(value) <= kept | {user}:
+                        continue
+                elif value is None or value in (current, user):
                     continue
                 raise serializers.ValidationError({name: 'You may not pick users or groups.'})
         return super().validate(data)
+
+
+class HiddenObjectMixin:
+    """
+    For rows that point at one NetBox object (`object_type`, `object_id`):
+    leaves out the object, and the names made from it (`object_names`), when
+    the caller may not view it.
+    """
+    object_names = ('object',)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if request is not None and instance.pk in hidden_links([instance], request.user):
+            for name in self.object_names:
+                if name in data:
+                    data[name] = None
+        return data
+
+    def check_object(self, content_type, object_id):
+        """Refuse an object that doesn't exist or that the caller may not view, as the forms do."""
+        model = ContentType.objects.get_for_id(content_type.pk).model_class()
+        found = list(model.objects.filter(pk=object_id)) if model is not None else []
+        request = self.context.get('request')
+        if request is not None:
+            found = visible(found, request.user)
+        if not found:
+            raise serializers.ValidationError({'object_id': 'No such object.'})
 
 
 def linkable_object_types():
@@ -56,7 +100,7 @@ def linkable_object_types():
     return ObjectType.objects.filter(pk__in=linkable_types().values('pk'))
 
 
-class EventTypeSerializer(NetBoxModelSerializer):
+class EventTypeSerializer(PickerPermissionMixin, NetBoxModelSerializer):
     notify_on = serializers.ListField(child=serializers.ChoiceField(choices=NoticeChoices), required=False)
     notify_group = GroupSerializer(nested=True, required=False, allow_null=True)
 
@@ -64,8 +108,9 @@ class EventTypeSerializer(NetBoxModelSerializer):
         model = EventType
         fields = (
             'id', 'url', 'display_url', 'display', 'name', 'slug', 'color', 'icon', 'description',
-            'default_duration', 'change_freeze', 'allows_ongoing', 'notify_on', 'reminders', 'notify_owner', 'notify_people',
-            'notify_group', 'notify_subscribers', 'notify_contacts', 'send_email', 'tags', 'custom_fields',
+            'default_duration', 'change_freeze', 'allows_ongoing', 'notify_on', 'reminders', 'notify_owner',
+            'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts',
+            'send_email', 'tags', 'custom_fields',
             'created', 'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'name', 'slug', 'color', 'description')
@@ -119,11 +164,42 @@ class EventSerializer(PickerPermissionMixin, NetBoxModelSerializer):
     def get_recurrence(self, obj):
         return obj.recurrence_text()
 
+    #: The places of an event, shown only to those who may view them.
+    PLACES = ('regions', 'site_groups', 'sites', 'locations')
+
+    def _checked(self, obj):
+        """
+        (pks of hidden links, keys of viewable places) of the events being
+        shown, worked out once for the whole page of a list.
+        """
+        checked = getattr(self, '_checked_events', None)
+        if checked is None or obj.pk not in checked[0]:
+            page = getattr(self.parent, 'instance', None)
+            events = page if isinstance(page, list) and obj in page else [obj]
+            user = self.context['request'].user
+            links = [link for event in events for link in event.links.all()]
+            places = [place for event in events for place in event.where()]
+            checked = (
+                {event.pk for event in events}, hidden_links(links, user),
+                {(type(place), place.pk) for place in visible(places, user)},
+            )
+            self._checked_events = checked
+        return checked[1], checked[2]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if 'request' in self.context and any(name in data for name in self.PLACES):
+            shown = self._checked(instance)[1]
+            for name in self.PLACES:
+                if name in data:
+                    model = self.fields[name].child_relation.queryset.model
+                    data[name] = [place for place in data[name] if (model, place['id']) in shown]
+        return data
+
     def get_links(self, obj):
         # The name of an object the caller may not view is left out (null).
         links = list(obj.links.all())
-        request = self.context.get('request')
-        hidden = hidden_links(links, request.user) if request is not None else set()
+        hidden = self._checked(obj)[0] if 'request' in self.context else set()
         return [
             {'id': link.pk, 'object_type': f'{link.object_type.app_label}.{link.object_type.model}',
              'object_id': link.object_id, 'object': None if link.pk in hidden else link.object_repr,
@@ -140,11 +216,12 @@ class EventSerializer(PickerPermissionMixin, NetBoxModelSerializer):
         ]
 
 
-class EventObjectSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
+class EventObjectSerializer(HiddenObjectMixin, ChangeLogMessageSerializer, ValidatedModelSerializer):
     """An event's link to one NetBox object."""
     event = EventSerializer(nested=True)
     object_type = ContentTypeField(queryset=linkable_object_types())
     object = GFKSerializerField(read_only=True)
+    object_names = ('object', 'object_repr', 'display')
 
     class Meta:
         model = EventObject
@@ -153,28 +230,11 @@ class EventObjectSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer
         read_only_fields = ('object_repr',)
         brief_fields = ('id', 'url', 'display', 'event', 'object_type', 'object_id', 'exclude')
 
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        request = self.context.get('request')
-        if request is not None and instance.pk in hidden_links([instance], request.user):
-            # An object the caller may not view: no name, no nested object.
-            for name in ('object', 'object_repr', 'display'):
-                if name in data:
-                    data[name] = None
-        return data
-
     def validate(self, data):
         content_type = data.get('object_type') or getattr(self.instance, 'object_type', None)
         object_id = data.get('object_id') or getattr(self.instance, 'object_id', None)
         if content_type is not None:
-            model = ContentType.objects.get_for_id(content_type.pk).model_class()
-            found = model.objects.filter(pk=object_id) if model is not None else None
-            request = self.context.get('request')
-            if found is not None and request is not None and hasattr(found, 'restrict'):
-                # Only objects the caller may view, as in the event form.
-                found = found.restrict(request.user, 'view')
-            if found is None or not found.exists():
-                raise serializers.ValidationError({'object_id': 'No such object.'})
+            self.check_object(content_type, object_id)
             exclude = data.get('exclude', getattr(self.instance, 'exclude', False))
             if exclude and f'{content_type.app_label}.{content_type.model}' not in EXCLUDABLE:
                 raise serializers.ValidationError({'exclude': 'Objects of this type cannot be excluded.'})
@@ -210,7 +270,9 @@ class OccurrenceChangeSerializer(ChangeLogMessageSerializer, ValidatedModelSeria
         brief_fields = ('id', 'url', 'display', 'event', 'original_start', 'start', 'end', 'reason')
 
 
-class EventTaskSerializer(PickerPermissionMixin, ChangeLogMessageSerializer, ValidatedModelSerializer):
+class EventTaskSerializer(
+    HiddenObjectMixin, PickerPermissionMixin, ChangeLogMessageSerializer, ValidatedModelSerializer,
+):
     """
     One task of an event's checklist: its place in the list (`position`),
     and an optional time as minutes from the start of each occurrence
@@ -227,6 +289,16 @@ class EventTaskSerializer(PickerPermissionMixin, ChangeLogMessageSerializer, Val
         fields = ('id', 'url', 'display', 'event', 'position', 'title', 'offset', 'assignee', 'object_type',
                   'object_id', 'object', 'created', 'last_updated')
         brief_fields = ('id', 'url', 'display', 'event', 'position', 'title', 'offset')
+
+    def validate(self, data):
+        # As a nested field (a task on a completion) `data` is the task itself: nothing is set there.
+        if isinstance(data, dict):
+            current = (getattr(self.instance, 'object_type', None), getattr(self.instance, 'object_id', None))
+            picked = (data.get('object_type', current[0]), data.get('object_id', current[1]))
+            # An object the task has already stays, also when the caller may not view it.
+            if None not in picked and (picked[0].pk, picked[1]) != (getattr(current[0], 'pk', None), current[1]):
+                self.check_object(*picked)
+        return super().validate(data)
 
 
 class TaskCompletionSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
@@ -260,7 +332,7 @@ class TaskCompletionSerializer(ChangeLogMessageSerializer, ValidatedModelSeriali
         return super().validate(data)
 
 
-class ComplianceRuleSerializer(NetBoxModelSerializer):
+class ComplianceRuleSerializer(PickerPermissionMixin, NetBoxModelSerializer):
     """A compliance rule. Which objects it covers: compliance-rule-objects."""
     event_types = SerializedPKRelatedField(
         queryset=EventType.objects.all(), serializer=EventTypeSerializer, nested=True, many=True,
@@ -283,11 +355,12 @@ class ComplianceRuleSerializer(NetBoxModelSerializer):
         brief_fields = ('id', 'url', 'display', 'name', 'description')
 
 
-class ComplianceRuleObjectSerializer(ChangeLogMessageSerializer, ValidatedModelSerializer):
+class ComplianceRuleObjectSerializer(HiddenObjectMixin, ChangeLogMessageSerializer, ValidatedModelSerializer):
     """A compliance rule's link to one NetBox object, checked like an event's."""
     rule = ComplianceRuleSerializer(nested=True)
     object_type = ContentTypeField(queryset=linkable_object_types())
     object = GFKSerializerField(read_only=True)
+    object_names = ('object', 'object_repr', 'display')
 
     class Meta:
         model = ComplianceRuleObject
@@ -295,6 +368,12 @@ class ComplianceRuleObjectSerializer(ChangeLogMessageSerializer, ValidatedModelS
                   'created', 'last_updated')
         read_only_fields = ('object_repr',)
         brief_fields = ('id', 'url', 'display', 'rule', 'object_type', 'object_id', 'exclude')
+
+    def validate_rule(self, rule):
+        request = self.context.get('request')
+        if request is not None and not visible([rule], request.user):
+            raise serializers.ValidationError('No such rule.')
+        return rule
 
     # The same checks as an event's link: the object exists, the caller may see it, it may be excluded.
     validate = EventObjectSerializer.validate

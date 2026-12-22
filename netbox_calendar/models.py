@@ -32,7 +32,12 @@ from utilities.fields import ColorField
 
 from . import recurrence
 from .choices import (
-    ComplianceStatusChoices, EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices,
+    ComplianceStatusChoices,
+    EventStatusChoices,
+    ImpactChoices,
+    IntervalUnitChoices,
+    NoticeChoices,
+    TaskListChoices,
 )
 
 
@@ -229,7 +234,7 @@ class Event(NetBoxModel):
         help_text=_('No end yet: shown up to today until resolved.'),
     )
     event_owner = models.ForeignKey(
-        to=settings.AUTH_USER_MODEL, verbose_name=_('event_owner'), on_delete=models.SET_NULL,
+        to=settings.AUTH_USER_MODEL, verbose_name=_('owner'), on_delete=models.SET_NULL,
         related_name='+', blank=True, null=True,
     )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
@@ -759,7 +764,8 @@ class OccurrenceChange(ChangeLoggedModel):
             if self.start < self.event.start:
                 # Lists, the status job and conflicts look for a series from its start on.
                 raise ValidationError({'start': _('An occurrence cannot move before the series starts.')})
-            if self.start == self.original_start and self.end == recurrence.occurrence_end(self.event, self.original_start):
+            usual = (self.original_start, recurrence.occurrence_end(self.event, self.original_start))
+            if (self.start, self.end) == usual:
                 raise ValidationError(_('These are the original times. Bring the occurrence back instead.'))
         if not (self.reason or '').strip():
             raise ValidationError({'reason': _('Give a reason.')})
@@ -919,7 +925,7 @@ class TaskCompletion(ChangeLoggedModel):
 
 class ComplianceRule(NetBoxModel):
     """
-    "Devices with role IP Camera must have an Upgrade event every year."
+    "Devices with role UPS must have an Upgrade event every year."
     Which devices and VMs a rule covers is read from its links exactly as an
     event's are (lookup.Targets); which events count and the interval are
     here. compliance.py works out where each object stands.

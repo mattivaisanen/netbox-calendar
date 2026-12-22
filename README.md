@@ -1,80 +1,50 @@
 # netbox-calendar
 
-A NetBox plugin for planning work on your network. It keeps a calendar of
-upgrades, planned downtime, maintenance and any other scheduled event, ties
-each event to the NetBox objects it affects, and tells the right people
-before it happens.
+A calendar for planned work on your network, inside NetBox. You add an
+upgrade, a planned outage or any other event, link it to the devices and
+sites it affects, and NetBox shows it on their pages and tells the right
+people before it starts. It is for teams who want everyone to see what is
+planned, when, and what it touches.
 
-With it, you can see on a device, site or circuit page what is planned for
-it, see in one view what is happening this month, and have the events in
-Outlook or any other calendar app.
-
-## How it works
-
-- **Events** have a type (Upgrade, Planned downtime, Planned maintenance,
-  Change freeze, or your own), a time, an impact and a status. They can
-  repeat on any iCal rule: every month on the 2nd Tuesday, every year on
-  1 June, every other week on Monday and Thursday, and so on.
-- **Objects:** link an event to any NetBox objects (devices, sites, circuits,
-  VMs, other plugins' models). Kinds combine as a rule: "role *core* at site
-  *dc-2*, except rack *R4*" covers exactly those devices, including ones
-  added later.
-- **People:** each event has an owner and people in roles (Technical
-  contact, Participant, Observer, or your own). Roles decide who may edit
-  the event and who is notified. A whole user group, or a contact without a
-  NetBox account, can be added too. Names are shown in full.
-- **Tasks:** a checklist, agenda or runbook per event. Each task can have a
-  time (09:30, or 30 minutes before the start) and an assignee, and is
-  marked in progress or done on the event page. A repeating event has a fresh checklist for
-  every occurrence. Tasks can be made for each affected object in one go,
-  and listed as ordered steps (optionally enforced) or in any order.
-- **Notifications** go out when an event is scheduled, changed or cancelled,
-  before it starts (reminders), when it starts and when it ends: NetBox's
-  bell, NetBox Event Rules (webhooks, scripts) and, if you want, e-mail with
-  a calendar invite attached.
+![The month view](docs/images/month.png)
 
 ## Features
 
-- Month view, a timeline of all events, and an Upcoming Events dashboard
-  widget.
-- An Events card and a "running now" banner on device, VM, rack, circuit,
-  site and location pages (configurable with `card_models`). Events on a
-  site, location, rack or cluster also show on the devices and VMs in it.
-- Place an event at regions, sites or locations without making any device
-  part of it.
-- Schedule one event for many objects at once from any object list.
-- Compliance rules: require an event of a type every so often for a set of
-  devices and VMs (for example, every camera gets an upgrade once a year),
-  see which ones are late, and get notified when one falls behind.
-- Personal iCal feed for Outlook, Google Calendar and phones, and an `.ics`
-  download per event.
-- Calendar sync: each user connects their own Outlook, Google Calendar or
-  CalDAV calendar (Nextcloud, Fastmail, iCloud and others), and NetBox
-  keeps their events in it. It works when NetBox is only reachable inside
-  your network. Each service is off by default.
-- Ongoing events for unplanned issues: no end until someone presses
-  **Resolve**, shown day by day up to today.
-- Change freeze windows, shown in the top bar to everyone while they run.
-- A warning when another event overlaps on the same object.
-- Skip or move single occurrences of a repeating event, always with a
-  reason that shows on the event, in its journal and in notifications.
-- Scheduled change requests from netbox-change-approval on the calendar, if
-  that plugin is installed. It is not required.
-- REST API for everything, and settings superusers change in NetBox.
+- **Month view, timeline and list**, and an Upcoming Events dashboard widget.
+- **Events on object pages:** each device, VM, rack, circuit, site and
+  location shows what is planned for it.
+- **Any object:** link devices one by one, or by rule, such as "role *core*
+  at site *north*, except rack *R4*". Devices added later are included.
+- **Repeating events** on any iCal rule. Single occurrences can be skipped
+  or moved, with a reason.
+- **People and roles** decide who may edit an event and who is notified.
+- **Tasks:** a checklist or runbook per event, with times and assignees.
+- **Notices** before, at the start and at the end of an event, and when it
+  changes: NetBox's bell, Event Rules (webhooks, scripts) and e-mail.
+- **Outlook, Google Calendar and CalDAV sync**, an iCal feed per user and
+  an `.ics` download per event. Sync is off by default.
+- **Compliance rules:** require an event of a type every so often for a set
+  of devices and VMs, and see which ones are late.
+- **Ongoing events** for unplanned issues, open until someone resolves them.
+- **Change freezes**, shown in the top bar to everyone while they run.
+- **Overlap warnings** when two events affect the same object.
+- **Change requests** of netbox-change-approval on the calendar, if that
+  plugin is installed.
+- **REST API**, and settings that superusers change in NetBox.
 
 ## Requirements
 
-- NetBox 4.7 or later. NetBox refuses to load the plugin on older versions.
-- No other plugins.
-- NetBox's background worker (`rqworker`) running, for reminders and
-  start/end notices.
+- NetBox 4.7 or later (tested on 4.7.0 and 4.7.7). On an older NetBox the
+  plugin is skipped with a warning and NetBox starts without it.
+- NetBox's background worker (`rqworker`) running, for notices, automatic
+  status and calendar sync.
 
 ## Installation
 
 Install into NetBox's Python environment:
 
 ```bash
-pip install git+https://github.com/mattivaisanen/netbox-calendar.git
+pip install git+https://github.com/mattivaisanen/netbox-calendar.git@v0.2.0
 ```
 
 Enable it in `configuration.py`:
@@ -96,7 +66,7 @@ The plugin starts with four event types and three roles. Change them under
 ## Upgrading
 
 ```bash
-pip install --upgrade --force-reinstall --no-deps git+https://github.com/mattivaisanen/netbox-calendar.git
+pip install --upgrade git+https://github.com/mattivaisanen/netbox-calendar.git@v0.2.0
 cd /opt/netbox/netbox && python manage.py migrate
 ```
 

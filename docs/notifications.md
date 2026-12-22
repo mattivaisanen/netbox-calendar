@@ -205,7 +205,7 @@ E-mail goes out through NetBox's own `EMAIL` setting in
 `configuration.py`, from its `SERVER_EMAIL` address. To use it:
 
 1. Make sure NetBox can send e-mail: `python manage.py sendtestemail
-   you@corp.internal` sends a test message.
+   you@example.com` sends a test message.
 2. Turn on **Direct e-mail** (Calendar → Settings, or `direct_email` in
    `configuration.py`).
 3. Turn on **Send e-mail** on each event type that should e-mail

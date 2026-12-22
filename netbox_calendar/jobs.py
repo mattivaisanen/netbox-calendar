@@ -24,6 +24,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from rq.timeouts import JobTimeoutException
 
 from core.choices import ObjectChangeActionChoices
 from core.events import OBJECT_UPDATED
@@ -94,10 +95,14 @@ def update_statuses(now):
                     continue
                 _set_status(event, status, request, queue)
             count += 1
+        except JobTimeoutException:
+            raise
         except Exception:
             logger.exception('Automatic status of event #%s failed', event.pk)
     try:
         flush_events(list(queue.values()))
+    except JobTimeoutException:
+        raise
     except Exception:
         logger.exception('Event rules for automatic status changes failed')
     return count
@@ -262,6 +267,8 @@ def send_notices(now=None):
             for kind, offset in due_notices(occurrence, now, grace):
                 try:
                     sent += _send_once(occurrence, kind, offset)
+                except JobTimeoutException:
+                    raise
                 except Exception:
                     logger.exception('Notice %s about event #%s failed', kind, event.pk)
     # Forgotten only when both sent and its occurrence are long past: a long

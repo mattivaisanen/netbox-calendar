@@ -38,7 +38,8 @@ def _in_redis(row):
     """
     import django_rq
     from rq.exceptions import NoSuchJobError
-    from rq.job import Job as RQJob, JobStatus
+    from rq.job import Job as RQJob
+    from rq.job import JobStatus
     from rq.worker import Worker
 
     connection = django_rq.get_queue(row.queue_name or 'default').connection

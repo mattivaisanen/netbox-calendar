@@ -11,7 +11,7 @@ classes and CSS from inc/targets.html). Rows are added and redrawn in place
   </div>
   <div class="row">
     <div class="col-sm-9 offset-sm-3">
-      <div class="calendar-targets">
+      <div class="nbcal-form-targets">
         <div class="card mb-3">
           <div id="calendar_person_rows">
             {% for row in form.people_rows %}
@@ -33,9 +33,9 @@ classes and CSS from inc/targets.html). Rows are added and redrawn in place
 </div>
 <style>
 /* A people row: the role takes the place of the objects row's mode and type, so the pickers line up. */
-.calendar-target-row.calendar-person-row { grid-template-areas: "role role remove" "picker picker picker"; }
-.calendar-person-role { grid-area: role; }
+.nbcal-form-target-row.nbcal-form-person-row { grid-template-areas: "role role remove" "picker picker picker"; }
+.nbcal-form-person-role { grid-area: role; }
 @container (min-width: 1100px) {
-  .calendar-target-row.calendar-person-row { grid-template-areas: "role role picker remove"; }
+  .nbcal-form-target-row.nbcal-form-person-row { grid-template-areas: "role role picker remove"; }
 }
 </style>

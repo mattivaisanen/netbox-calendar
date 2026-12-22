@@ -108,10 +108,14 @@ class Week:
         return max((bar.lane for bar in self.bars), default=0)
 
 
+def overlapping(after, before):
+    """Filter for the events that may have an occurrence in [after, before); a series is worked out later."""
+    return Q(start__lt=before) & (end_q('gt', after) | ~Q(rrule=''))
+
+
 def event_entries(queryset, after, before):
     """Entries for every occurrence of the events in `queryset` that overlaps [after, before)."""
-
-    events = queryset.filter(Q(start__lt=before), end_q('gt', after) | ~Q(rrule='')).select_related(
+    events = queryset.filter(overlapping(after, before)).select_related(
         'event_type',
     ).prefetch_related('occurrence_changes')
     found = []

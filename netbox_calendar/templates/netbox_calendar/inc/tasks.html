@@ -14,7 +14,7 @@ be ticked off in order (Event.tasks_in_order).
   </div>
   <div class="row">
     <div class="col-sm-9 offset-sm-3">
-      <div class="calendar-targets">
+      <div class="nbcal-form-targets">
         <div class="card mb-3">
           <div id="calendar_task_rows"{% if form.task_list.value == 'ordered' %} class="nbcal-ordered"{% endif %}>
             {% for row in form.task_rows %}
@@ -58,39 +58,39 @@ be ticked off in order (Event.tasks_in_order).
 </div>
 <style>
 /* A task row: number and drag handle, title, time, assignee, bin. Narrow pages put the time and assignee on a second line. */
-.calendar-target-row.calendar-task-row {
+.nbcal-form-target-row.nbcal-form-task-row {
   grid-template-columns: auto minmax(0, 1fr) 2.5rem;
   grid-template-areas: "move title remove" "move at at" "move assignee assignee";
 }
-.calendar-task-row { position: relative; }
-.calendar-task-move { grid-area: move; display: flex; align-items: center; height: 2.5rem; }
+.nbcal-form-task-row { position: relative; }
+.nbcal-form-task-move { grid-area: move; display: flex; align-items: center; height: 2.5rem; }
 /* The grip: a small rounded bar (like a sheet handle, but upright) on the row's left edge, clearer on hover. */
-.calendar-task-handle {
+.nbcal-form-task-handle {
   position: absolute; left: 0; top: 0; bottom: 0; width: .75rem;
   display: flex; align-items: center; justify-content: center; cursor: grab;
 }
-.calendar-task-handle::before {
+.nbcal-form-task-handle::before {
   content: ""; width: 4px; height: 1.75rem; border-radius: 2px;
   background: var(--tblr-secondary); opacity: .35;
 }
-.calendar-task-handle:hover::before, .calendar-task-handle:focus::before { opacity: .8; }
-.calendar-task-handle:focus { outline: none; }
-.calendar-task-row.calendar-dragging { opacity: .4; }
+.nbcal-form-task-handle:hover::before, .nbcal-form-task-handle:focus::before { opacity: .8; }
+.nbcal-form-task-handle:focus { outline: none; }
+.nbcal-form-task-row.nbcal-form-dragging { opacity: .4; }
 /* Row numbers for an ordered list, counted in the order shown. */
 #calendar_task_rows { counter-reset: nbcal-task; }
-.calendar-task-row { counter-increment: nbcal-task; }
-.calendar-task-num { display: none; min-width: 1.25rem; text-align: end; }
-#calendar_task_rows:not(.nbcal-ordered) .calendar-task-move { display: none; }
-.nbcal-ordered .calendar-task-num { display: block; }
-.nbcal-ordered .calendar-task-num::before { content: counter(nbcal-task) "."; }
-.calendar-task-title { grid-area: title; }
-.calendar-task-at { grid-area: at; }
-.calendar-task-assignee { grid-area: assignee; }
+.nbcal-form-task-row { counter-increment: nbcal-task; }
+.nbcal-form-task-num { display: none; min-width: 1.25rem; text-align: end; }
+#calendar_task_rows:not(.nbcal-ordered) .nbcal-form-task-move { display: none; }
+.nbcal-ordered .nbcal-form-task-num { display: block; }
+.nbcal-ordered .nbcal-form-task-num::before { content: counter(nbcal-task) "."; }
+.nbcal-form-task-title { grid-area: title; }
+.nbcal-form-task-at { grid-area: at; }
+.nbcal-form-task-assignee { grid-area: assignee; }
 /* The chosen assignee stays on one line, so the menu is as tall as the fields beside it. */
-.calendar-task-assignee .ts-control { flex-wrap: nowrap; }
-.calendar-task-assignee .ts-control > .item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbcal-form-task-assignee .ts-control { flex-wrap: nowrap; }
+.nbcal-form-task-assignee .ts-control > .item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (min-width: 1100px) {
-  .calendar-target-row.calendar-task-row {
+  .nbcal-form-target-row.nbcal-form-task-row {
     grid-template-columns: auto minmax(0, 1fr) 11.5rem 16rem 2.5rem;
     grid-template-areas: "move title at assignee remove";
   }
@@ -117,14 +117,14 @@ be ticked off in order (Event.tasks_in_order).
     let dragged = null;
     // Only the handle starts a drag, so text in the fields can still be selected.
     document.addEventListener('pointerdown', function (event) {
-      const row = event.target.closest('.calendar-task-row');
-      if (row) { row.draggable = Boolean(event.target.closest('[data-calendar-drag-handle]')); }
+      const row = event.target.closest('.nbcal-form-task-row');
+      if (row) { row.draggable = Boolean(event.target.closest('[data-nbcal-drag-handle]')); }
     });
     document.addEventListener('dragstart', function (event) {
-      const row = event.target.closest && event.target.closest('.calendar-task-row');
+      const row = event.target.closest && event.target.closest('.nbcal-form-task-row');
       if (!row || !row.draggable) { return; }
       dragged = row;
-      row.classList.add('calendar-dragging');
+      row.classList.add('nbcal-form-dragging');
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', '');
     });
@@ -135,7 +135,7 @@ be ticked off in order (Event.tasks_in_order).
       if (!dragged || !dragged.parentNode.contains(event.target)) { return; }
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
-      const over = event.target.closest('.calendar-task-row');
+      const over = event.target.closest('.nbcal-form-task-row');
       if (!over || over === dragged) { return; }
       const box = over.getBoundingClientRect();
       const before = event.clientY < box.top + box.height / 2 ? over : over.nextSibling;
@@ -146,15 +146,15 @@ be ticked off in order (Event.tasks_in_order).
     });
     document.addEventListener('dragend', function () {
       if (!dragged) { return; }
-      dragged.classList.remove('calendar-dragging');
+      dragged.classList.remove('nbcal-form-dragging');
       dragged.draggable = false;
       dragged = null;
     });
     document.addEventListener('keydown', function (event) {
-      const handle = event.target.closest && event.target.closest('[data-calendar-drag-handle]');
+      const handle = event.target.closest && event.target.closest('[data-nbcal-drag-handle]');
       if (!handle || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) { return; }
       event.preventDefault();
-      const row = handle.closest('.calendar-task-row');
+      const row = handle.closest('.nbcal-form-task-row');
       if (event.key === 'ArrowUp' && row.previousElementSibling) {
         row.parentNode.insertBefore(row, row.previousElementSibling);
       } else if (event.key === 'ArrowDown' && row.nextElementSibling) {
