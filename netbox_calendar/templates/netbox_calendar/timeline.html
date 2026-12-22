@@ -7,10 +7,10 @@
 {% block subtitle %}
   <div class="text-secondary">
     {% if past %}
-      {% blocktrans %}The last {{ days }} days, newest first.{% endblocktrans %}
+      {% blocktrans %}Events of the last {{ days }} days, newest first.{% endblocktrans %}
       <a href="?{{ query }}">{% trans "Show upcoming" %}</a>
     {% else %}
-      {% blocktrans %}Running now and the next {{ days }} days.{% endblocktrans %}
+      {% blocktrans %}Current events and events in the next {{ days }} days.{% endblocktrans %}
       <a href="?past=true{% if query %}&{{ query }}{% endif %}">{% trans "Show past" %}</a>
     {% endif %}
   </div>
@@ -57,7 +57,7 @@
             <div class="col">
               <span class="fw-bold{% if entry.is_cancelled %} text-decoration-line-through{% endif %}">{{ entry.title }}</span>
               {% if entry.ongoing %}<span class="badge text-bg-blue ms-1"><i class="mdi mdi-progress-clock"></i> {% trans "Ongoing" %}</span>
-              {% elif entry.is_running %}<span class="badge text-bg-blue ms-1">{% trans "Running" %}</span>{% endif %}
+              {% elif entry.is_running %}<span class="badge text-bg-blue ms-1">{% trans "In progress" %}</span>{% endif %}
               {% if entry.event %}
                 <div class="small text-secondary text-truncate">
                   {{ entry.event.link_names|join:", " }}
@@ -75,12 +75,12 @@
     </div>
   </div>
 {% empty %}
-  <div class="card"><div class="card-body text-secondary">{% trans "Nothing scheduled in this range." %}</div></div>
+  <div class="card"><div class="card-body text-secondary">{% trans "No events in this period." %}</div></div>
 {% endfor %}
 
 <div class="text-center my-3">
   <a class="btn btn-outline-secondary" href="?days={{ more_days }}{% if past %}&past=true{% endif %}{% if query %}&{{ query }}{% endif %}">
-    {% if past %}{% trans "Further Back" %}{% else %}{% trans "Further Ahead" %}{% endif %}
+    {% if past %}{% trans "Earlier Events" %}{% else %}{% trans "Later Events" %}{% endif %}
   </a>
 </div>
 

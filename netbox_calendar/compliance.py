@@ -173,7 +173,7 @@ def notice_data(rule, rows):
         parts.append(_('{count} not compliant').format(count=len(missing)))
     if due:
         parts.append(_('{count} due soon').format(count=len(due)))
-    message = _('{rule}: {parts}. Rule: {types} {interval}.').format(
+    message = _('{rule}: {parts}. The rule requires {types} {interval}.').format(
         rule=rule.name, parts=', '.join(parts),
         types=' / '.join(str(event_type) for event_type in rule.event_types.all()), interval=rule.interval_text,
     )

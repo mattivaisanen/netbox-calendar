@@ -3,7 +3,7 @@
 {# Same list markup and spacing as NetBox core widgets (object counts, bookmarks). #}
 {% if denied %}
   <p class="text-center text-muted">
-    <i class="mdi mdi-lock-outline"></i> {% trans "You may not view events." %}
+    <i class="mdi mdi-lock-outline"></i> {% trans "You do not have permission to view events." %}
   </p>
 {% else %}
   <div class="list-group list-group-flush">
@@ -25,7 +25,7 @@
     {% empty %}
       <div class="list-group-item px-1 py-2 text-center text-muted">
         <i class="mdi mdi-information-outline"></i>
-        {% blocktrans %}Nothing scheduled in the next {{ days }} days.{% endblocktrans %}
+        {% blocktrans %}No events in the next {{ days }} days.{% endblocktrans %}
       </div>
     {% endfor %}
     {# Last row links to the calendar, with the count of events left out by the limit. #}

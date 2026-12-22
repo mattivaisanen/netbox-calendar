@@ -52,7 +52,7 @@ def _valid_models(value):
     unknown = plugin_settings.unknown_models(value)
     if unknown:
         raise forms.ValidationError(
-            _('Unknown object type: %(labels)s. Use app_label.model, such as dcim.device.'),
+            _('Unknown object types: %(labels)s. Use the format app_label.model, for example dcim.device.'),
             params={'labels': ', '.join(unknown)},
         )
 

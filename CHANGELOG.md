@@ -27,6 +27,11 @@ Changed:
 - Disconnecting a calendar and resetting the feed address ask first in a
   NetBox dialog.
 - Colors come from NetBox's theme, apart from those set on event types.
+- All texts are reviewed and use clear, standard English. *Length* is now
+  *Duration*, *Force order* is *Require this order*, *Scope roll-up* is
+  *Include child objects*, *Live refresh* is *Automatic refresh* and *Re-sync*
+  is *Sync Again*. Stored values, settings and API fields keep their names;
+  column headings in exports and label texts in the API follow the new texts.
 
 Fixed:
 

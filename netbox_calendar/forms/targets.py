@@ -75,7 +75,8 @@ def target_type_groups(exclude=False):
     # Without the scope roll-up a site, role, ... is just one more object.
     matching = DEVICE_MATCHES if plugin_settings.get_setting('scope_rollup', True) else ()
     groups = [
-        (_('Devices and VMs by'), [(label, types[label].name.capitalize()) for label in ordered if label in matching]),
+        (_('Devices and virtual machines '
+           'by'), [(label, types[label].name.capitalize()) for label in ordered if label in matching]),
         (_('Specific objects'), [
             (label, types[label].name.capitalize()) for label in ordered if label not in matching
         ]),
@@ -249,7 +250,7 @@ class TargetFieldsMixin(LoadedAtMixin):
             if exclude:
                 both = set(self.cleaned_data.get(name) or ()) & set(self.cleaned_data.get(target_field(label)) or ())
                 if both:
-                    self.add_error(name, _('Included and excluded at once: {objects}.').format(
+                    self.add_error(name, _('These objects are both included and excluded: {objects}.').format(
                         objects=', '.join(str(obj) for obj in both),
                     ))
 

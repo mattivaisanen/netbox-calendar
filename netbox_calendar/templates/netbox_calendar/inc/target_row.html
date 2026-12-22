@@ -17,10 +17,10 @@ says how many were added and which names were not found.
     </select>
   </div>
   <div class="nbcal-form-target-type">
-    <select name="target_type" class="form-select" aria-label="{% trans 'Type of object' %}"
+    <select name="target_type" class="form-select" aria-label="{% trans 'Object type' %}"
             hx-get="{% url 'plugins:netbox_calendar:event_target_row' %}" hx-trigger="change"
             hx-include="closest .nbcal-form-target-row" hx-target="closest .nbcal-form-target-row" hx-swap="outerHTML">
-      <option value="">{% trans "Choose a type..." %}</option>
+      <option value="">{% trans "Select a type…" %}</option>
       {% for group, options in type_groups %}
         <optgroup label="{{ group }}">
           {% for value, name in options %}
@@ -49,14 +49,14 @@ says how many were added and which names were not found.
             {% for name in paste_missing %}<span data-nbcal-missing>{{ name }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}
             {% if not exclude %}
               <button type="button" class="btn btn-sm btn-ghost-primary" data-nbcal-paste-other>
-                <i class="mdi mdi-plus"></i> {% trans "Add to Not in NetBox" %}
+                <i class="mdi mdi-plus"></i> {% trans 'Add to "Not in NetBox"' %}
               </button>
             {% endif %}
           {% endif %}
         </div>
       {% endif %}
     {% else %}
-      <input type="text" class="form-control" disabled placeholder="{% trans 'Choose a type first' %}">
+      <input type="text" class="form-control" disabled placeholder="{% trans 'Select a type first' %}">
     {% endif %}
   </div>
   <button type="button" class="btn btn-outline-danger btn-icon" data-nbcal-remove-row title="{% trans 'Remove row' %}">

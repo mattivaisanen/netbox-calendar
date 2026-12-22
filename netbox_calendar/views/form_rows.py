@@ -219,14 +219,14 @@ class EventTargetsPreviewView(ConditionalLoginRequiredMixin, View):
         included = []
         criteria = [_phrase(objs) for objs in targets.criteria.values()]
         if targets.filter_is_criterion:
-            criteria.append(format_html(_('matching the filter <code>{}</code>'), event.filter_query))
+            criteria.append(format_html(_('that match the filter <code>{}</code>'), event.filter_query))
         if criteria:
             joined = mark_safe(format_html(' <strong>{}</strong> ', _('and')).join(criteria))
             included.append(format_html(_('Devices and VMs with {}'), joined))
         included += [_phrase(objs, first=True) for objs in _by_type(targets.picked)]
         if event.filter_object_type_id and not targets.filter_is_criterion and targets.filter_model:
             included.append(format_html(
-                _('{} matching the filter <code>{}</code>'),
+                _('{} that match the filter <code>{}</code>'),
                 targets.filter_model._meta.verbose_name_plural.capitalize(), event.filter_query,
             ))
         excluded = []

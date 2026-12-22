@@ -7,12 +7,12 @@
   {% if object.ongoing and can_edit %}
     {# Give the ongoing event its end. #}
     <a href="{% url 'plugins:netbox_calendar:event_resolve' pk=object.pk %}" class="btn btn-success"
-       title="{% trans 'Set the end time and mark Done' %}">
+       title="{% trans 'Set the end time and change the status to Done' %}">
       <i class="mdi mdi-check-circle-outline"></i> {% trans "Resolve" %}
     </a>
   {% endif %}
   <a href="{% url 'plugins:netbox_calendar:event_ics' pk=object.pk %}" class="btn btn-outline-primary"
-     title="{% trans 'Download as an .ics file for Outlook or another calendar' %}">
+     title="{% trans 'Download an .ics file for Outlook or another calendar' %}">
     <i class="mdi mdi-calendar-export"></i> {% trans "Add to Calendar" %}
   </a>
 {% endblock %}
@@ -101,9 +101,9 @@
   <div class="alert alert-warning" role="alert">
     <i class="mdi mdi-alert"></i>
     {% if other.all_day %}
-      {% blocktrans with link=other|linkify start=occurrence.start|date:"SHORT_DATE_FORMAT" %}Overlaps with {{ link }} ({{ start }}) on a shared object.{% endblocktrans %}
+      {% blocktrans with link=other|linkify start=occurrence.start|date:"SHORT_DATE_FORMAT" %}At the same time as {{ link }} ({{ start }}), for a shared object.{% endblocktrans %}
     {% else %}
-      {% blocktrans with link=other|linkify start=occurrence.start|date:"SHORT_DATETIME_FORMAT" %}Overlaps with {{ link }} ({{ start }}) on a shared object.{% endblocktrans %}
+      {% blocktrans with link=other|linkify start=occurrence.start|date:"SHORT_DATETIME_FORMAT" %}At the same time as {{ link }} ({{ start }}), for a shared object.{% endblocktrans %}
     {% endif %}
   </div>
 {% endfor %}
@@ -131,9 +131,9 @@
           <tr>
             <th scope="row">{% trans "Occurrence" %}</th>
             <td>
-              {% if shown_state == 'running' %}<span class="badge text-bg-blue">{% trans "Running now" %}</span>
-              {% elif shown_state == 'next' %}<span class="badge text-bg-blue">{% trans "Next" %}</span>
-              {% else %}<span class="text-secondary">{% trans "Last occurrence (series ended)" %}</span>{% endif %}
+              {% if shown_state == 'running' %}<span class="badge text-bg-blue">{% trans "In progress" %}</span>
+              {% elif shown_state == 'next' %}<span class="badge text-bg-blue">{% trans "Next occurrences" %}</span>
+              {% else %}<span class="text-secondary">{% trans "Last occurrence (the series has ended)" %}</span>{% endif %}
             </td>
           </tr>
         {% endif %}
@@ -165,12 +165,12 @@
             {% if object.rrule %}
               {{ object.recurrence_text }}{% if object.is_endless %}<span class="badge text-bg-secondary ms-2">{% trans "No end" %}</span>{% endif %}
               <div class="small text-secondary font-monospace">{{ object.rrule }}</div>
-            {% else %}{% trans "Once" %}{% endif %}
+            {% else %}{% trans "Does not repeat" %}{% endif %}
           </td>
         </tr>
         {% if object.rrule %}
           <tr>
-            <th scope="row">{% trans "Series began" %}</th>
+            <th scope="row">{% trans "Series started" %}</th>
             <td>{% if object.all_day %}{{ object.start|date:"DATE_FORMAT" }}{% else %}{{ object.start|date:"DATETIME_FORMAT" }}{% endif %}</td>
           </tr>
         {% endif %}
@@ -249,7 +249,7 @@
                   {% if can_edit %}
                     {# Skip or move this occurrence, with a reason. #}
                     <a href="{% url 'plugins:netbox_calendar:event_occurrence' pk=object.pk %}?occurrence={{ occurrence.original_start.isoformat|urlencode }}"
-                       class="btn btn-sm btn-outline-secondary" title="{% trans 'Skip or move this one occurrence' %}">
+                       class="btn btn-sm btn-outline-secondary" title="{% trans 'Skip or move this occurrence' %}">
                       <i class="mdi mdi-pencil"></i> {% trans "Edit" %}
                     </a>
                   {% endif %}
@@ -280,12 +280,12 @@
                     {% if object.all_day %}{{ change.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ change.start|date:"SHORT_DATE_FORMAT" }} {{ change.start|isotime:"minutes" }} - {{ change.end|isotime:"minutes" }}{% endif %}
                   {% endif %}
                   <div class="small nbcal-wrap">{{ change.reason }}</div>
-                  {% if not active %}<div class="small">{% trans "Not in the series (time or recurrence changed)" %}</div>{% endif %}
+                  {% if not active %}<div class="small">{% trans "Not in the series, because the time or recurrence was changed" %}</div>{% endif %}
                 </td>
                 <td class="text-end">
                   {% if can_edit %}
                     <a href="{% url 'plugins:netbox_calendar:event_occurrence' pk=object.pk %}?occurrence={{ change.original_start.isoformat|urlencode }}"
-                       class="btn btn-sm btn-outline-secondary" title="{% trans 'Change or bring back this occurrence' %}">
+                       class="btn btn-sm btn-outline-secondary" title="{% trans 'Change or restore this occurrence' %}">
                       <i class="mdi mdi-pencil"></i> {% trans "Edit" %}
                     </a>
                   {% endif %}
@@ -325,7 +325,7 @@
             {% url 'plugins:netbox_calendar:event_affected_export' pk=object.pk as export_url %}
             <div class="dropdown d-inline-block">
               <button type="button" class="btn btn-ghost-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="mdi mdi-download" aria-hidden="true"></i> {% trans "Export Affected" %}
+                <i class="mdi mdi-download" aria-hidden="true"></i> {% trans "Export Affected Objects" %}
               </button>
               <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="{{ export_url }}?format=csv">CSV</a></li>
@@ -353,8 +353,8 @@
                   {# The count sits by the kind, as the counts in the card headers do. #}
                   {{ group.name }}&nbsp;<span class="badge text-bg-secondary nbcal-count ms-1">{{ group.links|length }}</span>
                 </th>
-                <td class="nbcal-joined" title="{% for link in group.links %}{% if link.hidden %}{% trans "Object you may not view" %}{% else %}{{ link.object|default:link.object_repr }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}">
-                  {% for link in group.preview %}{% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                <td class="nbcal-joined" title="{% for link in group.links %}{% if link.hidden %}{% trans "Object that you do not have permission to view" %}{% else %}{{ link.object|default:link.object_repr }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}">
+                  {% for link in group.preview %}{% if link.hidden %}<span class="text-secondary">{% trans "Object that you do not have permission to view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
                   {% if group.more %}<span class="text-secondary">{% blocktrans with more=group.more %}and {{ more }} more{% endblocktrans %}</span>{% endif %}
                 </td>
                 <td class="nbcal-act">
@@ -369,7 +369,7 @@
                   <tr>
                     <th scope="row"></th>
                     <td>
-                      {% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
+                      {% if link.hidden %}<span class="text-secondary">{% trans "Object that you do not have permission to view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
                     </td>
                     <td class="nbcal-act">
                       {% if can_edit %}
@@ -392,7 +392,7 @@
                     {% endif %}
                   </th>
                   <td>
-                    {% if link.hidden %}<span class="text-secondary">{% trans "Object you may not view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
+                    {% if link.hidden %}<span class="text-secondary">{% trans "Object that you do not have permission to view" %}</span>{% elif link.object %}{{ link.object|linkify }}{% else %}<s>{{ link.object_repr }}</s> <span class="small text-secondary">({% trans "deleted" %})</span>{% endif %}
                   </td>
                   <td class="nbcal-act">
                     {% if can_edit %}
@@ -443,7 +443,7 @@
       {# Things the event affects that are not in NetBox, by name only; laid out like the tables above. #}
       <div class="card nbcal-objects">
         <h2 class="card-header">
-          {% trans "Affected Other" %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ object.other_affected|length }}</span>
+          {% trans "Other Affected Objects" %}<span class="badge text-bg-secondary nbcal-count ms-2">{{ object.other_affected|length }}</span>
           {% if can_edit %}
             <div class="card-actions">
               <button type="button" class="btn btn-ghost-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#nbcal-other-add" aria-expanded="false">
@@ -458,8 +458,8 @@
               <form action="{% url 'plugins:netbox_calendar:event_other_affected' pk=object.pk %}" method="post" class="d-flex gap-2">
                 {% csrf_token %}
                 <input type="text" name="names" class="form-control" required
-                       placeholder="{% trans 'Names, comma-separated' %}"
-                       aria-label="{% trans 'Other affected' %}">
+                       placeholder="{% trans 'Names separated by commas' %}"
+                       aria-label="{% trans 'Other affected items' %}">
                 <button type="submit" class="btn btn-primary text-nowrap">{% trans "Add" %}</button>
               </form>
             </div>

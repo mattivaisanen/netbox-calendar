@@ -102,5 +102,5 @@ def render(text, context, default=DEFAULT):
         try:
             return _environment().from_string(clean(text)).render(**context).strip()
         except TemplateError:
-            logger.exception('Notification template failed; using the default')
+            logger.exception('The notification template failed. The default template is used')
     return _environment().from_string(default).render(**context).strip()

@@ -169,7 +169,7 @@ class PageTests(TestCase):
     def test_card_only_on_chosen_object_types(self):
         # Unknown types are refused on the Settings page.
         response = self.client.post(url('settings') + '?tab=general', {'card_models': 'dcim.nothing'})
-        self.assertContains(response, 'Unknown object type: dcim.nothing')
+        self.assertContains(response, 'Unknown object types: dcim.nothing')
 
         # Devices left out: the device page has no Events card.
         self.client.post(
@@ -233,7 +233,7 @@ class PageTests(TestCase):
         # A role with nobody picked is refused.
         response = self.client.post(url('event_person_add', self.event.pk), {'role': technical.pk})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Pick at least one')
+        self.assertContains(response, 'Select at least one')
 
     def test_end_by_length_or_end_date_and_repeat_ends(self):
         start = (timezone.localtime() + timedelta(days=3)).replace(hour=10, minute=0, second=0, microsecond=0)
@@ -609,6 +609,6 @@ class APITests(TestCase):
                 reverse('plugins:netbox_calendar:event_bulk_import'),
                 {'data': row, 'format': 'csv', 'csv_delimiter': ','},
             )
-            errors.append(response.content.count(b'You may not pick other users as the owner.'))
+            errors.append(response.content.count(b'You do not have permission to select another user as the owner.'))
         self.assertEqual(errors, [1, 1])
         self.assertFalse(Event.objects.filter(title='Swap PSU').exists())

@@ -20,7 +20,7 @@ planned, when, and what it touches.
 - **People and roles** decide who may edit an event and who is notified.
 - **Tasks:** a checklist or runbook per event, with times and assignees.
 - **Notices** before, at the start and at the end of an event, and when it
-  changes: NetBox's bell, Event Rules (webhooks, scripts) and e-mail.
+  changes: NetBox's bell, Event Rules (webhooks, scripts) and email.
 - **Outlook, Google Calendar and CalDAV sync**, an iCal feed per user and
   an `.ics` download per event. Sync is off by default.
 - **Compliance rules:** require an event of a type every so often for a set
@@ -95,7 +95,7 @@ See [docs/installation.md](docs/installation.md#uninstalling) for details.
 - [Installation, upgrading and uninstalling](docs/installation.md)
 - [Using the calendar](docs/usage.md)
 - [Configuration](docs/configuration.md)
-- [Notifications, webhooks and e-mail](docs/notifications.md)
+- [Notifications, webhooks and email](docs/notifications.md)
 - [Calendar sync: Outlook, Google Calendar, CalDAV](docs/calendar-sync.md)
 - [Developer notes](DEVELOPER.md)
 - [Changelog](CHANGELOG.md)

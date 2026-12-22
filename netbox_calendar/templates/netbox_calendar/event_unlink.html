@@ -14,7 +14,7 @@
         <p>
           {% blocktrans with type=link.object_type.name|bettertitle object=link.object_repr event=object %}Unlink {{ type }} <strong>{{ object }}</strong> from <strong>{{ event }}</strong>?{% endblocktrans %}
         </p>
-        <p class="text-secondary small mb-0">{% trans "The object itself is not changed. It can be linked again later." %}</p>
+        <p class="text-secondary small mb-0">{% trans "The object itself does not change. You can link it again later." %}</p>
       </div>
       <div class="card-footer text-end">
         <form method="post">

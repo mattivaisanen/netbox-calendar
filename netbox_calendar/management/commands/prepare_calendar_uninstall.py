@@ -67,13 +67,13 @@ def _rows():
         'notifications': Notification.objects.filter(**ours),
         'bookmarks': Bookmark.objects.filter(**ours),
         'subscriptions': Subscription.objects.filter(**ours),
-        'changelog entries': ObjectChange.objects.filter(
+        'change log entries': ObjectChange.objects.filter(
             Q(changed_object_type__app_label=APP_LABEL) | Q(related_object_type__app_label=APP_LABEL)
         ),
         'journal entries': JournalEntry.objects.filter(assigned_object_type__app_label=APP_LABEL),
         'tag assignments': TaggedItem.objects.filter(content_type__app_label=APP_LABEL),
         'image attachments': ImageAttachment.objects.filter(**ours),
-        'saved table configs': TableConfig.objects.filter(**ours),
+        'saved table configurations': TableConfig.objects.filter(**ours),
         'search index entries': CachedValue.objects.filter(**ours),
         # Queued ones are cancelled separately (_queued_jobs).
         'finished background jobs': Job.objects.filter(**ours).exclude(
@@ -127,10 +127,10 @@ def _queued_jobs():
 
 class Command(BaseCommand):
     help = (
-        "Delete NetBox rows that point at this plugin's objects (notifications, bookmarks, subscriptions, "
-        'changelog and journal entries, tag assignments), take its object types off custom fields, tags, '
-        'event rules, permissions and the like, and remove the Upcoming Events dashboard widget, so NetBox '
-        'keeps working after the plugin is removed.'
+        "Delete the NetBox records that refer to this plugin's objects, such as notifications, bookmarks, "
+        "subscriptions, change log entries, journal entries and tag assignments. Also remove its object "
+        "types from custom fields, tags, event rules and permissions, and remove the Upcoming Events "
+        "dashboard widget. Run this command before you uninstall the plugin."
     )
 
     def add_arguments(self, parser):
@@ -153,15 +153,15 @@ class Command(BaseCommand):
             deleted = [str(obj) for obj in objects if _only_ours(obj)]
             kept = [str(obj) for obj in objects if not _only_ours(obj)]
             if kept:
-                self.stdout.write(f'{label} to take calendar object types off: {", ".join(kept)}')
+                self.stdout.write(f"{label} to remove calendar object types from: {', '.join(kept)}")
             if deleted:
-                self.stdout.write(f'{label} only for calendar objects, to delete: {", ".join(deleted)}')
+                self.stdout.write(f"{label} used only for calendar objects, to delete: {', '.join(deleted)}")
         if object_fields:
             names = ', '.join(str(field) for field in object_fields)
-            self.stdout.write(f'custom fields pointing at calendar objects, to delete: {names}')
+            self.stdout.write(f'custom fields that refer to calendar objects, to delete: {names}')
         if event_rules:
             names = ', '.join(str(rule) for rule in event_rules)
-            self.stdout.write(f'event rules to take calendar notices off: {names}')
+            self.stdout.write(f'event rules to remove calendar notifications from: {names}')
         if jobs:
             self.stdout.write(f'{len(jobs)} queued calendar background jobs')
         self.stdout.write(f'{len(dashboards)} dashboards with the Upcoming Events widget')
@@ -169,7 +169,7 @@ class Command(BaseCommand):
         if dry_run:
             return
         if interactive and input('Remove these? [y/N] ').strip().lower() not in ('y', 'yes'):
-            self.stdout.write('Nothing removed.')
+            self.stdout.write('Nothing was removed.')
             return
 
         with transaction.atomic():
@@ -199,5 +199,5 @@ class Command(BaseCommand):
         for job in jobs:
             job.delete()  # Also takes it off the worker's queue; not undone by a rollback, so last.
         self.stdout.write(self.style.SUCCESS(
-            'Done. You can now take netbox_calendar out of PLUGINS and restart NetBox.'
+            'Done. You can now remove netbox_calendar from PLUGINS and restart NetBox.'
         ))

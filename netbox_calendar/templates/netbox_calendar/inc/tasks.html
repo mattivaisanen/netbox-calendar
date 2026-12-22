@@ -35,11 +35,11 @@ be ticked off in order (Event.tasks_in_order).
             </button>
             <span id="calendar_task_note" class="form-text m-0 flex-grow-1">{% trans "Time is optional. Tasks move with the event." %}</span>
             {# Force order (form.tasks_in_order): a checkbox, only for an ordered list. #}
-            <div class="form-check m-0" title="{% trans 'Tasks can only be ticked off in their listed order' %}">
+            <div class="form-check m-0" title="{% trans 'Tasks can only be completed in the listed order' %}">
               <input type="checkbox" class="form-check-input" name="{{ form.tasks_in_order.html_name }}"
                      id="{{ form.tasks_in_order.id_for_label }}" {% if form.tasks_in_order.value %}checked{% endif %}
                      {% if form.task_list.value != 'ordered' %}disabled{% endif %}>
-              <label class="form-check-label" for="{{ form.tasks_in_order.id_for_label }}">{% trans "Force order" %}</label>
+              <label class="form-check-label" for="{{ form.tasks_in_order.id_for_label }}">{% trans "Require this order" %}</label>
             </div>
             {# The list style as two toggle buttons (form.task_list). #}
             <div class="btn-group" role="group" aria-label="{% trans 'Task list' %}">

@@ -5,7 +5,7 @@
   <h2 class="card-header">
     {% trans "Events" %}
     <div class="card-actions">
-      <a href="{{ list_url }}" class="btn btn-ghost-secondary btn-sm" title="{% trans 'All events linked here' %}">
+      <a href="{{ list_url }}" class="btn btn-ghost-secondary btn-sm" title="{% trans 'All events linked to this object' %}">
         <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i> {% trans "View All" %}
       </a>
       {% if can_add %}
@@ -23,7 +23,7 @@
             <span class="badge me-1" style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};">{{ entry.type_name }}</span>
             <a href="{{ entry.url }}">{{ entry.title }}</a>
             {% if entry.ongoing %}<span class="badge text-bg-blue ms-1">{% trans "Ongoing" %}</span>
-            {% elif entry.is_running %}<span class="badge text-bg-blue ms-1">{% trans "Running" %}</span>{% endif %}
+            {% elif entry.is_running %}<span class="badge text-bg-blue ms-1">{% trans "In progress" %}</span>{% endif %}
           </td>
           <td class="text-end text-nowrap">
             {% if entry.ongoing %}{% blocktrans with day=entry.start|date:"SHORT_DATE_FORMAT" time=entry.start|isotime:"minutes" %}Since {{ day }} {{ time }}{% endblocktrans %}
@@ -33,7 +33,7 @@
         </tr>
       {% empty %}
         <tr>
-          <td colspan="2" class="text-muted">{% blocktrans %}None in the next {{ days }} days{% endblocktrans %}</td>
+          <td colspan="2" class="text-muted">{% blocktrans %}No events in the next {{ days }} days{% endblocktrans %}</td>
         </tr>
       {% endfor %}
       {% if more %}

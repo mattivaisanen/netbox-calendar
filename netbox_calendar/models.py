@@ -86,56 +86,58 @@ class EventType(NetBoxModel):
     color = ColorField(verbose_name=_('color'), default='2196f3')
     icon = models.CharField(
         verbose_name=_('icon'), max_length=50, blank=True,
-        help_text=_('A Material Design Icons name without the "mdi-" prefix, such as "wrench" or "update".'),
+        help_text=_('The name of a Material Design icon without the prefix "mdi-", for example "wrench" or '
+                    '"update".'),
     )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
     default_duration = models.PositiveIntegerField(
         verbose_name=_('default duration'), default=60,
-        help_text=_('Minutes. A new event without an end lasts this long.'),
+        help_text=_('The duration in minutes of a new event without an end time.'),
     )
     change_freeze = models.BooleanField(
         verbose_name=_('change freeze'), default=False,
-        help_text=_('While an event of this type runs, every NetBox page shows a change freeze banner.'),
+        help_text=_('While an event of this type is in progress, every NetBox page shows a change freeze '
+                    'banner.'),
     )
     allows_ongoing = models.BooleanField(
-        verbose_name=_('allows ongoing'), default=False,
-        help_text=_('Events of this type can be left without an end (Ongoing), such as unplanned downtime, '
-                    'until someone resolves them.'),
+        verbose_name=_('allow ongoing events'), default=False,
+        help_text=_('Events of this type can start without an end time, for example unplanned downtime. They '
+                    'are ongoing until someone resolves them.'),
     )
 
     # Notifications. See notifications.py.
     notify_on = ArrayField(
         base_field=models.CharField(max_length=20, choices=NoticeChoices),
-        verbose_name=_('notify on'), default=default_notices, blank=True,
-        help_text=_('What people are told about. Empty: nothing.'),
+        verbose_name=_('notify about'), default=default_notices, blank=True,
+        help_text=_('The changes that send notifications. If nothing is selected, no notifications are sent.'),
     )
     reminders = ArrayField(
         base_field=models.PositiveIntegerField(),
         verbose_name=_('reminders'), default=default_reminders, blank=True,
-        help_text=_('Minutes before the start. An event can set its own.'),
+        help_text=_('Minutes before the start. Each event can have its own reminders.'),
     )
     notify_owner = models.BooleanField(verbose_name=_('notify owner'), default=True)
     notify_people = models.BooleanField(
-        verbose_name=_('notify people'), default=True,
-        help_text=_('People on the event whose role is notified.'),
+        verbose_name=_('notify participants'), default=True,
+        help_text=_('Notify the people in the event whose role receives notifications.'),
     )
     notify_group = models.ForeignKey(
-        to='users.Group', verbose_name=_('notify group'), on_delete=models.SET_NULL,
+        to='users.Group', verbose_name=_('group to notify'), on_delete=models.SET_NULL,
         related_name='+', blank=True, null=True,
-        help_text=_('Every member of this group, for every event of this type.'),
+        help_text=_('All members of this group are notified about every event of this type.'),
     )
     notify_subscribers = models.BooleanField(
         verbose_name=_('notify subscribers'), default=False,
-        help_text=_('Users subscribed to a linked object (NetBox subscriptions).'),
+        help_text=_('Notify users who are subscribed to a linked object in NetBox.'),
     )
     notify_contacts = models.BooleanField(
         verbose_name=_('notify contacts'), default=False,
-        help_text=_('Contacts assigned to a linked object, by e-mail only.'),
+        help_text=_('Notify contacts that are assigned to a linked object. Contacts are notified only by email.'),
     )
     send_email = models.BooleanField(
-        verbose_name=_('send e-mail'), default=False,
-        help_text=_('Also e-mail the people notified, with a calendar invite. Needs direct e-mail turned on '
-                    'in the plugin settings.'),
+        verbose_name=_('send email'), default=False,
+        help_text=_('Also send an email with a calendar invitation to the notified people. Direct email must '
+                    'be enabled in the plugin settings.'),
     )
 
     clone_fields = (
@@ -173,14 +175,14 @@ class EventRole(NetBoxModel):
     slug = models.SlugField(verbose_name=_('slug'), max_length=100, unique=True)
     can_edit = models.BooleanField(
         verbose_name=_('can edit'), default=False,
-        help_text=_('Users with this role may edit the event, like its owner.'),
+        help_text=_('Users with this role can edit the event, like its owner.'),
     )
     notify = models.BooleanField(
-        verbose_name=_('notified'), default=True,
-        help_text=_("People with this role get the event's notifications."),
+        verbose_name=_('receives notifications'), default=True,
+        help_text=_('People with this role receive the notifications of the event.'),
     )
     weight = models.PositiveSmallIntegerField(
-        verbose_name=_('weight'), default=100, help_text=_('Lower first when listed on an event.'),
+        verbose_name=_('weight'), default=100, help_text=_('Roles with a lower weight are shown first on an event.'),
     )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
 
@@ -237,7 +239,7 @@ class Event(NetBoxModel):
     all_day = models.BooleanField(verbose_name=_('all day'), default=False)
     ongoing = models.BooleanField(
         verbose_name=_('ongoing'), default=False,
-        help_text=_('No end yet: shown up to today until resolved.'),
+        help_text=_('The end is not known yet. The event is shown up to today until it is resolved.'),
     )
     event_owner = models.ForeignKey(
         to=settings.AUTH_USER_MODEL, verbose_name=_('owner'), on_delete=models.SET_NULL,
@@ -247,23 +249,24 @@ class Event(NetBoxModel):
     comments = models.TextField(verbose_name=_('comments'), blank=True)
     # Things the event affects that are not in NetBox, by name only.
     other_affected = ArrayField(
-        base_field=models.CharField(max_length=100), verbose_name=_('other affected'), blank=True, default=list,
-        help_text=_('Names of things not in NetBox.'),
+        base_field=models.CharField(max_length=100), verbose_name=_('other affected items'), blank=True, default=list,
+        help_text=_('Names of items that are not in NetBox.'),
     )
     # Whether the tasks are numbered steps (a runbook) or a plain list.
     task_list = models.CharField(
         verbose_name=_('task list'), max_length=20, choices=TaskListChoices, default=TaskListChoices.UNORDERED,
     )
     # Tasks must be ticked off in their listed order (unticked in reverse).
-    tasks_in_order = models.BooleanField(verbose_name=_('force task order'), default=False)
+    tasks_in_order = models.BooleanField(verbose_name=_('require task order'), default=False)
 
     rrule = models.CharField(
         verbose_name=_('recurrence'), max_length=500, blank=True,
-        help_text=_('iCal RRULE, such as FREQ=MONTHLY;BYDAY=2TU. Empty: happens once.'),
+        help_text=_('An iCal RRULE, for example FREQ=MONTHLY;BYDAY=2TU. Leave blank if the event does not '
+                    'repeat.'),
     )
     reminders = ArrayField(
         base_field=models.PositiveIntegerField(), verbose_name=_('reminders'), blank=True, null=True,
-        help_text=_("Minutes before the start. Empty: the event type's reminders."),
+        help_text=_('Minutes before the start. Leave blank to use the reminders of the event type.'),
     )
 
     # Objects picked by a filter instead of one by one ("every access
@@ -274,7 +277,8 @@ class Event(NetBoxModel):
     )
     filter_query = models.CharField(
         verbose_name=_('filter'), max_length=1000, blank=True,
-        help_text=_('Filter of an object list, as in its address after "?", such as role=core&status=active.'),
+        help_text=_('The filter of an object list, as shown in its address after the "?". For example, '
+                    'role=core&status=active.'),
     )
 
     # Where the event happens. Unlike linked objects these only say where:
@@ -401,7 +405,8 @@ class Event(NetBoxModel):
                 raise ValidationError({'rrule': str(error)})
             self.clean_moved()
         if bool(self.filter_object_type_id) != bool(self.filter_query.strip()):
-            raise ValidationError({'filter_query': _('Give both the object type and the filter, or neither.')})
+            raise ValidationError({'filter_query': _('Enter both the object type and the filter, or leave both '
+                                                     'blank.')})
         if self.filter_object_type_id:
             from .lookup import filter_error  # Not at the top: lookup imports this module.
             if error := filter_error(self.filter_object_type.model_class(), self.filter_query):
@@ -420,8 +425,8 @@ class Event(NetBoxModel):
             # A change whose original time is no longer on the rule is ignored anyway.
             if recurrence.is_occurrence(self, change.original_start):
                 raise ValidationError({'start': _(
-                    'The occurrence of {original} is moved to {moved}, before this start. '
-                    'Bring it back or move it later first.'
+                    'The occurrence of {original} was moved to {moved}, which is before the new start. '
+                    'Restore the original time of the occurrence or move it to a later time first.'
                 ).format(
                     original=moment_text(change.original_start, self.all_day),
                     moved=moment_text(change.start, self.all_day),
@@ -430,8 +435,8 @@ class Event(NetBoxModel):
     def clean_ongoing(self):
         """An ongoing event: its type must allow it, it can't repeat, and its end is today's."""
         if self.event_type_id and not self.event_type.allows_ongoing and not self._was_ongoing():
-            raise ValidationError({'ongoing': _('Events of this type always have an end. Allow ongoing events '
-                                                'on the event type first.')})
+            raise ValidationError({'ongoing': _('Events of this type must have an end. To allow ongoing '
+                                                'events, change the event type first.')})
         if self.rrule:
             raise ValidationError({'rrule': _('An ongoing event cannot repeat.')})
         if self.start:
@@ -624,7 +629,8 @@ class EventObject(ChangeLoggedModel):
         from .lookup import EXCLUDABLE  # Not at the top: lookup imports this module.
         if self.exclude and self.object_type_id and \
                 f'{self.object_type.app_label}.{self.object_type.model}' not in EXCLUDABLE:
-            raise ValidationError({'exclude': _('Only devices, VMs and what groups them can be excluded.')})
+            raise ValidationError({'exclude': _('Only devices, virtual machines, and objects that group them '
+                                                'can be excluded.')})
 
     def get_absolute_url(self):
         return self.event.get_absolute_url()
@@ -651,17 +657,18 @@ class EventPerson(ChangeLoggedModel):
     )
     group = models.ForeignKey(
         to='users.Group', verbose_name=_('group'), on_delete=models.CASCADE, related_name='+',
-        blank=True, null=True, help_text=_('Everyone in the group is on the event.'),
+        blank=True, null=True, help_text=_('All members of the group take part in the event.'),
     )
     contact = models.ForeignKey(
         to='tenancy.Contact', verbose_name=_('contact'), on_delete=models.CASCADE, related_name='+',
-        blank=True, null=True, help_text=_('Someone without a NetBox account. Notified by e-mail only.'),
+        blank=True, null=True, help_text=_('A person without a NetBox account. Contacts are notified only by '
+                                           'email.'),
     )
 
     class Meta:
         ordering = ('event', 'role__weight', 'role__name', 'pk')
-        verbose_name = _('event person')
-        verbose_name_plural = _('event people')
+        verbose_name = _('event participant')
+        verbose_name_plural = _('event participants')
         constraints = (
             # Exactly one of user, group and contact.
             models.CheckConstraint(
@@ -708,7 +715,7 @@ class EventPerson(ChangeLoggedModel):
     def clean(self):
         super().clean()
         if [bool(self.user_id), bool(self.group_id), bool(self.contact_id)].count(True) != 1:
-            raise ValidationError(_('Pick one user, group or contact.'))
+            raise ValidationError(_('Select one user, group or contact.'))
 
     def to_objectchange(self, action):
         objectchange = super().to_objectchange(action)
@@ -733,8 +740,8 @@ class OccurrenceChange(ChangeLoggedModel):
 
     class Meta:
         ordering = ('event', 'original_start')
-        verbose_name = _('occurrence change')
-        verbose_name_plural = _('occurrence changes')
+        verbose_name = _('changed occurrence')
+        verbose_name_plural = _('changed occurrences')
         constraints = (
             models.UniqueConstraint(fields=('event', 'original_start'), name='netbox_calendar_occurrence_unique'),
         )
@@ -765,7 +772,7 @@ class OccurrenceChange(ChangeLoggedModel):
         if self.original_start and not recurrence.is_occurrence(self.event, self.original_start):
             raise ValidationError({'original_start': _('The event has no occurrence at this time.')})
         if (self.start is None) != (self.end is None):
-            raise ValidationError(_('A moved occurrence needs both a start and an end.'))
+            raise ValidationError(_('Enter both a start and an end for the moved occurrence.'))
         if self.start is not None:
             if self.event.all_day:
                 self.start, self.end = all_day_bounds(self.start, self.end)
@@ -773,12 +780,13 @@ class OccurrenceChange(ChangeLoggedModel):
                 raise ValidationError({'end': _('The end must be after the start.')})
             if self.start < self.event.start:
                 # Lists, the status job and conflicts look for a series from its start on.
-                raise ValidationError({'start': _('An occurrence cannot move before the series starts.')})
+                raise ValidationError({'start': _('An occurrence cannot be moved to a time before the series '
+                                                  'starts.')})
             usual = (self.original_start, recurrence.occurrence_end(self.event, self.original_start))
             if (self.start, self.end) == usual:
-                raise ValidationError(_('These are the original times. Bring the occurrence back instead.'))
+                raise ValidationError(_('These are the original times. Restore the occurrence instead.'))
         if not (self.reason or '').strip():
-            raise ValidationError({'reason': _('Give a reason.')})
+            raise ValidationError({'reason': _('Enter a reason.')})
 
     def get_absolute_url(self):
         return self.event.get_absolute_url()
@@ -820,7 +828,8 @@ class EventTask(ChangeLoggedModel):
     title = models.CharField(verbose_name=_('title'), max_length=200)
     offset = models.IntegerField(
         verbose_name=_('time from start'), blank=True, null=True,
-        help_text=_('Minutes from the start of the event; negative for before it. Empty: no time.'),
+        help_text=_('Minutes from the start of the event. Use a negative number for a time before the start. '
+                    'Leave blank for no time.'),
     )
     assignee = models.ForeignKey(
         to=settings.AUTH_USER_MODEL, verbose_name=_('assignee'), on_delete=models.SET_NULL, related_name='+',
@@ -892,16 +901,16 @@ class TaskCompletion(ChangeLoggedModel):
     )
     started_at = models.DateTimeField(verbose_name=_('started at'), blank=True, null=True)
     done_by = models.ForeignKey(
-        to=settings.AUTH_USER_MODEL, verbose_name=_('done by'), on_delete=models.SET_NULL, related_name='+',
+        to=settings.AUTH_USER_MODEL, verbose_name=_('completed by'), on_delete=models.SET_NULL, related_name='+',
         blank=True, null=True,
     )
     # Empty while the task is only in progress.
-    done_at = models.DateTimeField(verbose_name=_('done at'), blank=True, null=True)
+    done_at = models.DateTimeField(verbose_name=_('completed at'), blank=True, null=True)
 
     class Meta:
         ordering = ('task', 'occurrence')
-        verbose_name = _('task completion')
-        verbose_name_plural = _('task completions')
+        verbose_name = _('task progress')
+        verbose_name_plural = _('task progress records')
         constraints = (
             # Once per occurrence; for a one-off event (no occurrence) once in all.
             models.UniqueConstraint(
@@ -944,27 +953,29 @@ class ComplianceRule(NetBoxModel):
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
     enabled = models.BooleanField(
         verbose_name=_('enabled'), default=True,
-        help_text=_('Checked by the background job, which notifies when objects fall out of compliance.'),
+        help_text=_('The background job checks the rule and sends a notification when an object becomes '
+                    'non-compliant.'),
     )
     event_types = models.ManyToManyField(
         to=EventType, verbose_name=_('event types'), related_name='compliance_rules',
-        help_text=_('An event of any of these types counts.'),
+        help_text=_('An event of any of these types meets the rule.'),
     )
-    every = models.PositiveSmallIntegerField(verbose_name=_('every'), default=1)
+    every = models.PositiveSmallIntegerField(verbose_name=_('interval'), default=1)
     unit = models.CharField(
         verbose_name=_('unit'), max_length=10, choices=IntervalUnitChoices, default=IntervalUnitChoices.YEARS,
     )
     warn_days = models.PositiveSmallIntegerField(
-        verbose_name=_('warn days'), default=30,
-        help_text=_('An object is "Due soon" this many days before it falls out of compliance, '
-                    'unless an event is already planned. 0: no warning.'),
+        verbose_name=_('warning period (days)'), default=30,
+        help_text=_('The number of days before an object becomes non-compliant when its status changes to '
+                    '"Due soon". The status does not change if an event is already planned. Enter 0 for no '
+                    'warning.'),
     )
     notify_group = models.ForeignKey(
-        to='users.Group', verbose_name=_('notify group'), on_delete=models.SET_NULL,
+        to='users.Group', verbose_name=_('group to notify'), on_delete=models.SET_NULL,
         related_name='+', blank=True, null=True,
     )
     notify_users = models.ManyToManyField(
-        to=settings.AUTH_USER_MODEL, verbose_name=_('notify users'), related_name='+', blank=True,
+        to=settings.AUTH_USER_MODEL, verbose_name=_('users to notify'), related_name='+', blank=True,
     )
     comments = models.TextField(verbose_name=_('comments'), blank=True)
 
@@ -1059,7 +1070,8 @@ class ComplianceRuleObject(ChangeLoggedModel):
         from .lookup import EXCLUDABLE  # Not at the top: lookup imports this module.
         if self.exclude and self.object_type_id and \
                 f'{self.object_type.app_label}.{self.object_type.model}' not in EXCLUDABLE:
-            raise ValidationError({'exclude': _('Only devices, VMs and what groups them can be excluded.')})
+            raise ValidationError({'exclude': _('Only devices, virtual machines, and objects that group them '
+                                                'can be excluded.')})
 
     def get_absolute_url(self):
         return self.rule.get_absolute_url()
@@ -1175,7 +1187,7 @@ class CalendarConnection(models.Model):
     SCOPE_MINE = 'mine'
     SCOPE_ALL = 'all'
     SCOPE_CHOICES = (
-        (SCOPE_MINE, _('Events I own or am on')),
+        (SCOPE_MINE, _('My events (owner or participant)')),
         (SCOPE_ALL, _('All events I can see')),
     )
 

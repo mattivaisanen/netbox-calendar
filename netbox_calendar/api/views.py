@@ -77,7 +77,7 @@ class EventPartViewSet(NetBoxModelViewSet):
     def _check(self, serializer):
         event = serializer.validated_data.get('event') or serializer.instance.event
         if not can_edit(self.request.user, event):
-            raise PermissionDenied('You may not change this event.')
+            raise PermissionDenied('You do not have permission to change this event.')
 
     def perform_create(self, serializer):
         self._check(serializer)
@@ -108,7 +108,7 @@ class OccurrenceChangeViewSet(EventPartViewSet):
     def perform_destroy(self, instance):
         # Bringing an occurrence back needs a reason too.
         if not (instance._changelog_message or '').strip():
-            raise ValidationError({'changelog_message': 'Give the reason for bringing the occurrence back.'})
+            raise ValidationError({'changelog_message': 'Enter the reason for restoring the occurrence.'})
         super().perform_destroy(instance)
 
 
@@ -142,7 +142,7 @@ class TaskCompletionViewSet(NetBoxModelViewSet):
         task = serializer.validated_data.get('task') or serializer.instance.task
         user = self.request.user
         if not (can_edit(user, task.event) or task.assignee_id == user.pk):
-            raise PermissionDenied('You may not tick off this task.')
+            raise PermissionDenied('You do not have permission to complete this task.')
 
     def _check_order(self, task, occurrence, undo=False):
         """
@@ -160,7 +160,7 @@ class TaskCompletionViewSet(NetBoxModelViewSet):
             event, list(event.tasks.all()), {c.task_id for c in progress if c.is_done}, {c.task_id for c in progress},
         )
         if (task.pk in locked) if undo else (task.pk in waiting):
-            raise ValidationError({'task': 'Tasks of this event are done in order.'})
+            raise ValidationError({'task': 'The tasks of this event must be completed in order.'})
 
     def perform_create(self, serializer):
         self._check(serializer)

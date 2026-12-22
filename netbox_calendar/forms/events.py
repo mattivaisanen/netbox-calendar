@@ -63,11 +63,11 @@ from .tasks import TASKS_SHOWN, TaskFieldsMixin
 
 #: What "Every" counts, by kind of repeat.
 INTERVAL_HELP = {
-    recurrence.DAILY: _('In days: 1 every day, 2 every other day.'),
-    recurrence.WEEKLY: _('In weeks: 1 every week, 2 every other week.'),
-    recurrence.MONTHLY_DATE: _('In months: 1 every month, 3 every quarter.'),
-    recurrence.MONTHLY_WEEKDAY: _('In months: 1 every month, 3 every quarter.'),
-    recurrence.YEARLY: _('In years: 1 every year, 2 every other year.'),
+    recurrence.DAILY: _('Number of days. For example, 1 for every day or 2 for every second day.'),
+    recurrence.WEEKLY: _('Number of weeks. For example, 1 for every week or 2 for every second week.'),
+    recurrence.MONTHLY_DATE: _('Number of months. For example, 1 for every month or 3 for every quarter.'),
+    recurrence.MONTHLY_WEEKDAY: _('Number of months. For example, 1 for every month or 3 for every quarter.'),
+    recurrence.YEARLY: _('Number of years. For example, 1 for every year or 2 for every second year.'),
 }
 
 
@@ -105,7 +105,7 @@ class NamesField(forms.CharField):
 
 class OtherAffectedForm(forms.Form):
     """Add names of things not in NetBox from the event page."""
-    names = NamesField(label=_('Other affected'))
+    names = NamesField(label=_('Other affected items'))
 
 
 class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskFieldsMixin, NetBoxModelForm):
@@ -122,20 +122,21 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     event_type = DynamicModelChoiceField(queryset=EventType.objects.all(), label=_('Type'))
     event_owner = UserChoiceField(
         queryset=User.objects.all(), required=False, label=_('Owner'),
-        help_text=_('Empty on a new event: you.'),
+        help_text=_('Leave blank to make yourself the owner of a new event.'),
     )
     start = forms.DateTimeField(label=_('Start'), widget=CalendarDateTimePicker())
     # The end is given either as a length or as an end time (End by); all-day events give the last day.
     length = forms.CharField(
-        label=_('Length'), required=False, widget=LengthInput(),
-        help_text=_("Such as 30m, 2h or 1d 4h. Empty: the type's default duration."),
+        label=_('Duration'), required=False, widget=LengthInput(),
+        help_text=_('For example, 30m, 2h or 1d 4h. Leave blank to use the default duration of the event type.'),
     )
     end = forms.DateTimeField(
         label=_('End'), required=False, widget=CalendarDateTimePicker(),
-        help_text=_("Empty: the type's default duration. All-day events: the last day."),
+        help_text=_('Leave blank to use the default duration of the event type. For all-day events, enter '
+                    'the last day.'),
     )
     end_by = forms.ChoiceField(
-        choices=((LENGTH, _('Length')), (END, _('End date')), (ONGOING, _('Ongoing'))), required=False,
+        choices=((LENGTH, _('Duration')), (END, _('End date')), (ONGOING, _('Ongoing'))), required=False,
         label=_('End by'), widget=ToggleButtons(),
     )
     # Ticking All day redraws the When section, with dates instead of dates and times.
@@ -152,26 +153,26 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         widget=HTMXSelect(hx_target_id='when_fields'),
     )
     repeat_interval = forms.IntegerField(
-        min_value=1, required=False, initial=1, label=_('Every'),
-        help_text=_('1 every time, 2 every other time, and so on.'),
+        min_value=1, required=False, initial=1, label=_('Interval'),
+        help_text=_('For example, 1 for every time or 2 for every second time.'),
     )
     repeat_weekdays = forms.MultipleChoiceField(
         choices=WEEKDAY_CHOICES, required=False, label=_('On'), widget=InlineCheckboxes,
-        help_text=_("Must include the start's weekday."),
+        help_text=_('The weekday of the start must be selected.'),
     )
     repeat_until = forms.DateField(
         required=False, label=_('Until'), widget=CalendarDatePicker(),
-        help_text=_('Repeats up to and including this day.'),
+        help_text=_('The event repeats up to and including this day.'),
     )
     repeat_count = forms.IntegerField(
-        min_value=1, required=False, label=_('Times'), help_text=_('How many times in all.'),
+        min_value=1, required=False, label=_('Occurrences'), help_text=_('The total number of occurrences.'),
     )
     # Repeating goes on, or stops on a day or after a number of times.
     repeat_end_by = forms.ChoiceField(
-        choices=((NEVER, _('No end')), (UNTIL, _('Until a day')), (COUNT, _('Number of times'))), required=False,
-        label=_('Ends'), widget=ToggleButtons(),
+        choices=((NEVER, _('No end')), (UNTIL, _('On a date')), (COUNT, _('After a number of occurrences'))),
+        required=False, label=_('Ends'), widget=ToggleButtons(),
     )
-    repeat_next = forms.CharField(required=False, label=_('Next'), widget=NextTimesWidget())
+    repeat_next = forms.CharField(required=False, label=_('Next occurrences'), widget=NextTimesWidget())
 
     # Where the event happens. Only a place: unlike Objects, adds no devices to the event.
     regions = DynamicModelMultipleChoiceField(queryset=Region.objects.all(), required=False, label=_('Regions'))
@@ -180,7 +181,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     )
     sites = DynamicModelMultipleChoiceField(
         queryset=Site.objects.all(), required=False, label=_('Sites'),
-        help_text=_('Where the event happens. Adds no devices or other objects to it.'),
+        help_text=_('Where the event takes place. This does not add devices or other objects to the event.'),
     )
     locations = DynamicModelMultipleChoiceField(
         queryset=Location.objects.all(), required=False, label=_('Locations'),
@@ -206,8 +207,9 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     )
     filter_query = forms.CharField(
         required=False, max_length=1000, label=_('Filter'),
-        help_text=_('Rarely needed. A filter as in an object list\'s address after "?", such as '
-                    'status=active&tag=core. Objects added later match too.'),
+        help_text=_('For advanced use. Enter the filter from the address of an object list, after the "?". '
+                    'For example, status=active&tag=core. Objects that you add later are included if they '
+                    'match.'),
     )
 
     # Drawn in the tasks section's footer (inc/tasks.html), not in a fieldset.
@@ -216,10 +218,10 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         widget=forms.RadioSelect,
     )
     # A toggle button in the same footer.
-    tasks_in_order = forms.BooleanField(required=False, label=_('Force order'))
+    tasks_in_order = forms.BooleanField(required=False, label=_('Require this order'))
     other_affected = NamesField(
-        label=_('Other affected'), required=False,
-        help_text=_('Things not in NetBox, one per line or separated by commas.'),
+        label=_('Other affected items'), required=False,
+        help_text=_('Items that are not in NetBox. Enter one item per line, or separate items with commas.'),
     )
     comments = CommentField()
 
@@ -325,7 +327,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
                 if isinstance(value, str) and len(value) > 10:
                     self.initial[name] = value[:10]
             self.fields['end'].label = _('Last day')
-            self.fields['end'].help_text = _('For events over several days. Empty: the start day only.')
+            self.fields['end'].help_text = _('For events that last several days. Leave blank if the event '
+                                             'ends on the start day.')
             self.fields.pop('length')
             if allows_ongoing:
                 # End by: a last day, or ongoing.
@@ -341,7 +344,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
             # No end to give: shown up to today until resolved.
             self.fields.pop('end')
             self.fields.pop('length', None)
-            self.fields['end_by'].help_text = _('No end yet. Shown up to today, until someone resolves it.')
+            self.fields['end_by'].help_text = _('The end is not known yet. The event is shown up to today '
+                                                'until it is resolved.')
         elif not all_day:
             # Only the field End by uses: a length (with the end it gives beside it) or an end date.
             if self.end_by_value() == LENGTH:
@@ -476,7 +480,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         """The next `count` times of the repeat as typed ("Tue 10.11.2026 10:00, ...")."""
         start = self.start_value()
         if start is None:
-            return _('Set the start to see the next times.')
+            return _('Enter the start to see the next occurrences.')
         all_day = self.all_day_value()
         if all_day:
             start = timezone.make_aware(datetime.combine(start.date(), time()), timezone.get_current_timezone())
@@ -501,12 +505,12 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
                 repeat, start, value('repeat_interval') or 1, value('repeat_weekdays') or (), until, times,
             )
         if not rule:
-            return _('Give the rule to see the next times.')
+            return _('Enter the rule to see the next occurrences.')
         event = Event(start=start, end=start + timedelta(minutes=1), rrule=rule)
         now = timezone.now()
         found = recurrence.occurrences(event, now, now + timedelta(days=3660), limit=count)
         if not found:
-            return _('No more times: the repeat has ended.')
+            return _('There are no more occurrences because the repetition has ended.')
         return ', '.join(when_text(occurrence.start, all_day) for occurrence in found)
 
     def start_value(self):
@@ -573,7 +577,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
             data['rrule'] = self.instance.rrule = ''
         elif repeat == recurrence.CUSTOM:
             if not data.get('rrule'):
-                self.add_error('rrule', _('Type the rule, or pick another kind of repeat.'))
+                self.add_error('rrule', _('Enter the rule, or select another type of repetition.'))
         elif start:
             # Only the end Ends picks counts; without a pick, both given is an error.
             until, count = data.get('repeat_until'), data.get('repeat_count')
@@ -585,14 +589,15 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
             elif repeat_end_by == COUNT:
                 until = None
             elif until and count:
-                self.add_error('repeat_count', _('Give an end date or a number of times, not both.'))
+                self.add_error('repeat_count', _('Enter an end date or a number of occurrences, not both.'))
             local = timezone.localtime(start)
             if until and until < local.date():
-                self.add_error('repeat_until', _('The repeat cannot end before the start.'))
+                self.add_error('repeat_until', _('The repetition cannot end before the start.'))
                 until = None  # Keeps the model from failing on the same rule.
             weekdays = data.get('repeat_weekdays')
             if repeat == recurrence.WEEKLY and weekdays and recurrence.WEEKDAYS[local.weekday()] not in weekdays:
-                self.add_error('repeat_weekdays', _('The start is on a {day}; tick it too, or move the start.').format(
+                self.add_error('repeat_weekdays', _('The event starts on a {day}. Select this weekday too, or '
+                                                    'change the start.').format(
                     day=date_format(local, 'l'),
                 ))
             data['rrule'] = recurrence.build(
@@ -604,7 +609,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
         if source == REMINDERS_OWN:
             self.instance.reminders = self.picked_reminders()
             if not self.instance.reminders and 'reminder_presets' in self.fields:
-                self.add_error('reminder_presets', _('Tick or type at least one time, or choose "No reminders".'))
+                self.add_error('reminder_presets', _('Select or enter at least one time, or select "No reminders".'))
         else:
             self.instance.reminders = None if source == REMINDERS_FROM_TYPE else []
 
@@ -673,7 +678,8 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
             ).exclude(changed_object_type=ContentType.objects.get_for_model(TaskCompletion)).exists()
         if changed:
             raise AbortRequest(_(
-                'Someone changed this event after you opened the form. Reload the page and make your changes again.'
+                'Another user changed this event after you opened the form. Reload the page and make your '
+                'changes again.'
             ))
 
 
@@ -696,7 +702,7 @@ class EventFilterForm(NetBoxModelFilterSetForm):
     ))
     # Empty: the list shows upcoming and running events, and past ones in their own section.
     past = forms.NullBooleanField(required=False, label=_('Past'), widget=forms.Select(
-        choices=(('', '---------'), ('true', _('Only past events')), ('false', _('Only upcoming and running'))),
+        choices=(('', '---------'), ('true', _('Only past events')), ('false', _('Only current and upcoming events'))),
     ))
     after = forms.DateTimeField(required=False, label=_('Ends after'), widget=CalendarDateTimePicker())
     before = forms.DateTimeField(required=False, label=_('Starts before'), widget=CalendarDateTimePicker())
@@ -711,8 +717,8 @@ class EventFilterForm(NetBoxModelFilterSetForm):
     )
     owner_id = UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Owner'))
     person_id = UserMultipleChoiceField(queryset=User.objects.all(), required=False, label=_('Person'))
-    mine = forms.NullBooleanField(required=False, label=_('Mine'), widget=forms.Select(
-        choices=(('', '---------'), ('true', _('Owned by or including me'))),
+    mine = forms.NullBooleanField(required=False, label=_('My events'), widget=forms.Select(
+        choices=(('', '---------'), ('true', _('My events (owner or participant)'))),
     ))
     tag = TagFilterField(model)
 
@@ -751,7 +757,7 @@ class EventImportForm(NetBoxModelImportForm):
     )
     sites = CSVModelMultipleChoiceField(
         queryset=Site.objects.all(), to_field_name='name', required=False, label=_('Sites'),
-        help_text=_('Where the event happens: site names, comma-separated'),
+        help_text=_('Where the event takes place. Enter site names separated by commas.'),
     )
 
     class Meta:
@@ -779,7 +785,7 @@ class EventImportForm(NetBoxModelImportForm):
         if not value:
             return None
         if value != self.own_username:
-            raise forms.ValidationError(_('You may not pick other users as the owner.'))
+            raise forms.ValidationError(_('You do not have permission to select another user as the owner.'))
         return form_editor(self)
 
 
@@ -791,6 +797,6 @@ class CalendarFilterForm(forms.Form):
     status = forms.MultipleChoiceField(choices=page_choices(EventStatusChoices), required=False, label=_('Status'))
     site_id = DynamicModelMultipleChoiceField(queryset=Site.objects.all(), required=False, label=_('Site'))
     tag = TagFilterField(Event)
-    mine = forms.NullBooleanField(required=False, label=_('Whose'), widget=forms.Select(
-        choices=(('', _('Everyone')), ('true', _('Owned by or including me'))),
+    mine = forms.NullBooleanField(required=False, label=_('Show events of'), widget=forms.Select(
+        choices=(('', _('Everyone')), ('true', _('My events (owner or participant)'))),
     ))

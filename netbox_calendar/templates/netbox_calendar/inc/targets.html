@@ -25,14 +25,14 @@ A list of names pasted into a picker picks all of them (EventTargetRowView).
                     hx-target="#calendar_target_rows" hx-swap="beforeend">
               <i class="mdi mdi-plus-thick"></i> {% trans "Add" %}
             </button>
-            <span class="form-text m-0">{% trans "Several objects in one row: any of them. Exclude rows always win. Paste a list of names to pick them all." %}</span>
+            <span class="form-text m-0">{% trans "A row with several objects includes all of them. Exclude rows are applied last. You can also paste a list of names." %}</span>
           </div>
         </div>
         <div id="calendar_target_result"
              hx-get="{% url 'plugins:netbox_calendar:event_targets_preview' %}{% if form.instance.pk %}?{{ form.target_source }}={{ form.instance.pk }}{% endif %}"
              hx-trigger="load, change from:#form_fields delay:300ms, calendarRefresh from:body delay:100ms"
              hx-include="#form_fields" hx-swap="innerHTML">
-          <div class="card"><div class="card-body text-secondary">{% trans "Working it out..." %}</div></div>
+          <div class="card"><div class="card-body text-secondary">{% trans "Loading…" %}</div></div>
         </div>
       </div>
     </div>
@@ -67,7 +67,7 @@ A list of names pasted into a picker picks all of them (EventTargetRowView).
 .nbcal-form-paste-result { overflow-wrap: anywhere; }
 .nbcal-form-paste-result .btn { margin-left: .25rem; }
 </style>
-{% trans "Added to Not in NetBox." as added_other %}
+{% trans 'Added to "Not in NetBox".' as added_other %}
 <script>
   // Remove a row on its bin button; refresh the Result after a row is removed, added or redrawn.
   if (!window.calendarTargetRows) {
@@ -98,7 +98,7 @@ A list of names pasted into a picker picks all of them (EventTargetRowView).
       field.dispatchEvent(new CustomEvent('calendarPaste'));
     }, true);
 
-    // "Add to Not in NetBox": the names a paste did not find go to the
+    // "Add to "Not in NetBox"": the names a paste did not find go to the
     // form's Not in NetBox box, one per line, skipping names already there.
     document.addEventListener('click', function (event) {
       const button = event.target.closest('[data-nbcal-paste-other]');

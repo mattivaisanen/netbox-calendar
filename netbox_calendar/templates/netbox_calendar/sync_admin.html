@@ -4,7 +4,7 @@
 {% block title %}{% trans "Calendar Sync" %}{% endblock %}
 
 {% block subtitle %}
-  <div class="text-secondary">{% trans "Users connect their own calendars on the Calendar Feed page. Here you see who is connected and set things up." %}</div>
+  <div class="text-secondary">{% trans "Users connect their own calendars on the Calendar Feed page. This page shows who is connected and what still needs to be set up." %}</div>
 {% endblock %}
 
 {% block content %}
@@ -16,7 +16,7 @@
         <div class="card-body">
           <table class="table table-sm attr-table mb-0">
             <tr>
-              <th scope="row">{% trans "Turned on" %}</th>
+              <th scope="row">{% trans "Enabled" %}</th>
               <td>
                 {% if row.enabled %}<span class="badge text-bg-green">{% trans "Yes" %}</span>
                 {% else %}<span class="badge text-bg-secondary">{% trans "No" %}</span> <span class="small text-secondary">{% trans "Calendar → Settings" %}</span>{% endif %}
@@ -38,7 +38,7 @@
                     <i class="mdi mdi-content-copy"></i>
                   </button>
                 </div>
-                <div class="small text-secondary mt-1">{% trans "Add exactly this address to the app registration (OAuth client) as a redirect URI. Set the NetBox address in Calendar → Settings so it doesn't depend on how you opened this page." %}</div>
+                <div class="small text-secondary mt-1">{% trans "Add this exact address as a redirect URI in the app registration (OAuth client). Set the NetBox address in Calendar → Settings, so that this address is always the same." %}</div>
               </td>
             </tr>
             {% endif %}
@@ -81,7 +81,7 @@
                   <form method="post" action="{% url 'plugins:netbox_calendar:sync_connection' connection.pk %}" class="d-inline">
                     {% csrf_token %}
                     <input type="hidden" name="return_url" value="{{ request.path }}">
-                    <button type="submit" name="action" value="sync" class="btn btn-sm btn-outline-secondary" title="{% trans 'Re-sync' %}"><i class="mdi mdi-sync"></i> {% trans "Re-sync" %}</button>
+                    <button type="submit" name="action" value="sync" class="btn btn-sm btn-outline-secondary" title="{% trans 'Sync Again' %}"><i class="mdi mdi-sync"></i> {% trans "Sync Again" %}</button>
                   </form>
                   <form method="post" action="{% url 'plugins:netbox_calendar:sync_connection' connection.pk %}" class="d-inline" id="nbcal-disconnect-{{ connection.pk }}">
                     {% csrf_token %}
@@ -89,14 +89,14 @@
                     <input type="hidden" name="remove_calendar" value="on">
                     <button type="button" data-bs-toggle="modal" data-bs-target="#nbcal-disconnect-modal-{{ connection.pk }}" class="btn btn-sm btn-outline-danger" title="{% trans 'Disconnect' %}"><i class="mdi mdi-link-variant-off"></i> {% trans "Disconnect" %}</button>
                   </form>
-                  {% with pk=connection.pk|stringformat:'s' %}{% with modal_id='nbcal-disconnect-modal-'|add:pk form_id='nbcal-disconnect-'|add:pk %}{% blocktrans asvar question with user=connection.user %}The NetBox calendar of {{ user }} is deleted from their account.{% endblocktrans %}{% trans "Disconnect" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id=modal_id form_id=form_id name='action' value='disconnect' %}{% endwith %}{% endwith %}
+                  {% with pk=connection.pk|stringformat:'s' %}{% with modal_id='nbcal-disconnect-modal-'|add:pk form_id='nbcal-disconnect-'|add:pk %}{% blocktrans asvar question with user=connection.user %}This deletes the NetBox calendar from the account of {{ user }}.{% endblocktrans %}{% trans "Disconnect" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id=modal_id form_id=form_id name='action' value='disconnect' %}{% endwith %}{% endwith %}
                 </td>
               </tr>
               {% if connection.last_error %}
                 <tr><td colspan="8" class="small text-danger border-top-0 pt-0" style="white-space: pre-line">{{ connection.last_error }}</td></tr>
               {% endif %}
             {% empty %}
-              <tr><td colspan="8" class="text-secondary">{% trans "Nobody has connected a calendar yet." %}</td></tr>
+              <tr><td colspan="8" class="text-secondary">{% trans "No users have connected a calendar yet." %}</td></tr>
             {% endfor %}
           </tbody>
         </table>

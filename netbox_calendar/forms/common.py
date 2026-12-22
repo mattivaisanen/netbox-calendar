@@ -196,12 +196,14 @@ def parse_minutes(text):
             continue
         match = re.fullmatch(r'(\d+)([wdhm]?)', part)
         if not match:
-            raise ValidationError(_('"{part}" is not a time; use numbers with w, d, h or m, such as 1d, 2h.').format(
+            raise ValidationError(_('"{part}" is not a valid time. Use numbers with w, d, h or m, for '
+                                    'example 1d, 2h.').format(
                 part=part,
             ))
         minutes = int(match.group(1)) * UNITS[match.group(2) or 'm']
         if minutes > MAX_REMINDER:
-            raise ValidationError(_('"{part}" is too far ahead: at most 52 weeks.').format(part=part))
+            raise ValidationError(_('"{part}" is too long before the start. The maximum is 52 '
+                                    'weeks.').format(part=part))
         found.append(minutes)
     return sorted(set(found), reverse=True)
 
@@ -215,14 +217,15 @@ def parse_length(text):
     if not text:
         return None
     if not re.fullmatch(r'(\s*\d+\s*[wdhm]?\s*,?)+', text):
-        raise ValidationError(_('"{text}" is not a length; use numbers with w, d, h or m, such as 1h 30m.').format(
+        raise ValidationError(_('"{text}" is not a valid duration. Use numbers with w, d, h or m, for '
+                                'example 1h 30m.').format(
             text=text,
         ))
     minutes = sum(int(count) * UNITS[unit or 'm'] for count, unit in re.findall(r'(\d+)\s*([wdhm]?)', text))
     if minutes < 1:
-        raise ValidationError(_('The length must be at least one minute.'))
+        raise ValidationError(_('The duration must be at least one minute.'))
     if minutes > MAX_LENGTH:
-        raise ValidationError(_('The length can be at most 5 years.'))
+        raise ValidationError(_('The duration can be at most 5 years.'))
     return minutes
 
 
@@ -287,8 +290,8 @@ REMINDERS_NONE = 'none'
 
 
 REMINDER_SOURCE_CHOICES = (
-    (REMINDERS_FROM_TYPE, _("Same as the event type")),
-    (REMINDERS_OWN, _('Pick for this event')),
+    (REMINDERS_FROM_TYPE, _('Same as the event type')),
+    (REMINDERS_OWN, _('Select for this event')),
     (REMINDERS_NONE, _('No reminders')),
 )
 
@@ -339,5 +342,6 @@ def reminder_other_field():
     """A text box for any reminder time not among the tick boxes."""
     return forms.CharField(
         required=False, label=_('Other times'),
-        help_text=_('Any other times before the start, such as "3d, 45m" (w, d, h, m).'),
+        help_text=_('Other times before the start, for example "3d, 45m" (w = weeks, d = days, h = hours, m '
+                    '= minutes).'),
     )

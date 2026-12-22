@@ -9,9 +9,9 @@
   <div class="modal-body">
     <p>
       {% if object.ongoing %}
-        {% blocktrans with event=object.title %}Resolve <strong>{{ event }}</strong> now and set its status to Done?{% endblocktrans %}
+        {% blocktrans with event=object.title %}Resolve <strong>{{ event }}</strong> now and change its status to Done?{% endblocktrans %}
       {% else %}
-        {% blocktrans with event=object.title %}End <strong>{{ event }}</strong> now and set its status to Done?{% endblocktrans %}
+        {% blocktrans with event=object.title %}End <strong>{{ event }}</strong> now and change its status to Done?{% endblocktrans %}
       {% endif %}
     </p>
     {# Pulled out by the cell padding, so labels start on the text line above and below. #}
@@ -21,7 +21,7 @@
           <th scope="row">{% trans "Started" %}</th>
           <td>{% if object.all_day %}{{ object.start|date:"DATE_FORMAT" }}{% else %}{{ object.start|date:"DATETIME_FORMAT" }}{% endif %}</td>
         </tr>
-        <tr><th scope="row">{% trans "Running for" %}</th><td>{{ running_text }}</td></tr>
+        <tr><th scope="row">{% trans "Duration so far" %}</th><td>{{ running_text }}</td></tr>
         <tr><th scope="row">{% trans "New end" %}</th><td>{{ now|date:"DATETIME_FORMAT" }}</td></tr>
       {% elif object.all_day %}
         <tr><th scope="row">{% trans "Planned last day" %}</th><td>{{ object.last_day|date:"DATE_FORMAT" }}</td></tr>
@@ -36,13 +36,13 @@
         <tr><th scope="row">{% trans "Ends early by" %}</th><td>{{ early_text }}</td></tr>
       {% endif %}
       <tr>
-        <th scope="row">{% trans "Notified" %}</th>
+        <th scope="row">{% trans "People to notify" %}</th>
         <td>{{ notified|join:", "|placeholder }}</td>
       </tr>
     </table>
     <label for="end-now-note" class="form-label">{% trans "Note" %}</label>
     <textarea id="end-now-note" name="note" rows="3" class="form-control"
-              placeholder="{% if object.ongoing %}{% trans 'Resolution (optional, added to the journal)' %}{% else %}{% trans 'Reason for ending early (optional, added to the journal)' %}{% endif %}"></textarea>
+              placeholder="{% if object.ongoing %}{% trans 'How the problem was resolved (optional). The text is added to the journal.' %}{% else %}{% trans 'Reason for ending early (optional). The text is added to the journal.' %}{% endif %}"></textarea>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>

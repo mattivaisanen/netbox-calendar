@@ -9,8 +9,8 @@ The rows added by the tasks section's "Add for each affected object"
 <span id="calendar_task_note" class="form-text m-0 flex-grow-1" hx-swap-oob="true">
   {% if rows %}
     {% blocktrans count counter=rows|length %}Added {{ counter }} task.{% plural %}Added {{ counter }} tasks.{% endblocktrans %}
-    {% if more %}{% blocktrans %}Press again for {{ more }} more.{% endblocktrans %}{% endif %}
+    {% if more %}{% blocktrans %}Click again to add {{ more }} more.{% endblocktrans %}{% endif %}
   {% else %}
-    {% trans "No affected objects without a task." %}
+    {% trans "All affected objects already have a task." %}
   {% endif %}
 </span>

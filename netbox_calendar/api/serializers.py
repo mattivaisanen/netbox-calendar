@@ -63,7 +63,7 @@ class PickerPermissionMixin:
                         continue
                 elif value is None or value in (current, user):
                     continue
-                raise serializers.ValidationError({name: 'You may not pick users or groups.'})
+                raise serializers.ValidationError({name: 'You do not have permission to select users or groups.'})
         return super().validate(data)
 
 
@@ -92,7 +92,7 @@ class HiddenObjectMixin:
         if request is not None:
             found = visible(found, request.user)
         if not found:
-            raise serializers.ValidationError({'object_id': 'No such object.'})
+            raise serializers.ValidationError({'object_id': 'This object does not exist.'})
 
 
 def linkable_object_types():
@@ -324,7 +324,7 @@ class TaskCompletionSerializer(ChangeLogMessageSerializer, ValidatedModelSeriali
         occurrence = data.get('occurrence', getattr(self.instance, 'occurrence', None))
         if task is not None:
             if not task.event.rrule and occurrence is not None:
-                raise serializers.ValidationError({'occurrence': 'Leave empty: the event happens once.'})
+                raise serializers.ValidationError({'occurrence': 'Leave blank, because this event does not repeat.'})
             if task.event.rrule and not recurrence.is_occurrence(task.event, occurrence):
                 raise serializers.ValidationError({'occurrence': 'The event has no occurrence at this time.'})
             if task.event.rrule and recurrence.is_skipped(task.event, occurrence):
@@ -372,7 +372,7 @@ class ComplianceRuleObjectSerializer(HiddenObjectMixin, ChangeLogMessageSerializ
     def validate_rule(self, rule):
         request = self.context.get('request')
         if request is not None and not visible([rule], request.user):
-            raise serializers.ValidationError('No such rule.')
+            raise serializers.ValidationError('This rule does not exist.')
         return rule
 
     # The same checks as an event's link: the object exists, the caller may see it, it may be excluded.

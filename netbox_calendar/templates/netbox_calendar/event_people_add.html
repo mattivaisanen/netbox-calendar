@@ -9,7 +9,7 @@
   {% csrf_token %}
   <div class="field-group my-4">
     <div class="text-secondary mb-3">
-      {% trans "Pick a role, then the users, groups and contacts in it. For people in another role, use Add and pick another role." %}
+      {% trans "Select a role, and then the users, groups and contacts for it. To add people with another role, click Add and Select Another Role." %}
     </div>
     {% for error in form.non_field_errors %}
       <div class="alert alert-danger">{{ error }}</div>
@@ -18,7 +18,7 @@
   </div>
   <div class="text-end my-3">
     <a href="{{ object.get_absolute_url }}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
-    <button type="submit" name="_addanother" class="btn btn-outline-primary">{% trans "Add and Pick Another Role" %}</button>
+    <button type="submit" name="_addanother" class="btn btn-outline-primary">{% trans "Add and Select Another Role" %}</button>
     <button type="submit" class="btn btn-primary">{% trans "Add" %}</button>
   </div>
 </form>

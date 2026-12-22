@@ -23,12 +23,13 @@ class EventTypeForm(ReminderFieldsMixin, NetBoxModelForm):
     slug = SlugField()
     color = ColorField(label=_('Color'))
     notify_on = forms.MultipleChoiceField(
-        choices=page_choices(NoticeChoices), required=False, label=_('Notify on'), widget=InlineCheckboxes,
-        help_text=_('What people are told about. None ticked: nothing.'),
+        choices=page_choices(NoticeChoices), required=False, label=_('Notify about'), widget=InlineCheckboxes,
+        help_text=_('Select the changes that send notifications. If nothing is selected, no notifications '
+                    'are sent.'),
     )
     reminder_presets = reminder_preset_field()
     reminder_other = reminder_other_field()
-    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Notify group'))
+    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Group to notify'))
 
     fieldsets = (
         FieldSet('name', 'slug', 'color', 'icon', 'description', 'default_duration', 'change_freeze',
@@ -36,7 +37,7 @@ class EventTypeForm(ReminderFieldsMixin, NetBoxModelForm):
         FieldSet('notify_on', name=_('When')),
         FieldSet('reminder_presets', 'reminder_other', name=_('Reminders')),
         FieldSet('notify_owner', 'notify_people', 'notify_group', 'notify_subscribers', 'notify_contacts',
-                 'send_email', name=_('Who')),
+                 'send_email', name=_('Recipients')),
     )
 
     class Meta:
@@ -65,7 +66,7 @@ class EventTypeFilterForm(NetBoxModelFilterSetForm):
     change_freeze = forms.NullBooleanField(required=False, label=_('Change freeze'), widget=forms.Select(
         choices=(('', '---------'), ('true', _('Yes')), ('false', _('No'))),
     ))
-    allows_ongoing = forms.NullBooleanField(required=False, label=_('Allows ongoing'), widget=forms.Select(
+    allows_ongoing = forms.NullBooleanField(required=False, label=_('Allow ongoing events'), widget=forms.Select(
         choices=(('', '---------'), ('true', _('Yes')), ('false', _('No'))),
     ))
     tag = TagFilterField(model)
@@ -78,9 +79,9 @@ class EventTypeBulkEditForm(NetBoxModelBulkEditForm):
         required=False, min_value=1, max_value=MAX_LENGTH, label=_('Default duration'),
     )
     change_freeze = forms.NullBooleanField(required=False, label=_('Change freeze'))
-    allows_ongoing = forms.NullBooleanField(required=False, label=_('Allows ongoing'))
-    send_email = forms.NullBooleanField(required=False, label=_('Send e-mail'))
-    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Notify group'))
+    allows_ongoing = forms.NullBooleanField(required=False, label=_('Allow ongoing events'))
+    send_email = forms.NullBooleanField(required=False, label=_('Send email'))
+    notify_group = DynamicModelChoiceField(queryset=Group.objects.all(), required=False, label=_('Group to notify'))
     description = forms.CharField(required=False, max_length=200, label=_('Description'))
 
     fieldsets = (FieldSet(
@@ -117,7 +118,7 @@ class EventRoleFilterForm(NetBoxModelFilterSetForm):
 class EventRoleBulkEditForm(NetBoxModelBulkEditForm):
     model = EventRole
     can_edit = forms.NullBooleanField(required=False, label=_('Can edit'))
-    notify = forms.NullBooleanField(required=False, label=_('Notified'))
+    notify = forms.NullBooleanField(required=False, label=_('Receives notifications'))
     weight = forms.IntegerField(required=False, min_value=0, label=_('Weight'))
     description = forms.CharField(required=False, max_length=200, label=_('Description'))
 

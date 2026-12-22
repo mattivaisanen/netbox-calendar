@@ -161,9 +161,9 @@ class EventTable(NetBoxTable):
             return ''
         occurrence = record.shown_occurrence()
         if occurrence.end <= now():
-            hint = _('Last occurrence; the series has ended')
+            hint = _('Last occurrence. The series has ended')
         elif record.is_endless:
-            hint = _('Next occurrence; repeats with no end')
+            hint = _('Next occurrence. The event repeats with no end date')
         else:
             hint = _('Next occurrence of a repeating event')
         return format_html(' <i class="mdi mdi-repeat text-secondary" title="{}"></i>', hint)
@@ -204,7 +204,7 @@ class ComplianceRuleTable(NetBoxTable):
         orderable=False, verbose_name=_('Due soon'),
     )
     objects = tables.Column(accessor='object_count', orderable=False, verbose_name=_('Objects'))
-    checked = columns.DateTimeColumn(verbose_name=_('Checked'))
+    checked = columns.DateTimeColumn(verbose_name=_('Last checked'))
     notify_group = tables.Column(linkify=True)
     tags = columns.TagColumn(url_name='plugins:netbox_calendar:compliancerule_list')
 
@@ -259,7 +259,7 @@ class AffectedInterfaceTable(NetBoxTable):
     # Picked cables sort by number: the annotation holds the cable's pk.
     event_cable = tables.Column(verbose_name=_('Cable'), order_by=('event_cable', 'device__name', '_name'))
     name = tables.Column(verbose_name=_('Interface'), order_by=('_name', 'device__name'))
-    peer = tables.Column(empty_values=(), orderable=False, verbose_name=_('Peer'))
+    peer = tables.Column(empty_values=(), orderable=False, verbose_name=_('Connected to'))
     description = tables.Column(attrs={'td': {'class': 'nbcal-description'}})
 
     exempt_columns = ('pk',)

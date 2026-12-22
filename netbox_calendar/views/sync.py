@@ -72,7 +72,7 @@ class SyncConnectView(ConditionalLoginRequiredMixin, View):
             return redirect(f"{reverse('login')}?next={request.path}")
         provider = _provider_or_404(provider)
         if not provider.is_ready() or not provider.uses_oauth:
-            messages.error(request, _('{provider} sync is not set up yet. Ask an admin.').format(
+            messages.error(request, _('{provider} sync is not set up yet. Contact your administrator.').format(
                 provider=provider.label,
             ))
             return redirect('plugins:netbox_calendar:my_feed')
@@ -103,7 +103,7 @@ class SyncConnectView(ConditionalLoginRequiredMixin, View):
                 request.POST.get('password', ''),
             )
         except SyncError as error:
-            messages.error(request, _('{provider} did not connect: {reason}').format(
+            messages.error(request, _('Could not connect {provider}: {reason}').format(
                 provider=provider.label, reason=error,
             ))
             return redirect('plugins:netbox_calendar:my_feed')
@@ -112,7 +112,7 @@ class SyncConnectView(ConditionalLoginRequiredMixin, View):
         connection.save()
         engine.enqueue('sync_one', connection.pk)
         messages.success(request, _(
-            '{provider} is connected. Your events will appear there in a minute or two.'
+            '{provider} is connected. Your events will appear there in a few minutes.'
         ).format(provider=provider.label))
         return redirect('plugins:netbox_calendar:my_feed')
 
@@ -133,7 +133,7 @@ class SyncCallbackView(ConditionalLoginRequiredMixin, View):
         back = redirect('plugins:netbox_calendar:my_feed')
         if request.GET.get('error'):
             # Declined, or the organization doesn't allow the app yet.
-            messages.error(request, _('{provider} did not connect: {reason}').format(
+            messages.error(request, _('Could not connect {provider}: {reason}').format(
                 provider=provider.label,
                 reason=request.GET.get('error_description') or request.GET.get('error'),
             ))
@@ -141,7 +141,8 @@ class SyncCallbackView(ConditionalLoginRequiredMixin, View):
         state = request.GET.get('state', '')
         if waiting.get('provider') != provider.name or not state or \
                 not secrets.compare_digest(waiting.get('state', ''), state):
-            messages.error(request, _('The sign-in could not be matched to this browser. Try connecting again.'))
+            messages.error(request, _('NetBox could not verify that this sign-in started in this browser. '
+                                      'Connect again.'))
             return back
         connection = CalendarConnection.objects.filter(user=request.user, provider=provider.name).first() or \
             CalendarConnection(user=request.user, provider=provider.name)
@@ -149,7 +150,7 @@ class SyncCallbackView(ConditionalLoginRequiredMixin, View):
             provider.finish(connection, request.GET.get('code', ''), sync_redirect_uri(request, provider),
                             waiting['verifier'])
         except SyncError as error:
-            messages.error(request, _('{provider} did not connect: {reason}').format(
+            messages.error(request, _('Could not connect {provider}: {reason}').format(
                 provider=provider.label, reason=error,
             ))
             return back
@@ -158,7 +159,7 @@ class SyncCallbackView(ConditionalLoginRequiredMixin, View):
         connection.save()
         engine.enqueue('sync_one', connection.pk)
         messages.success(request, _(
-            '{provider} is connected. Your events will appear there in a minute or two.'
+            '{provider} is connected. Your events will appear there in a few minutes.'
         ).format(provider=provider.label))
         return back
 
@@ -187,13 +188,13 @@ class SyncConnectionView(ConditionalLoginRequiredMixin, View):
             connection.scope = request.POST['scope']
             connection.save(update_fields=('scope',))
             engine.enqueue('sync_one', connection.pk)
-            messages.success(request, _('Saved. The calendar is being updated.'))
+            messages.success(request, _('Your changes were saved. The calendar is being updated.'))
         elif action == 'sync':
             if connection.status != CalendarConnection.STATUS_EXPIRED:
                 connection.status = CalendarConnection.STATUS_ACTIVE
                 connection.save(update_fields=('status',))
             engine.enqueue('sync_one', connection.pk)
-            messages.success(request, _('Sync started. It runs in the background.'))
+            messages.success(request, _('The sync started in the background.'))
         return _back(request)
 
 
@@ -206,7 +207,7 @@ class SyncAdminView(ConditionalLoginRequiredMixin, View):
         if not request.user.is_authenticated:
             return redirect(f"{reverse('login')}?next={request.path}")
         if not request.user.is_superuser:
-            raise PermissionDenied(_('Only superusers can see calendar sync connections.'))
+            raise PermissionDenied(_('Only superusers can view calendar connections.'))
         providers = [
             {
                 'provider': provider,

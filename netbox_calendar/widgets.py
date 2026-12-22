@@ -26,7 +26,7 @@ def _type_choices():
 @register_widget
 class UpcomingEventsWidget(DashboardWidget):
     default_title = _('Upcoming Events')
-    description = _('Running and upcoming scheduled events.')
+    description = _('Current and upcoming events.')
     template_name = 'netbox_calendar/inc/widget.html'
     width = 4
     height = 4
@@ -34,12 +34,13 @@ class UpcomingEventsWidget(DashboardWidget):
 
     class ConfigForm(WidgetConfigForm):
         days = forms.IntegerField(min_value=1, max_value=366, initial=14, label=_('Days ahead'))
-        limit = forms.IntegerField(min_value=1, max_value=50, initial=10, label=_('At most'))
+        limit = forms.IntegerField(min_value=1, max_value=50, initial=10, label=_('Maximum number of events'))
         event_types = forms.MultipleChoiceField(
-            choices=_type_choices, required=False, label=_('Event types'), help_text=_('None picked: all.'),
+            choices=_type_choices, required=False, label=_('Event types'),
+            help_text=_('Leave blank to show all event types.'),
         )
         only_mine = forms.BooleanField(required=False, label=_('Only mine'),
-                                       help_text=_('Events you own or are on.'))
+                                       help_text=_('Show only events where you are the owner or a participant.'))
 
     def render(self, request):
         if not request.user.has_perm('netbox_calendar.view_event'):
