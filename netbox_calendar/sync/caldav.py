@@ -171,6 +171,8 @@ class CalDAVProvider(Provider):
                 url = urljoin(url, response.headers['Location'])
                 continue
             break
+        else:
+            raise SyncError(f'{url}: too many redirects.')
         status = response.status_code
         if status == 401:
             raise AuthExpired('The server refused the user name or password.')

@@ -13,7 +13,6 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from core.models import ObjectType
 from dcim.models import Location, Region, Site, SiteGroup
 from extras.forms import JournalEntryForm
 from netbox.context import current_request
@@ -35,7 +34,7 @@ from utilities.forms.widgets import DatePicker, DateTimePicker, HTMXSelect
 
 from . import plugin_settings, recurrence
 from .choices import EventStatusChoices, ImpactChoices, IntervalUnitChoices, NoticeChoices, TaskListChoices
-from .lookup import DEVICE_MATCHES, EXCLUDABLE, linkable_types  # noqa: F401 (linkable_types used by others too)
+from .lookup import DEVICE_MATCHES, EXCLUDABLE, linkable_types, visible  # noqa: F401 (linkable_types used by others too)
 from .models import (
     ComplianceRule, Event, EventObject, EventPerson, EventRole, EventTask, EventType, MAX_REMINDER, OccurrenceChange, SentNotice, TaskCompletion, display_name,
     ongoing_end,
@@ -54,6 +53,19 @@ def form_editor(form):
         request = current_request.get()
         editor = getattr(request, 'user', None)
     return editor
+
+
+def drop_hidden_pickers(form):
+    """
+    Take the notify pickers out of `form` when the user may not view users or
+    groups. The saved values then stay as they are, instead of being emptied.
+    """
+    user = form_editor(form)
+    if user is None:
+        return
+    for name, permission in (('notify_group', 'users.view_group'), ('notify_users', 'users.view_user')):
+        if name in form.fields and not user.has_perm(permission):
+            del form.fields[name]
 
 
 def viewable(user, obj):
@@ -75,7 +87,7 @@ class InlineCheckboxes(forms.CheckboxSelectMultiple):
 
 def flatpickr_first_weekday():
     """The calendar's first day of the week as flatpickr counts it (0 = Sunday)."""
-    return (int(plugin_settings.get_setting('first_weekday', 0) or 0) + 1) % 7
+    return (plugin_settings.first_weekday() + 1) % 7
 
 
 class CalendarPickerMixin:
@@ -627,7 +639,7 @@ def person_field(role_pk):
 def parse_person_field(name):
     """The role pk of a field name made by person_field(), or None for any other name."""
     prefix, _sep, pk = name.partition('__')
-    return int(pk) if prefix == PERSON_PREFIX and pk.isdigit() else None
+    return int(pk) if prefix == PERSON_PREFIX and pk.isdecimal() else None
 
 
 def person_picker():
@@ -958,10 +970,8 @@ class TaskFieldsMixin(LoadedAtMixin):
         for key in self.task_keys:
             row = {'key': key, **{part: self[task_field(key, part)] for part in TASK_PARTS
                                   if task_field(key, part) in self.fields}}
-            # The linked object, for the link in front of the title (None when gone).
-            content_type, object_pk = parse_task_object(row['object'].value())
-            model = content_type.model_class() if content_type else None
-            row['linked'] = model.objects.filter(pk=object_pk).first() if model else None
+            # The linked object, for the link in front of the title (None when gone or not the user's to see).
+            row['linked'] = self.task_object(*parse_task_object(row['object'].value()))
             try:
                 offset = parse_task_time(row['at'].value(), start)
             except ValidationError:
@@ -971,9 +981,19 @@ class TaskFieldsMixin(LoadedAtMixin):
             rows.append(row)
         return rows
 
+    def task_object(self, content_type, object_pk):
+        """The object a task row is linked to, or None when it is gone or the user may not view it."""
+        model = content_type.model_class() if content_type else None
+        found = visible(list(model.objects.filter(pk=object_pk)), form_editor(self)) if model else None
+        return found[0] if found else None
+
     def clean_tasks(self, start):
         """Check each row and work out its time; the tasks to save go in self.tasks_wanted."""
         self.tasks_wanted = []
+        saved = {
+            (str(pk), object_type, object_id) for pk, object_type, object_id in
+            self.instance.tasks.values_list('pk', 'object_type', 'object_id')
+        } if self.instance.pk else set()
         for key in self.task_keys:
             title = (self.cleaned_data.get(task_field(key, 'title')) or '').strip()
             at = self.cleaned_data.get(task_field(key, 'at'))
@@ -989,6 +1009,12 @@ class TaskFieldsMixin(LoadedAtMixin):
                 self.add_error(task_field(key, 'at'), error)
                 continue
             object_type, object_id = parse_task_object(self.cleaned_data.get(task_field(key, 'object')))
+            # The object a task has already stays; a new one must be of a type events link to, and viewable.
+            if object_type is not None and (key, object_type.pk, object_id) not in saved and not (
+                linkable_types().filter(pk=object_type.pk).exists() and self.task_object(object_type, object_id)
+            ):
+                self.add_error(task_field(key, 'title'), _('The object this task is about was not found.'))
+                continue
             self.tasks_wanted.append({
                 'key': key, 'title': title, 'offset': offset, 'assignee': assignee,
                 'object_type': object_type, 'object_id': object_id,
@@ -1098,6 +1124,7 @@ class EventTypeForm(ReminderFieldsMixin, NetBoxModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.setup_reminder_fields(self.instance.reminders if self.instance.pk else None)
+        drop_hidden_pickers(self)
 
     def clean(self):
         super().clean()
@@ -2236,14 +2263,7 @@ class SettingsForm(forms.Form):
 
 def _valid_models(value):
     """Every entry names an installed model, as app_label.model."""
-    from django.apps import apps
-
-    unknown = []
-    for label in plugin_settings.model_labels(value):
-        try:
-            apps.get_model(label)
-        except (LookupError, ValueError):
-            unknown.append(label)
+    unknown = plugin_settings.unknown_models(value)
     if unknown:
         raise forms.ValidationError(
             _('Unknown object type: %(labels)s. Use app_label.model, such as dcim.device.'),
@@ -2302,6 +2322,7 @@ class ComplianceRuleForm(TargetFieldsMixin, NetBoxModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        drop_hidden_pickers(self)
         self.setup_target_fields()
         self.fieldsets = tuple(
             FieldSet(*self.target_names, name=self.target_heading, html_id='target_fields')

@@ -114,7 +114,7 @@ class NetBoxCalendarConfig(PluginConfig):
     def ready(self):
         super().ready()
 
-        from . import signals, widgets  # noqa: F401 (connects receivers, registers the widget)
+        from . import plugin_settings, signals, widgets  # noqa: F401 (settings check, receivers, the widget)
         from . import jobs  # noqa: F401 (registers the reminder and sync jobs)
         from .integrations import watch_change_requests
 

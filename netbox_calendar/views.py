@@ -5,14 +5,16 @@ from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, prefetch_related_objects
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -28,11 +30,12 @@ from netbox.views import generic
 from utilities.exceptions import AbortRequest
 from utilities.forms.utils import restrict_form_fields
 from utilities.htmx import htmx_partial
+from utilities.query import count_related
 from utilities.views import ConditionalLoginRequiredMixin, register_model_view
 
 from . import agenda, compliance, export, filtersets, forms, ical, integrations, notifications, plugin_settings, recurrence, tables
 from .lookup import (
-    DEVICE_MATCHES, Targets, affected_devices, affected_interfaces, affected_vms, describe, filtered_objects, hidden_links, visible,
+    DEVICE_MATCHES, Targets, affected_devices, affected_interfaces, affected_vms, describe, filtered_objects, hidden_links, may_view_type, visible,
 )
 from .choices import ComplianceStatusChoices, TaskListChoices
 from .models import (
@@ -46,9 +49,15 @@ from .permissions import can_edit, editable
 # Event types
 #
 
+#: For every view that shows EventTypeTable, with its Events column counted.
+EVENT_TYPE_QUERYSET = EventType.objects.select_related('notify_group').annotate(
+    event_count=count_related(Event, 'event_type'),
+)
+
+
 @register_model_view(EventType, 'list', path='', detail=False)
 class EventTypeListView(generic.ObjectListView):
-    queryset = EventType.objects.select_related('notify_group')
+    queryset = EVENT_TYPE_QUERYSET
     filterset = filtersets.EventTypeFilterSet
     filterset_form = forms.EventTypeFilterForm
     table = tables.EventTypeTable
@@ -82,7 +91,7 @@ class EventTypeBulkImportView(generic.BulkImportView):
 
 @register_model_view(EventType, 'bulk_edit', path='edit', detail=False)
 class EventTypeBulkEditView(generic.BulkEditView):
-    queryset = EventType.objects.all()
+    queryset = EVENT_TYPE_QUERYSET
     filterset = filtersets.EventTypeFilterSet
     table = tables.EventTypeTable
     form = forms.EventTypeBulkEditForm
@@ -90,7 +99,7 @@ class EventTypeBulkEditView(generic.BulkEditView):
 
 @register_model_view(EventType, 'bulk_delete', path='delete', detail=False)
 class EventTypeBulkDeleteView(generic.BulkDeleteView):
-    queryset = EventType.objects.all()
+    queryset = EVENT_TYPE_QUERYSET
     filterset = filtersets.EventTypeFilterSet
     table = tables.EventTypeTable
 
@@ -243,19 +252,27 @@ def link_names(entries, user, limit=5):
     Put on each entry's event the names of its first `limit` links (as
     `link_names`) for the timeline, leaving out those `user` may not view.
     """
-    done = {}
-    for entry in entries:
-        event = entry.event
-        if event is None:
-            continue
-        if event.pk not in done:
-            links = list(event.links.all())
-            hidden = hidden_links(links, user)
-            done[event.pk] = [
-                (_('not {name}').format(name=link.object_repr) if link.exclude else link.object_repr)
-                for link in links if link.pk not in hidden
-            ][:limit]
-        event.link_names = done[event.pk]
+    # Several entries share one event: a series, or the days of an ongoing one.
+    events = list({id(entry.event): entry.event for entry in entries if entry.event is not None}.values())
+    prefetch_related_objects(events, 'links')
+    hidden = hidden_links([link for event in events for link in event.links.all()], user)
+    for event in events:
+        event.link_names = [
+            (_('not {name}').format(name=link.object_repr) if link.exclude else link.object_repr)
+            for link in event.links.all() if link.pk not in hidden
+        ][:limit]
+
+
+def filter_count(event, user):
+    """How many objects the event's filter matches that `user` may view, or None without a filter."""
+    if not event.filter_object_type_id:
+        return None
+    matched = filtered_objects(event)
+    if matched is None:
+        return 0
+    if hasattr(matched, 'restrict'):
+        return matched.restrict(user, 'view').count()
+    return matched.count() if may_view_type(matched.model, user) else 0
 
 
 def target_groups(event, user):
@@ -295,10 +312,6 @@ GROUP_PREVIEW = 3
 #: The years the month view shows; the weeks around the very first and last
 #: years of the date range can't be computed.
 MIN_YEAR, MAX_YEAR = 1900, 2999
-
-#: How many affected devices (and VMs) an event checks for conflicts.
-DEVICES_SHOWN = 100
-
 
 #: How many of the newest journal entries the event page lists; the Journal tab has them all.
 JOURNAL_SHOWN = 5
@@ -341,7 +354,7 @@ class EventView(generic.ObjectView):
             'devices_total': devices_total,
             'vms_total': vms_total,
             'interfaces_total': interfaces_total,
-            'filter_count': (filtered_objects(instance).count() if instance.filter_object_type_id else None),
+            'filter_count': filter_count(instance, request.user),
             'people': instance.people.select_related('role', 'user', 'group', 'contact'),
             'upcoming': upcoming,
             'occurrence_changes': [
@@ -411,6 +424,7 @@ def task_context(request, event, occurrence, editor=None):
     done = {pk for pk, completion in progress.items() if completion.is_done}
     first_day = timezone.localtime(occurrence.start).date()
     waiting, locked = task_order_blocked(event, tasks, done, set(progress))
+    hidden = hidden_links(tasks, request.user)
     rows = []
     for task in tasks:
         due = task.time_for(occurrence)
@@ -418,6 +432,8 @@ def task_context(request, event, occurrence, editor=None):
         is_done = completion is not None and completion.is_done
         rows.append({
             'task': task,
+            # The object the task is about, for a link; not for those who may not view it.
+            'object': None if task.pk in hidden else task.object,
             'due': due,
             'due_text': short_moment(due) if due else '',
             # How much of the due time to show: the time alone on the first day,
@@ -724,7 +740,7 @@ def _names(objects):
 
 
 def _phrase(objects, first=False):
-    """ "site <b>Tampere 1</b> or <b>Tampere 2</b>" for objects of one type (HTML)."""
+    """ "site <b>Site 1</b> or <b>Site 2</b>" for objects of one type (HTML)."""
     name = objects[0]._meta.verbose_name
     return format_html('{} {}', capfirst(name) if first else name, _names(objects))
 
@@ -756,7 +772,7 @@ class EventTargetRowView(ConditionalLoginRequiredMixin, View):
         for key in request.GET:
             parsed = forms.parse_target_field(key)
             if parsed and parsed[0] == label:
-                values += [pk for pk in request.GET.getlist(key) if pk.isdigit()]
+                values += [pk for pk in request.GET.getlist(key) if pk.isdecimal()]
 
         form = forms.TargetRowForm(exclude=exclude, label=label, values=values)
         pasted = request.GET.get('target_paste', '')
@@ -786,8 +802,8 @@ class EventPersonRowView(ConditionalLoginRequiredMixin, View):
         values = []
         for key in request.GET:
             if forms.parse_person_field(key):
-                values += [pk for pk in request.GET.getlist(key) if pk.isdigit()]
-        form = forms.PersonRowForm(role_pk=int(role) if role.isdigit() else None, values=values)
+                values += [pk for pk in request.GET.getlist(key) if pk.isdecimal()]
+        form = forms.PersonRowForm(role_pk=int(role) if role.isdecimal() else None, values=values)
         return render(request, 'netbox_calendar/inc/person_row.html', {
             'role_pk': form.role_pk, 'picker': form.picker, 'roles': form.roles,
         })
@@ -803,7 +819,7 @@ class EventTaskRowView(ConditionalLoginRequiredMixin, View):
         if not request.user.has_perm('netbox_calendar.view_event'):
             raise PermissionDenied
         event_pk = request.GET.get('event', '')
-        event = Event.objects.restrict(request.user, 'view').filter(pk=event_pk).first() if event_pk.isdigit() \
+        event = Event.objects.restrict(request.user, 'view').filter(pk=event_pk).first() if event_pk.isdecimal() \
             else None
         assignees = forms.assignee_choices(event, request.user) if request.user.has_perm('users.view_user') else None
         # A key no saved task has: "n" and a random number.
@@ -824,7 +840,7 @@ def form_targets(request):
         if not parsed or parsed[0] not in types:
             continue
         label, exclude = parsed
-        pks = [pk for pk in request.GET.getlist(key) if pk.isdigit()]
+        pks = [pk for pk in request.GET.getlist(key) if pk.isdecimal()]
         model = types[label].model_class()
         objects += [(obj, exclude) for obj in model.objects.restrict(request.user, 'view').filter(pk__in=pks)]
     # Editing: the event's links to deleted objects stay on save, so they
@@ -833,13 +849,13 @@ def form_targets(request):
     deleted = []
     for param, model in (('event', Event), ('rule', ComplianceRule)):
         pk = request.GET.get(param, '')
-        saved = model.objects.restrict(request.user, 'view').filter(pk=pk).first() if pk.isdigit() else None
+        saved = model.objects.restrict(request.user, 'view').filter(pk=pk).first() if pk.isdecimal() else None
         if saved is not None:
             deleted = [link for link in saved.links.select_related('object_type') if link.object is None]
             break
     event = Event()
     filter_type = request.GET.get('filter_object_type')
-    if filter_type and filter_type.isdigit() and ContentType.objects.filter(pk=filter_type).exists():
+    if filter_type and filter_type.isdecimal() and ContentType.objects.filter(pk=filter_type).exists():
         event.filter_object_type_id = int(filter_type)
         event.filter_query = request.GET.get('filter_query', '')
     return event, Targets(event, objects, deleted)
@@ -876,7 +892,7 @@ class EventTaskObjectRowsView(ConditionalLoginRequiredMixin, View):
                 have_titles.add(request.GET[key].strip())
 
         event_pk = request.GET.get('event', '')
-        saved = Event.objects.restrict(request.user, 'view').filter(pk=event_pk).first() if event_pk.isdigit() \
+        saved = Event.objects.restrict(request.user, 'view').filter(pk=event_pk).first() if event_pk.isdecimal() \
             else None
         assignees = forms.assignee_choices(saved, request.user) if request.user.has_perm('users.view_user') else None
         rows = []
@@ -1506,7 +1522,7 @@ class MonthView(ConditionalLoginRequiredMixin, View):
                 raise ValueError
         except ValueError:
             shown = today.replace(day=1)
-        first_weekday = int(plugin_settings.get_setting('first_weekday', 0) or 0)
+        first_weekday = plugin_settings.first_weekday()
         first, last = agenda.month_bounds(shown.year, shown.month, first_weekday)
         after = agenda.local_midnight(first)
         before = agenda.local_midnight(last + timedelta(days=1))
@@ -1616,6 +1632,8 @@ class MyFeedView(ConditionalLoginRequiredMixin, View):
         return redirect('plugins:netbox_calendar:my_feed')
 
 
+# NetBox may require a login on every page (LOGIN_REQUIRED); calendar apps can't sign in.
+@method_decorator(login_not_required, name='dispatch')
 class FeedView(View):
     """
     A user's events as an iCal feed, for Outlook and other calendars. No

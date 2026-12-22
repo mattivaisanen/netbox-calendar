@@ -90,10 +90,10 @@ back once a later one was started.
           <td>
             <div class="d-flex align-items-center justify-content-between column-gap-3">
               <span class="nbcal-wrap">
-              {% if row.task.object %}
+              {% if row.object %}
                 {# Made for an affected object: the title links to it. #}
-                {% if row.done %}<s><a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a></s>
-                {% else %}<a href="{{ row.task.object.get_absolute_url }}">{{ row.task.title }}</a>{% endif %}
+                {% if row.done %}<s><a href="{{ row.object.get_absolute_url }}">{{ row.task.title }}</a></s>
+                {% else %}<a href="{{ row.object.get_absolute_url }}">{{ row.task.title }}</a>{% endif %}
               {% elif row.done %}<s>{{ row.task.title }}</s>{% else %}{{ row.task.title }}{% endif %}
               </span>
               {# Who did it and when (done), who is on it (in progress), else the assignee. #}

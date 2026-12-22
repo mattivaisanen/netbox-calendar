@@ -229,7 +229,7 @@ class Event(NetBoxModel):
         help_text=_('No end yet: shown up to today until resolved.'),
     )
     event_owner = models.ForeignKey(
-        to=settings.AUTH_USER_MODEL, verbose_name=_('event_owner'), on_delete=models.SET_NULL,
+        to=settings.AUTH_USER_MODEL, verbose_name=_('owner'), on_delete=models.SET_NULL,
         related_name='+', blank=True, null=True,
     )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)

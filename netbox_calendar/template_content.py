@@ -73,12 +73,16 @@ class ObjectEvents(PluginTemplateExtension):
 
         def compute():
             now = timezone.now()
-            visible = Event.objects.restrict(request.user, 'view').exclude(status='cancelled')
+            before = now + timedelta(days=CARD_DAYS)
+            # Only events the card can show, so past ones cost nothing.
+            visible = Event.objects.restrict(request.user, 'view').exclude(status='cancelled').filter(
+                agenda.overlapping(now, before),
+            )
             # Events about the object, and events happening at it when it is a place.
             pks = set(events_for_object(obj, visible).values_list('pk', flat=True))
             pks.update(events_at(obj, visible).values_list('pk', flat=True))
             events = visible.filter(pk__in=pks)
-            return agenda.event_entries(events, now, now + timedelta(days=CARD_DAYS))
+            return agenda.event_entries(events, now, before)
 
         return _memo(request, ('entries', obj._meta.label_lower, obj.pk), compute)
 

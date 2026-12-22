@@ -478,6 +478,8 @@ def _fire_event(event, kind, data, actor):
             data=data,
         )
         flush_events([context])
+    except JobTimeoutException:
+        raise
     except Exception:
         logger.exception('Event rules for event #%s failed', event.pk)
 
@@ -534,5 +536,7 @@ def send_email(event, data, context, users, contacts, invite=True, method=None, 
             message.attach('event.ics', text, f'text/calendar; method={method}; charset=UTF-8')
         try:
             message.send()
+        except JobTimeoutException:
+            raise
         except Exception:
             logger.exception('E-mail about event #%s could not be sent', event.pk)
