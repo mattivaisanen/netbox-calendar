@@ -117,7 +117,7 @@
           <th scope="row">{% trans "Type" %}</th>
           <td>{% badge object.event_type hex_color=object.event_type.color url=object.event_type.get_absolute_url %}</td>
         </tr>
-        <tr><th scope="row">{% trans "Status" %}</th><td>{% badge object.get_status_display bg_color=object.get_status_color %}</td></tr>
+        <tr><th scope="row">{% trans "Status" %}</th><td>{% badge object.status_text bg_color=object.get_status_color %}</td></tr>
         <tr><th scope="row">{% trans "Impact" %}</th><td>{% badge object.get_impact_display bg_color=object.get_impact_color %}</td></tr>
         <tr><th scope="row">{% trans "Owner" %}</th><td>{{ object.owner_name|placeholder }}</td></tr>
         <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>

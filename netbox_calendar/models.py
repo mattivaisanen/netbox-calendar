@@ -38,6 +38,7 @@ from .choices import (
     IntervalUnitChoices,
     NoticeChoices,
     TaskListChoices,
+    page_choices,
 )
 
 
@@ -149,6 +150,11 @@ class EventType(NetBoxModel):
 
     def __str__(self):
         return self.name
+
+    def notify_labels(self):
+        """The notices this type sends, as pages show them."""
+        labels = dict(page_choices(NoticeChoices))
+        return [labels.get(value, value) for value in self.notify_on or ()]
 
     def get_absolute_url(self):
         return reverse('plugins:netbox_calendar:eventtype', args=[self.pk])
@@ -367,6 +373,10 @@ class Event(NetBoxModel):
 
     def get_absolute_url(self):
         return reverse('plugins:netbox_calendar:event', args=[self.pk])
+
+    def status_text(self):
+        """The status as pages show it. Templates, exports and the API use get_status_display()."""
+        return dict(page_choices(EventStatusChoices)).get(self.status, self.status)
 
     def get_status_color(self):
         return EventStatusChoices.colors.get(self.status)

@@ -3,6 +3,15 @@ from django.utils.translation import gettext_lazy as _
 from utilities.choices import ChoiceSet
 
 
+def page_choices(choices):
+    """
+    The choices as pages show them: "Canceled", as NetBox spells it. The
+    choice sets keep "Cancelled", because message templates, exports and the
+    API pass that label on and others may compare it.
+    """
+    return [(value, _('Canceled') if value == 'cancelled' else label) for value, label in choices]
+
+
 class EventStatusChoices(ChoiceSet):
     PLANNED = 'planned'
     CONFIRMED = 'confirmed'
@@ -15,7 +24,7 @@ class EventStatusChoices(ChoiceSet):
         (CONFIRMED, _('Confirmed'), 'blue'),
         (IN_PROGRESS, _('In progress'), 'blue'),
         (DONE, _('Done'), 'green'),
-        (CANCELLED, _('Canceled'), 'gray'),
+        (CANCELLED, _('Cancelled'), 'gray'),
     )
 
     #: Statuses of an event that is still going to happen (or is happening).
@@ -46,7 +55,7 @@ class NoticeChoices(ChoiceSet):
     CHOICES = (
         (SCHEDULED, _('Scheduled')),
         (CHANGED, _('Changed')),
-        (CANCELLED, _('Canceled')),
+        (CANCELLED, _('Cancelled')),
         (REMINDER, _('Reminder')),
         (STARTED, _('Started')),
         (ENDED, _('Ended')),

@@ -22,9 +22,8 @@ Changed:
   and running events are blue, *Degraded* is orange. The timeline shows
   each status in its own color.
 - The month view, timeline and Events card show times in 24-hour format.
-- *Cancelled* is spelled *Canceled*, as in NetBox. The stored value stays
-  `cancelled`. A message template that compares `status` with the old text
-  needs the new one.
+- Pages spell *Canceled* as NetBox does. Message templates, exports and the
+  API still get *Cancelled*.
 - Disconnecting a calendar and resetting the feed address ask first in a
   NetBox dialog.
 - Colors come from NetBox's theme, apart from those set on event types.

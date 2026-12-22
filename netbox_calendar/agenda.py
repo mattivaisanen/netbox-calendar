@@ -134,7 +134,7 @@ def event_entries(queryset, after, before):
                 occurrence=occurrence,
                 icon=event_type.icon,
                 status=event.status,
-                status_label=str(event.get_status_display()),
+                status_label=str(event.status_text()),
                 status_color=event.get_status_color(),
                 impact=event.impact,
                 type_name=event_type.name,

@@ -29,7 +29,7 @@ from utilities.forms.utils import get_field_value
 from utilities.forms.widgets import HTMXSelect
 
 from .. import recurrence
-from ..choices import EventStatusChoices, ImpactChoices, TaskListChoices
+from ..choices import EventStatusChoices, ImpactChoices, TaskListChoices, page_choices
 from ..lookup import linkable_types
 from ..models import Event, EventType, TaskCompletion, ongoing_end
 from .common import (
@@ -254,6 +254,7 @@ class EventForm(ReminderFieldsMixin, TargetFieldsMixin, PeopleFieldsMixin, TaskF
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['filter_object_type'].queryset = linkable_types()
+        self.fields['status'].choices = page_choices(EventStatusChoices)
         instance = self.instance
         self.setup_target_fields()
         self.fieldsets = tuple(
@@ -688,7 +689,7 @@ class EventFilterForm(NetBoxModelFilterSetForm):
     event_type_id = DynamicModelMultipleChoiceField(
         queryset=EventType.objects.all(), required=False, label=_('Type'),
     )
-    status = forms.MultipleChoiceField(choices=EventStatusChoices, required=False, label=_('Status'))
+    status = forms.MultipleChoiceField(choices=page_choices(EventStatusChoices), required=False, label=_('Status'))
     impact = forms.MultipleChoiceField(choices=ImpactChoices, required=False, label=_('Impact'))
     recurring = forms.NullBooleanField(required=False, label=_('Repeating'), widget=forms.Select(
         choices=(('', '---------'), ('true', _('Yes')), ('false', _('No'))),
@@ -719,7 +720,9 @@ class EventFilterForm(NetBoxModelFilterSetForm):
 class EventBulkEditForm(NetBoxModelBulkEditForm):
     model = Event
     event_type = DynamicModelChoiceField(queryset=EventType.objects.all(), required=False, label=_('Type'))
-    status = forms.ChoiceField(choices=add_blank_choice(EventStatusChoices), required=False, label=_('Status'))
+    status = forms.ChoiceField(
+        choices=add_blank_choice(page_choices(EventStatusChoices)), required=False, label=_('Status'),
+    )
     impact = forms.ChoiceField(choices=add_blank_choice(ImpactChoices), required=False, label=_('Impact'))
     event_owner = UserChoiceField(queryset=User.objects.all(), required=False, label=_('Owner'))
     description = forms.CharField(required=False, max_length=200, label=_('Description'))
@@ -785,7 +788,7 @@ class CalendarFilterForm(forms.Form):
     event_type_id = DynamicModelMultipleChoiceField(
         queryset=EventType.objects.all(), required=False, label=_('Type'),
     )
-    status = forms.MultipleChoiceField(choices=EventStatusChoices, required=False, label=_('Status'))
+    status = forms.MultipleChoiceField(choices=page_choices(EventStatusChoices), required=False, label=_('Status'))
     site_id = DynamicModelMultipleChoiceField(queryset=Site.objects.all(), required=False, label=_('Site'))
     tag = TagFilterField(Event)
     mine = forms.NullBooleanField(required=False, label=_('Whose'), widget=forms.Select(

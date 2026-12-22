@@ -72,6 +72,21 @@ class PageTests(TestCase):
         self.assertContains(page, f'background-color: #{self.event.event_type.color}')
         self.assertNotContains(page, '##')
 
+    def test_only_pages_spell_canceled(self):
+        # Exports, the API and message templates keep the label others may compare.
+        Event.objects.update(status='cancelled')
+        self.event.refresh_from_db()
+        pages = url('event_list'), self.event.get_absolute_url(), url('event_edit', self.event.pk), url('timeline')
+        for page in pages:
+            with self.subTest(page=page):
+                response = self.client.get(page)
+                self.assertContains(response, 'Canceled')
+                self.assertNotContains(response, 'Cancelled')
+        self.assertContains(self.client.get(url('event_list') + '?export=table'), 'Cancelled')
+        api = reverse('plugins-api:netbox_calendar-api:event-detail', args=[self.event.pk])
+        self.assertEqual(self.client.get(api).json()['status'], {'value': 'cancelled', 'label': 'Cancelled'})
+        self.assertEqual(self.event.get_status_display(), 'Cancelled')
+
     def test_entry_without_a_color(self):
         # A change request has no color of its own and gets NetBox's gray.
         now = timezone.now()
