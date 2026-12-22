@@ -296,5 +296,7 @@ python manage.py test netbox_calendar --keepdb
 
 ## CI
 
-`.github/workflows/test.yml` runs on pull requests and by hand: one job on
-NetBox 4.7.0 that migrates, checks for migration drift and runs the tests.
+`.github/workflows/test.yml` runs on pull requests that touch code: ruff,
+the check for missing migrations and the tests, on the newest supported
+NetBox. Started by hand (before a release) it also tests NetBox 4.7.0.
+Run `ruff check .` before pushing.
