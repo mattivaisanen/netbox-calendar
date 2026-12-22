@@ -34,11 +34,12 @@ events repeat, how notices are sent or who may edit.
 | `message_template.py` | The Jinja2 templates of the webhook message and the e-mail subject and body, rendered in a sandbox. |
 | `ical.py` | RFC 5545 output: feed, `.ics` download and e-mail invites, with a generated `VTIMEZONE`. |
 | `sync/` | Calendar sync: `engine.py` (which events go where, fingerprints, errors, jobs), `outlook.py` (Graph sign-in, tokens, event and recurrence mapping), `google.py` (Calendar API), `caldav.py` (discovery, MKCALENDAR, `.ics` PUT), `base.py` (the provider interface, shared HTTP and event text), `tokens.py` (token encryption). |
-| `plugin_settings.py` | Settings superusers change in NetBox, layered over `configuration.py`. |
+| `plugin_settings.py` | Settings superusers change in NetBox, layered over `configuration.py`. `check_settings()` is a Django check that warns about wrong values there. |
 | `integrations.py` | netbox-change-approval's scheduled change requests on the calendar. |
 | `template_content.py` | The Events card and running banner on object pages, the change freeze badge, and **Schedule Event** above object lists. |
 | `widgets.py` | The Upcoming Events dashboard widget. |
-| `views.py`, `forms.py`, `filtersets.py`, `tables.py`, `urls.py`, `navigation.py`, `search.py`, `api/` | Standard NetBox UI and REST API. |
+| `views/`, `forms/` | The pages and forms, one module per subject. `forms/__init__.py` lists the names other modules use; importing `views` registers the model views. |
+| `filtersets.py`, `tables.py`, `urls.py`, `navigation.py`, `search.py`, `api/` | Standard NetBox UI and REST API. |
 | `management/commands/prepare_calendar_uninstall.py` | Removes rows that would break NetBox pages once the plugin is gone. |
 
 ## Repeating events
@@ -116,9 +117,9 @@ commit would.
 
 `CalendarNoticesJob` runs every five minutes on NetBox's worker:
 
-1. `update_statuses()` moves single events to *In progress* and *Done*
-   with `QuerySet.update()`: no signals, so no *Changed* notice, and
-   netbox-change-approval does not hold it up.
+1. `update_statuses()` moves events to *In progress* and *Done*, each
+   saved on its own under a row lock, with a change log entry under
+   `netbox-calendar` and no *Changed* notice.
 2. For each occurrence in the window, `due_notices()` lists what is due:
    the latest reminder whose time has passed while the occurrence has not
    started (`due_reminder()`), and the start and end within the grace
@@ -187,7 +188,7 @@ the row outlives a deleted event until its outside copy is removed.
   take a server, user name and password through `connect_password()`
   instead; the app password is kept in `refresh_token`, encrypted.
 - **The engine** (`sync/engine.py`) builds the wanted set per connection
-  (`events_for()`), compares each `fingerprint()` with the stored one, and
+  (`events_for()`, only the changed events after a save), compares each `fingerprint()` with the stored one, and
   pushes or removes the difference. A cache lock keeps two workers off one
   connection. `AuthExpired` marks the connection expired and sends one
   bell notification (`netbox_calendar.sync_failed`); other errors are kept
@@ -225,7 +226,10 @@ are taken out of both. A device or VM filter is one more criterion.
 `concerns()` walks `scopes()` of one object; `affected_devices()` writes
 the same rule as a `Q` with `DEVICE_MATCHES`. Change both together:
 `tests/test_targets.py` checks they agree. `events_for_object()` picks
-candidates by link in SQL, then checks each with `concerns()`.
+candidates by link in SQL, reads all their links at once
+(`load_links()`), then checks each with `concerns()`. The object's own
+surroundings are read once, so the cost does not grow with the events.
+`tests/test_queries.py` guards this.
 
 The form's objects section (`TargetFieldsMixin`) is a list of rows:
 include or exclude, a type, and a picker. Each picker is a field named
@@ -260,6 +264,15 @@ status rules are in the module docstring.
 log) and notifies only about objects whose status became `due` or
 `missing` since. The rule page calls `check()` live and never touches
 `states`.
+
+## What users may not view
+
+An event can point at objects, places and rules its reader may not view.
+Pages, tables and the API leave out their names: `lookup.hidden_links()`
+for links and tasks, `lookup.visible()` for anything else. Both check a
+whole page of rows in one query per type. In the API, `HiddenObjectMixin`
+does it for rows that point at one object. Picking users or groups needs
+permission to view them (`PickerPermissionMixin`, `drop_hidden_pickers()`).
 
 ## Migrations
 

@@ -5,14 +5,14 @@ environment (on a standard install, `source /opt/netbox/venv/bin/activate`
 first):
 
 ```bash
-pip install git+https://github.com/mattivaisanen/netbox-calendar.git
+pip install git+https://github.com/mattivaisanen/netbox-calendar.git@v0.2.0
 ```
 
-To keep it installed across NetBox upgrades, add the same line to
+`@v0.2.0` is the version. To keep it installed across NetBox upgrades, add the same line to
 `/opt/netbox/local_requirements.txt`:
 
 ```text
-git+https://github.com/mattivaisanen/netbox-calendar.git
+git+https://github.com/mattivaisanen/netbox-calendar.git@v0.2.0
 ```
 
 Add it to `configuration.py`:
@@ -25,7 +25,7 @@ PLUGINS = [
 # Optional. Every key and its default is in configuration.md.
 PLUGINS_CONFIG = {
     'netbox_calendar': {
-        'netbox_url': 'https://netbox.corp.internal',
+        'netbox_url': 'https://netbox.example.com',
     },
 }
 ```
@@ -70,11 +70,12 @@ works but nothing is sent on time.
 
 ## Upgrading
 
-`--force-reinstall --no-deps` makes pip fetch the latest code even if the
-version number did not change:
+Install the new version's tag (the
+[releases](https://github.com/mattivaisanen/netbox-calendar/releases) list
+them), then update the database and restart:
 
 ```bash
-pip install --upgrade --force-reinstall --no-deps git+https://github.com/mattivaisanen/netbox-calendar.git
+pip install --upgrade git+https://github.com/mattivaisanen/netbox-calendar.git@v0.2.0
 cd /opt/netbox/netbox
 python manage.py migrate
 sudo systemctl restart netbox netbox-rq

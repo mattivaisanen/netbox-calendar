@@ -925,7 +925,7 @@ class TaskCompletion(ChangeLoggedModel):
 
 class ComplianceRule(NetBoxModel):
     """
-    "Devices with role IP Camera must have an Upgrade event every year."
+    "Devices with role UPS must have an Upgrade event every year."
     Which devices and VMs a rule covers is read from its links exactly as an
     event's are (lookup.Targets); which events count and the interval are
     here. compliance.py works out where each object stands.

@@ -1,5 +1,5 @@
 """
-Compliance rules: "devices with role IP Camera must have an Upgrade event
+Compliance rules: "devices with role UPS must have an Upgrade event
 every year".
 
 A rule's links pick devices and VMs the way an event's do (lookup.Targets).

@@ -15,21 +15,21 @@ from .utils import make_device, make_event, make_user
 
 
 class ComplianceRuleTests(TestCase):
-    """Devices with role Camera must have an Upgrade every year."""
+    """Devices with role UPS must have an Upgrade every year."""
 
     def setUp(self):
-        self.camera = DeviceRole.objects.create(name='Camera', slug='camera')
-        self.done = self.device('cam-done')
-        self.planned = self.device('cam-planned')
-        self.due = self.device('cam-due')
-        self.never = self.device('cam-never')
+        self.ups = DeviceRole.objects.create(name='UPS', slug='ups')
+        self.done = self.device('ups-done')
+        self.planned = self.device('ups-planned')
+        self.due = self.device('ups-due')
+        self.never = self.device('ups-never')
         make_device('router-1')  # Another role: not covered.
 
         self.owner = make_user('owner')
-        self.rule = ComplianceRule.objects.create(name='Camera upgrades', warn_days=30)
+        self.rule = ComplianceRule.objects.create(name='UPS upgrades', warn_days=30)
         self.rule.event_types.set([EventType.objects.get(slug='upgrade')])
         self.rule.notify_users.set([self.owner])
-        ComplianceRuleObject.objects.create(rule=self.rule, object=self.camera)
+        ComplianceRuleObject.objects.create(rule=self.rule, object=self.ups)
 
         # Done two months ago; never done but planned next week; done 350 days ago, nothing planned.
         self.upgrade(self.done, hours=-24 * 60)
@@ -38,7 +38,7 @@ class ComplianceRuleTests(TestCase):
 
     def device(self, name):
         obj = make_device(name)
-        obj.role = self.camera
+        obj.role = self.ups
         obj.save()
         return obj
 
@@ -50,7 +50,7 @@ class ComplianceRuleTests(TestCase):
     def test_statuses(self):
         found = {row.obj.name: row.status for row in check(self.rule)}
         self.assertEqual(found, {
-            'cam-done': Status.OK, 'cam-planned': Status.PLANNED, 'cam-due': Status.DUE, 'cam-never': Status.MISSING,
+            'ups-done': Status.OK, 'ups-planned': Status.PLANNED, 'ups-due': Status.DUE, 'ups-never': Status.MISSING,
         })
 
     def test_planned_in_time_is_compliant(self):
@@ -66,7 +66,7 @@ class ComplianceRuleTests(TestCase):
         self.assertEqual(row.status, Status.DUE)
 
     def test_notifies_once_per_change(self):
-        self.assertEqual(run_checks(), 2)  # cam-due and cam-never
+        self.assertEqual(run_checks(), 2)  # ups-due and ups-never
         self.assertEqual(Notification.objects.filter(user=self.owner).count(), 1)
         self.assertEqual(run_checks(), 0)  # Nothing got worse since.
         # Out of compliance a year after the last upgrade.
@@ -75,5 +75,5 @@ class ComplianceRuleTests(TestCase):
     def test_rule_page(self):
         self.client.force_login(make_user('admin', is_superuser=True))
         response = self.client.get(reverse('plugins:netbox_calendar:compliancerule', args=[self.rule.pk]))
-        self.assertContains(response, 'cam-never')
+        self.assertContains(response, 'ups-never')
         self.assertNotContains(response, 'router-1')
