@@ -1,0 +1,14 @@
+{% load i18n %}
+{# NetBox-style dialog before a form is sent. Context: id, form_id, question, label, name, value. #}
+<div class="modal fade" id="{{ id }}" tabindex="-1" aria-labelledby="{{ id }}-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="{{ id }}-title">{{ label }}</h5></div>
+      <div class="modal-body text-start text-wrap">{{ question }}</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+        <button type="submit" form="{{ form_id }}"{% if name %} name="{{ name }}" value="{{ value }}"{% endif %} class="btn btn-danger">{{ label }}</button>
+      </div>
+    </div>
+  </div>
+</div>

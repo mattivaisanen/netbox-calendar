@@ -166,7 +166,7 @@ class EventTable(NetBoxTable):
 
     def render_end(self, value, record):
         if record.ongoing:
-            return format_html('<span class="badge text-bg-red">{}</span>', _('Ongoing'))
+            return format_html('<span class="badge text-bg-blue">{}</span>', _('Ongoing'))
         return self._moment(record, start=False)
 
     # Exports get the same times as plain text, without the icon.

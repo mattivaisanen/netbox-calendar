@@ -83,13 +83,13 @@
                     <input type="hidden" name="return_url" value="{{ request.path }}">
                     <button type="submit" name="action" value="sync" class="btn btn-sm btn-outline-secondary" title="{% trans 'Re-sync' %}"><i class="mdi mdi-sync"></i> {% trans "Re-sync" %}</button>
                   </form>
-                  <form method="post" action="{% url 'plugins:netbox_calendar:sync_connection' connection.pk %}" class="d-inline"
-                        onsubmit="return confirm('{% trans "Disconnect this user? Their NetBox calendar is deleted from their account." %}');">
+                  <form method="post" action="{% url 'plugins:netbox_calendar:sync_connection' connection.pk %}" class="d-inline" id="nbcal-disconnect-{{ connection.pk }}">
                     {% csrf_token %}
                     <input type="hidden" name="return_url" value="{{ request.path }}">
                     <input type="hidden" name="remove_calendar" value="on">
-                    <button type="submit" name="action" value="disconnect" class="btn btn-sm btn-outline-danger" title="{% trans 'Disconnect' %}"><i class="mdi mdi-link-variant-off"></i> {% trans "Disconnect" %}</button>
+                    <button type="button" data-bs-toggle="modal" data-bs-target="#nbcal-disconnect-modal-{{ connection.pk }}" class="btn btn-sm btn-outline-danger" title="{% trans 'Disconnect' %}"><i class="mdi mdi-link-variant-off"></i> {% trans "Disconnect" %}</button>
                   </form>
+                  {% with pk=connection.pk|stringformat:'s' %}{% with modal_id='nbcal-disconnect-modal-'|add:pk form_id='nbcal-disconnect-'|add:pk %}{% blocktrans asvar question with user=connection.user %}The NetBox calendar of {{ user }} is deleted from their account.{% endblocktrans %}{% trans "Disconnect" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id=modal_id form_id=form_id name='action' value='disconnect' %}{% endwith %}{% endwith %}
                 </td>
               </tr>
               {% if connection.last_error %}

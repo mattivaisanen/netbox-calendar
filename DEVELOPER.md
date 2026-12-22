@@ -39,7 +39,7 @@ events repeat, how notices are sent or who may edit.
 | `template_content.py` | The Events card and running banner on object pages, the change freeze badge, and **Schedule Event** above object lists. |
 | `widgets.py` | The Upcoming Events dashboard widget. |
 | `views/`, `forms/` | The pages and forms, one module per subject. `forms/__init__.py` lists the names other modules use; importing `views` registers the model views. |
-| `filtersets.py`, `tables.py`, `urls.py`, `navigation.py`, `search.py`, `api/` | Standard NetBox UI and REST API. |
+| `filtersets.py`, `tables.py`, `urls.py`, `navigation.py`, `search.py`, `api/` | Standard NetBox UI and REST API. No page sits at the plugin's root address: NetBox's menu highlights every item whose address is part of the open page's, so the root redirects to `month/`. |
 | `management/commands/prepare_calendar_uninstall.py` | Removes rows that would break NetBox pages once the plugin is gone. |
 
 ## Repeating events

@@ -13,9 +13,9 @@ class EventStatusChoices(ChoiceSet):
     CHOICES = (
         (PLANNED, _('Planned'), 'cyan'),
         (CONFIRMED, _('Confirmed'), 'blue'),
-        (IN_PROGRESS, _('In progress'), 'orange'),
+        (IN_PROGRESS, _('In progress'), 'blue'),
         (DONE, _('Done'), 'green'),
-        (CANCELLED, _('Cancelled'), 'gray'),
+        (CANCELLED, _('Canceled'), 'gray'),
     )
 
     #: Statuses of an event that is still going to happen (or is happening).
@@ -29,7 +29,7 @@ class ImpactChoices(ChoiceSet):
 
     CHOICES = (
         (NONE, _('No impact'), 'green'),
-        (DEGRADED, _('Degraded'), 'yellow'),
+        (DEGRADED, _('Degraded'), 'orange'),
         (OUTAGE, _('Outage'), 'red'),
     )
 
@@ -46,7 +46,7 @@ class NoticeChoices(ChoiceSet):
     CHOICES = (
         (SCHEDULED, _('Scheduled')),
         (CHANGED, _('Changed')),
-        (CANCELLED, _('Cancelled')),
+        (CANCELLED, _('Canceled')),
         (REMINDER, _('Reminder')),
         (STARTED, _('Started')),
         (ENDED, _('Ended')),
@@ -78,7 +78,7 @@ class ComplianceStatusChoices(ChoiceSet):
     CHOICES = (
         (MISSING, _('Not compliant'), 'red'),
         (DUE, _('Due soon'), 'yellow'),
-        (PLANNED, _('Planned'), 'blue'),
+        (PLANNED, _('Planned'), 'cyan'),
         (OK, _('Compliant'), 'green'),
     )
 

@@ -35,7 +35,7 @@ class Entry:
     start: datetime
     end: datetime
     url: str
-    color: str
+    color: str  # hex, from the event type; empty is shown in NetBox's gray
     all_day: bool = False
     event: object = None
     occurrence: object = None
@@ -43,6 +43,7 @@ class Entry:
     icon: str = ''
     status: str = ''
     status_label: str = ''
+    status_color: str = ''
     impact: str = ''
     type_name: str = ''
     ongoing: bool = False
@@ -134,6 +135,7 @@ def event_entries(queryset, after, before):
                 icon=event_type.icon,
                 status=event.status,
                 status_label=str(event.get_status_display()),
+                status_color=event.get_status_color(),
                 impact=event.impact,
                 type_name=event_type.name,
                 ongoing=event.ongoing,

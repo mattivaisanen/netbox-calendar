@@ -1,6 +1,7 @@
 from datetime import timedelta
 from urllib.parse import quote
 
+from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -9,9 +10,9 @@ from core.models import ObjectChange
 from dcim.models import Device
 from extras.models import JournalEntry
 
-from .. import plugin_settings, recurrence
+from .. import agenda, plugin_settings, recurrence
 from ..forms import when_text
-from ..models import Event, EventPerson, EventRole, EventType, FeedToken, OccurrenceChange
+from ..models import ComplianceRule, Event, EventPerson, EventRole, EventType, FeedToken, OccurrenceChange
 from ..widgets import UpcomingEventsWidget
 from .utils import grant, make_device, make_event, make_user
 
@@ -52,6 +53,33 @@ class PageTests(TestCase):
         grant(viewer, ['view'], Device)
         self.client.force_login(viewer)
         self.assertNotContains(self.client.get(reverse('dcim:device_list')), button)
+
+    def test_old_month_address_redirects(self):
+        response = self.client.get('/plugins/calendar/?year=2026&month=2')
+        self.assertRedirects(response, url('month') + '?year=2026&month=2')
+
+    def test_lists_have_no_dead_buttons(self):
+        for name in ('event_list', 'eventtype_list', 'eventrole_list', 'compliancerule_list'):
+            with self.subTest(page=name):
+                page = self.client.get(url(name))
+                self.assertNotContains(page, 'href="None"')
+                self.assertNotContains(page, 'formaction="None"')
+
+    def test_type_labels_are_readable(self):
+        rule = ComplianceRule.objects.create(name='Yearly check', every=1, unit='years')
+        rule.event_types.add(self.event.event_type)
+        page = self.client.get(rule.get_absolute_url())
+        self.assertContains(page, f'background-color: #{self.event.event_type.color}')
+        self.assertNotContains(page, '##')
+
+    def test_entry_without_a_color(self):
+        # A change request has no color of its own and gets NetBox's gray.
+        now = timezone.now()
+        entry = agenda.Entry(title='Change', start=now, end=now, url='/', color='')
+        bar = {'entry': entry, 'column': 1, 'span': 1, 'lane': 0}
+        html = render_to_string('netbox_calendar/inc/entry.html', {'bar': bar})
+        self.assertIn('text-bg-secondary', html)
+        self.assertNotIn('background-color', html)
 
     def test_export_affected(self):
         # Devices and things not in NetBox in one file, in each format.

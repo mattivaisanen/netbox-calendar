@@ -6,7 +6,7 @@
     {% trans "Events" %}
     <div class="card-actions">
       <a href="{{ list_url }}" class="btn btn-ghost-secondary btn-sm" title="{% trans 'All events linked here' %}">
-        <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i> {% trans "View all" %}
+        <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i> {% trans "View All" %}
       </a>
       {% if can_add %}
         <a href="{{ add_url }}" class="btn btn-ghost-primary btn-sm">
@@ -22,13 +22,13 @@
           <td>
             <span class="badge me-1" style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};">{{ entry.type_name }}</span>
             <a href="{{ entry.url }}">{{ entry.title }}</a>
-            {% if entry.ongoing %}<span class="badge text-bg-red ms-1">{% trans "Ongoing" %}</span>
-            {% elif entry.is_running %}<span class="badge text-bg-orange ms-1">{% trans "Running" %}</span>{% endif %}
+            {% if entry.ongoing %}<span class="badge text-bg-blue ms-1">{% trans "Ongoing" %}</span>
+            {% elif entry.is_running %}<span class="badge text-bg-blue ms-1">{% trans "Running" %}</span>{% endif %}
           </td>
           <td class="text-end text-nowrap">
-            {% if entry.ongoing %}{% blocktrans with start=entry.start|date:"SHORT_DATETIME_FORMAT" %}Since {{ start }}{% endblocktrans %}
+            {% if entry.ongoing %}{% blocktrans with day=entry.start|date:"SHORT_DATE_FORMAT" time=entry.start|isotime:"minutes" %}Since {{ day }} {{ time }}{% endblocktrans %}
             {% elif entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% if entry.last_day != entry.start.date %} – {{ entry.last_day|date:"SHORT_DATE_FORMAT" }}{% endif %}
-            {% else %}{{ entry.start|date:"SHORT_DATETIME_FORMAT" }} – {{ entry.end|time:"TIME_FORMAT" }}{% endif %}
+            {% else %}{{ entry.start|date:"SHORT_DATE_FORMAT" }} {{ entry.start|isotime:"minutes" }} – {{ entry.end|isotime:"minutes" }}{% endif %}
           </td>
         </tr>
       {% empty %}

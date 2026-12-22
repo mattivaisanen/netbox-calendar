@@ -90,15 +90,16 @@
                 {% csrf_token %}
                 <button type="submit" name="action" value="sync" class="btn btn-outline-secondary"><i class="mdi mdi-sync"></i> {% trans "Sync Now" %}</button>
               </form>
-              <form method="post" action="{% url 'plugins:netbox_calendar:sync_connection' connection.pk %}" class="d-flex flex-wrap align-items-center gap-2"
-                    onsubmit="return confirm('{% trans "NetBox stops updating this calendar. Continue?" %}');">
+              <form method="post" action="{% url 'plugins:netbox_calendar:sync_connection' connection.pk %}" class="d-flex flex-wrap align-items-center gap-2" id="nbcal-disconnect-{{ connection.pk }}">
                 {% csrf_token %}
-                <button type="submit" name="action" value="disconnect" class="btn btn-outline-danger"><i class="mdi mdi-link-variant-off"></i> {% trans "Disconnect" %}</button>
+                <button type="button" data-bs-toggle="modal" data-bs-target="#nbcal-disconnect-modal-{{ connection.pk }}" class="btn btn-outline-danger"><i class="mdi mdi-link-variant-off"></i> {% trans "Disconnect" %}</button>
                 <div class="form-check mb-0">
-                  <input class="form-check-input" type="checkbox" name="remove_calendar" id="sync-remove-{{ connection.pk }}" checked>
+                  {# Enter would send the form without asking. #}
+                  <input class="form-check-input" type="checkbox" name="remove_calendar" id="sync-remove-{{ connection.pk }}" checked onkeydown="return event.key !== 'Enter'">
                   <label class="form-check-label" for="sync-remove-{{ connection.pk }}">{% if connection.own_calendar %}{% blocktrans with name=provider.label %}Also delete the NetBox calendar from {{ name }}{% endblocktrans %}{% else %}{% trans "Also delete NetBox's events from the calendar" %}{% endif %}</label>
                 </div>
               </form>
+              {% with pk=connection.pk|stringformat:'s' %}{% with modal_id='nbcal-disconnect-modal-'|add:pk form_id='nbcal-disconnect-'|add:pk %}{% trans "NetBox stops updating this calendar." as question %}{% trans "Disconnect" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id=modal_id form_id=form_id name='action' value='disconnect' %}{% endwith %}{% endwith %}
             </div>
           {% endif %}
           <p class="small text-secondary mt-3 mb-0">{% trans "Changes reach the calendar within a minute or two, and everything is checked again every hour. Edits made there are not sent back to NetBox." %}</p>
@@ -120,10 +121,11 @@
           {% trans "This address works without a NetBox login, so keep it to yourself. It shows the events you may view. Reset it if it gets out." %}
           {% if not base_url %}{% trans "Calendars outside your network may not reach it; ask an admin to set the NetBox address in the plugin settings." %}{% endif %}
         </p>
-        <form method="post" onsubmit="return confirm('{% trans "The current address stops working. Continue?" %}');">
+        <form method="post" id="nbcal-reset">
           {% csrf_token %}
-          <button type="submit" class="btn btn-outline-danger"><i class="mdi mdi-refresh"></i> {% trans "Reset Address" %}</button>
+          <button type="button" data-bs-toggle="modal" data-bs-target="#nbcal-reset-modal" class="btn btn-outline-danger"><i class="mdi mdi-refresh"></i> {% trans "Reset Address" %}</button>
         </form>
+        {% trans "The current address stops working. Calendars that use it need the new one." as question %}{% trans "Reset Address" as label %}{% include 'netbox_calendar/inc/confirm_modal.html' with id='nbcal-reset-modal' form_id='nbcal-reset' %}
       </div>
     </div>
 

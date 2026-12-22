@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from django.urls import reverse
 
 from dcim.models import Device
+from netbox.object_actions import AddObject, BulkDelete, BulkEdit, BulkExport
 from netbox.views import generic
 from utilities.views import register_model_view
 from virtualization.models import VirtualMachine
@@ -20,6 +21,8 @@ class ComplianceRuleListView(generic.ObjectListView):
     filterset = filtersets.ComplianceRuleFilterSet
     filterset_form = forms.ComplianceRuleFilterForm
     table = tables.ComplianceRuleTable
+    # Only the actions that have a page here.
+    actions = (AddObject, BulkExport, BulkEdit, BulkDelete)
 
 
 def schedule_url(rule, rows, limit=200):

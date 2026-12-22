@@ -16,6 +16,18 @@ Changed:
   needs permission to view groups or users. Without it the saved choice
   stays as it is.
 - An event task can only be linked to an object the user may view.
+- The month view moved to `/plugins/calendar/month/`. The old address
+  redirects there.
+- Status colors are the same on every page and match NetBox's: *In progress*
+  and running events are blue, *Degraded* is orange. The timeline shows
+  each status in its own color.
+- The month view, timeline and Events card show times in 24-hour format.
+- *Cancelled* is spelled *Canceled*, as in NetBox. The stored value stays
+  `cancelled`. A message template that compares `status` with the old text
+  needs the new one.
+- Disconnecting a calendar and resetting the feed address ask first in a
+  NetBox dialog.
+- Colors come from NetBox's theme, apart from those set on event types.
 
 Fixed:
 
@@ -24,6 +36,9 @@ Fixed:
   **Connect Again**.
 - `migrate netbox_calendar zero` no longer fails when a user has a calendar
   feed. Going back past migration 0009 deletes the feed addresses.
+- The compliance rule list no longer has an Import button that leads nowhere.
+- Event type labels on a compliance rule's page are readable.
+- The menu highlights only the page that is open.
 - **Schedule Event** shows above object lists. It was always missing.
 - Tasks, compliance rule objects and the filter count follow the user's
   view permissions.

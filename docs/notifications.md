@@ -14,7 +14,7 @@ The calendar tells people about events in three ways:
 |---|---|---|
 | Scheduled | an event is created | Event scheduled |
 | Changed | its time, title, type, status, impact, recurrence, objects or people change, one occurrence is skipped, moved or brought back, it is marked ongoing or resolved, a journal entry is added, or a task is assigned | Event changed |
-| Cancelled | its status becomes *Cancelled* | Event cancelled |
+| Canceled | its status becomes *Canceled* | Event cancelled |
 | Reminder | at each reminder time before each occurrence | Event reminder |
 | Started | an occurrence starts | Event started |
 | Ended | an occurrence ends (never for an [ongoing event](usage.md#ongoing-events); resolving it is a *Changed* notice, e-mailed without an invite) | Event ended |
@@ -212,7 +212,7 @@ E-mail goes out through NetBox's own `EMAIL` setting in
    (Calendar → Event types → edit). It is off by default, and without it
    no e-mail is sent for that type, even with direct e-mail on.
 
-Not every notice is e-mailed. *Scheduled* and *Cancelled* are, and so
+Not every notice is e-mailed. *Scheduled* and *Canceled* are, and so
 is *Changed* when the calendar invite changes: the title, the time or
 length, the recurrence, or one occurrence. Other changes (objects,
 people, type, impact, status, journal entries, task assignments) go to
