@@ -7,7 +7,8 @@ NetBox's htmx/form.html, except that the objects section (html_id
 by inc/tasks.html. Also used for HTMX re-renders.
 {% endcomment %}
 
-{% for field in form.hidden_fields %}
+{# The task rows' hidden fields are drawn in their rows (inc/task_row.html), not here. #}
+{% for field in form.hidden_fields_outside_tasks %}
   {{ field }}
 {% endfor %}
 
