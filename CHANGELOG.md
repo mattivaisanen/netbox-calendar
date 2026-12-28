@@ -4,8 +4,7 @@
 
 Fixed:
 
-- Moving a task linked to an object (for example, a row made with "Add
-  for Each Affected Object") saved it back in its old place.
+- Moving a task in the event form and saving put it back in its old place.
 
 ## 0.2.0 (2026-12-22)
 
