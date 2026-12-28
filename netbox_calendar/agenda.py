@@ -47,6 +47,8 @@ class Entry:
     impact: str = ''
     type_name: str = ''
     ongoing: bool = False
+    # An overrun.Overrun when the occurrence ended with tasks open (the widget lists those first).
+    overrun: object = None
     # The timeline day this copy of an ongoing entry is listed on (by_day()).
     shown_day: date = None
 
@@ -121,26 +123,33 @@ def event_entries(queryset, after, before):
     ).prefetch_related('occurrence_changes')
     found = []
     for event in events:
-        event_type = event.event_type
         for occurrence in event.occurrences(after, before):
-            found.append(Entry(
-                title=event.title,
-                start=occurrence.start,
-                end=occurrence.end,
-                url=event.get_absolute_url(),
-                color=event_type.color,
-                all_day=event.all_day,
-                event=event,
-                occurrence=occurrence,
-                icon=event_type.icon,
-                status=event.status,
-                status_label=str(event.status_text()),
-                status_color=event.get_status_color(),
-                impact=event.impact,
-                type_name=event_type.name,
-                ongoing=event.ongoing,
-            ))
+            found.append(event_entry(event, occurrence))
     return found
+
+
+def event_entry(event, occurrence, **fields):
+    """The Entry of one occurrence of `event`; `fields` set or replace its values."""
+    event_type = event.event_type
+    values = dict(
+        title=event.title,
+        start=occurrence.start,
+        end=occurrence.end,
+        url=event.get_absolute_url(),
+        color=event_type.color,
+        all_day=event.all_day,
+        event=event,
+        occurrence=occurrence,
+        icon=event_type.icon,
+        status=event.status,
+        status_label=str(event.status_text()),
+        status_color=event.get_status_color(),
+        impact=event.impact,
+        type_name=event_type.name,
+        ongoing=event.ongoing,
+    )
+    values.update(fields)
+    return Entry(**values)
 
 
 def entries(queryset, after, before, user=None):

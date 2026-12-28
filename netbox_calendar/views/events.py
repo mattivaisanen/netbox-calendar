@@ -17,6 +17,7 @@ from virtualization.models import VirtualMachine
 from .. import filtersets, forms, recurrence, tables
 from ..lookup import Targets, affected_devices, affected_interfaces, affected_vms, describe, visible
 from ..models import Event, ended_ids
+from ..overrun import overrun
 from ..permissions import can_edit, editable
 from .event_context import (
     conflicts,
@@ -95,6 +96,16 @@ class EventView(generic.ObjectView):
         # The When card shows this occurrence: for a series the running or
         # next one (or the last once it has ended), not when it began.
         shown = instance.shown_occurrence()
+        over = overrun(instance, now)
+        # Which occurrence the Tasks card shows: the one asked for (the link by
+        # the Overrun badge), else an overrun one while no other is running,
+        # else the shown one.
+        if instance.rrule and request.GET.get('occurrence'):
+            tasks_for = occurrence_from(instance, request.GET['occurrence'])
+        elif over and not shown.is_running(now):
+            tasks_for = over.occurrence
+        else:
+            tasks_for = shown
         return {
             'shown': shown,
             'shown_last_day': timezone.localtime(shown.end - timedelta(seconds=1)).date(),
@@ -128,9 +139,11 @@ class EventView(generic.ObjectView):
             'can_edit': (editor := can_edit(request.user, instance)),
             # "End now" by the end time, for a running single event.
             'can_end_now': editor and instance.can_end_now(now),
-            **task_context(request, instance, shown),
+            # Ended with tasks still open: a badge by the status.
+            'overrun': over,
+            **task_context(request, instance, tasks_for),
             **journal_context(request, instance),
-            **live_context(instance, shown),
+            **live_context(instance, tasks_for),
         }
 
 

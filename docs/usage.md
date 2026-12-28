@@ -335,7 +335,9 @@ the assignee of a task can work on that task even without edit rights. **Edit Ta
 
 **Repeating events:** every occurrence has its own ticks. The card shows
 the occurrence the **When** card shows (the one running now or next), so
-last week's ticks don't carry over to this week. A moved occurrence keeps
+last week's ticks don't carry over to this week. An occurrence that ended
+with tasks open is shown instead until they are done (see
+[Overrun](#overrun)). A moved occurrence keeps
 its ticks. Removing a task removes its ticks too.
 
 ## Journal
@@ -461,6 +463,24 @@ minutes. A repeating event is *In progress* while one of its occurrences
 runs, goes back to its earlier status (*Planned* or *Confirmed*) between
 occurrences, and is *Done* after its last one. These automatic changes
 send no *Event changed* notice: the start and end notices cover them.
+
+### Overrun
+
+An event with tasks is *Overrun* when its end has passed and some of its
+tasks are not done. It shows a red **Overrun** badge next to its status
+in the events list and on the event page, with the number of open tasks.
+The Upcoming Events widget lists overrun events first. An overrun event
+stays in the current events list, not under *Past Events*, and the
+*Overrun* filter finds all of them.
+
+An overrun event is not set *Done* automatically. When the last open task
+is done, the event is *Done* at once. Setting the status to *Done* or
+*Canceled* by hand also ends the overrun. Ongoing events and events
+without tasks are never overrun.
+
+For a repeating event only the occurrence that ended last counts. The
+event page then shows the tasks of that occurrence, unless another
+occurrence is running. The link next to the badge opens them.
 
 A running single event has an **End Now** button by its end time, for
 when it finishes earlier than planned. It asks first, showing the
