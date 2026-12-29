@@ -8,6 +8,8 @@ Changed:
   and **Timeline** at the top right of each view switch between them. The
   month view and the timeline moved under `/plugins/calendar/events/`; their
   old addresses redirect there, and `/plugins/calendar/` opens the list.
+- The month view has a gray line under its title, as the timeline has, so
+  their header rows line up.
 
 Removed:
 

@@ -3,6 +3,14 @@
 
 {% block title %}{{ shown|date:"F Y" }}{% endblock %}
 
+{# A gray line under the title, as on the timeline, so the header rows of the views line up. #}
+{% block subtitle %}
+  <div class="text-secondary">
+    {% trans "Events by day." %}
+    {% if perms.netbox_calendar.add_event %}{% trans "Select + on a day to add an event on it." %}{% endif %}
+  </div>
+{% endblock %}
+
 {% block controls %}
   <div class="btn-list">
     {% include 'netbox_calendar/inc/calendar_nav.html' %}
