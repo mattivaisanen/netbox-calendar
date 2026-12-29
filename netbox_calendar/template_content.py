@@ -152,23 +152,5 @@ class FreezeBadge(PluginTemplateExtension):
         })
 
 
-class ScheduleSelected(PluginTemplateExtension):
-    """ "Schedule event" above object lists, for the rows ticked in the table."""
-    models = None
 
-    def list_buttons(self):
-        # On list pages NetBox passes the listed model as 'object'.
-        model = self.context.get('object')
-        request = self.context.get('request')
-        if model is None or request is None or model._meta.app_label == 'netbox_calendar':
-            return ''
-        if not request.user.has_perm('netbox_calendar.add_event') or not _linkable(model):
-            return ''
-        content_type = ContentType.objects.get_for_model(model)
-        return self.render('netbox_calendar/inc/schedule_button.html', extra_context={
-            'add_url': schedule_url(content_type, []),
-            'pick_param': pick_param(content_type),
-        })
-
-
-template_extensions = (ObjectEvents, FreezeBadge, ScheduleSelected)
+template_extensions = (ObjectEvents, FreezeBadge)

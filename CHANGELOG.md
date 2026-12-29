@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+Changed:
+
+- **Calendar → Events** is the one menu item for events. **List**, **Month**
+  and **Timeline** at the top right of each view switch between them. The
+  month view and the timeline moved under `/plugins/calendar/events/`; their
+  old addresses redirect there, and `/plugins/calendar/` opens the list.
+
+Removed:
+
+- **Schedule Event** above NetBox's object lists. Schedule from an object's
+  Events card or with **Add** on the events list.
+
 Fixed:
 
 - Moving a task in the event form and saving put it back in its old place.

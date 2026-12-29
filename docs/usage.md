@@ -4,32 +4,37 @@ Everything is under **Calendar** in the NetBox menu.
 
 ## Views
 
-- **Month** (Calendar → Month): a month grid of colored events, past ones
-  grayed out and cancelled ones struck through. An event lasting several days
-  is one bar across them, with its title once per week; a bar going on into
-  the next week has a flat end and starts that week's row again. Click a
-  day's **+** to add an event on it.
-- **Timeline** (Calendar → Timeline): running and upcoming events in date
-  order, grouped by day, with impact and linked objects. **Show past**
-  looks back instead; **Further ahead** and **Further back** widen the
-  range.
-- **Events** (Calendar → Events): the standard NetBox list, with filters,
+**Calendar → Events** opens the events list. **List**, **Month** and
+**Timeline** at the top right switch between the three views of the same
+events.
+
+- **List:** the standard NetBox list, with filters,
   export, bulk edit, bulk import and bulk delete. It lists upcoming and
   running events; past ones (a series once its last time is over) sit
   grayed out in their own **Past Events** section below, newest first.
   **Open as List** there, or the **Past** filter, gives the full list of
   past events with bulk actions. Exports include past events.
+- **Month:** a month grid of colored events, past ones
+  grayed out and canceled ones struck through. An event lasting several days
+  is one bar across them, with its title once per week; a bar going on into
+  the next week has a flat end and starts that week's row again. Click a
+  day's **+** to add an event on it.
+- **Timeline:** running and upcoming events in date
+  order, grouped by day, with impact and linked objects. **Show past**
+  looks back instead; **Later Events** and **Earlier Events** widen the
+  range.
 - **Upcoming Events** dashboard widget: the next events, set per widget to
   a number of days ahead, a maximum count, some event types or only your
   own events.
 
-Month and Timeline share the filters above them: type, status, tag, and
-*My events (owner or participant)*. Your filters stay when you switch between them.
+Month and Timeline share the filters above them: type, status, site, tag,
+and *My events (owner or participant)*. Filters stay when you switch views.
 
 ## Scheduling an event
 
-**Calendar → Events → Add**, **+** on the month view, **Schedule** on an
-object's Events card, or **Schedule Event** above an object list.
+**Add** on the events list (or **Add Event** on the month view and
+timeline), **+** on a day of the month view, or **Schedule** on an object's
+Events card.
 
 | Field | Notes |
 |---|---|
@@ -178,8 +183,6 @@ view are included.
   **Exclude** to leave them out. Objects picked one by one show on one line
   per type, with a count and the first names; the arrow opens the full list.
   The cross next to an object removes it, after asking to confirm.
-- **From an object list:** tick the rows, then **Schedule Event** above the
-  table. The form opens with those objects included.
 - **From an object page:** **Schedule** on its Events card.
 
 ### Not in NetBox

@@ -7,7 +7,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import ObjectChange
-from dcim.models import Device
 from extras.models import JournalEntry
 
 from .. import agenda, plugin_settings, recurrence
@@ -44,19 +43,17 @@ class PageTests(TestCase):
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
 
-    def test_schedule_button_above_object_lists(self):
-        button = 'nbcal-schedule-selected'
-        self.assertContains(self.client.get(reverse('dcim:device_list')), button)
-        self.assertNotContains(self.client.get(url('event_list')), button)
-        # Only for users who may add events.
-        viewer = make_user('viewer')
-        grant(viewer, ['view'], Device)
-        self.client.force_login(viewer)
-        self.assertNotContains(self.client.get(reverse('dcim:device_list')), button)
-
-    def test_old_month_address_redirects(self):
-        response = self.client.get('/plugins/calendar/?year=2026&month=2')
-        self.assertRedirects(response, url('month') + '?year=2026&month=2')
+    def test_events_list_switches_views(self):
+        # The list is the main page: it links to the month view and the
+        # timeline with its filters, and old addresses redirect.
+        page = self.client.get(url('event_list') + '?status=planned&page=2')
+        self.assertContains(page, f'href="{url("month")}?status=planned"')
+        self.assertContains(page, f'href="{url("timeline")}?status=planned"')
+        self.assertNotContains(self.client.get(reverse('dcim:device_list')), 'nbcal-schedule-selected')
+        self.assertRedirects(self.client.get('/plugins/calendar/'), url('event_list'))
+        self.assertRedirects(
+            self.client.get('/plugins/calendar/month/?year=2026&month=2'), url('month') + '?year=2026&month=2',
+        )
 
     def test_lists_have_no_dead_buttons(self):
         for name in ('event_list', 'eventtype_list', 'eventrole_list', 'compliancerule_list'):

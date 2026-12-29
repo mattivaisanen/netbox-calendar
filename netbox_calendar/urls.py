@@ -6,10 +6,14 @@ from utilities.urls import get_model_urls
 from . import views
 
 urlpatterns = [
-    # The menu lights up every item whose address starts the page's address, so the month view has its own.
-    path('', RedirectView.as_view(pattern_name='plugins:netbox_calendar:month', query_string=True)),
-    path('month/', views.MonthView.as_view(), name='month'),
-    path('timeline/', views.TimelineView.as_view(), name='timeline'),
+    # The events list is the main page. The month view and the timeline are
+    # other views of it, under its address, so the menu's Events item stays lit.
+    path('', RedirectView.as_view(pattern_name='plugins:netbox_calendar:event_list', query_string=True)),
+    path('events/month/', views.MonthView.as_view(), name='month'),
+    path('events/timeline/', views.TimelineView.as_view(), name='timeline'),
+    # Earlier addresses of the month view and the timeline, for bookmarks.
+    path('month/', RedirectView.as_view(pattern_name='plugins:netbox_calendar:month', query_string=True)),
+    path('timeline/', RedirectView.as_view(pattern_name='plugins:netbox_calendar:timeline', query_string=True)),
     path('feed/', views.MyFeedView.as_view(), name='my_feed'),
     path('feed/<str:token>.ics', views.FeedView.as_view(), name='feed'),
     path('settings/', views.SettingsView.as_view(), name='settings'),

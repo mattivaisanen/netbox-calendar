@@ -9,6 +9,11 @@ filter set the page is the plain NetBox list. The content block is NetBox's
 own (generic/object_list.html), plus the card headers and the past card.
 {% endcomment %}
 
+{# The view switch goes before NetBox's own Add, Import and Export buttons. #}
+{% block extra_controls %}
+  {% include 'netbox_calendar/inc/calendar_nav.html' with active_tab='list' query=calendar_query %}
+{% endblock %}
+
 {% block content %}
 
     {# Object list tab #}

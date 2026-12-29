@@ -36,7 +36,7 @@ events repeat, how notices are sent or who may edit.
 | `sync/` | Calendar sync: `engine.py` (which events go where, fingerprints, errors, jobs), `outlook.py` (Graph sign-in, tokens, event and recurrence mapping), `google.py` (Calendar API), `caldav.py` (discovery, MKCALENDAR, `.ics` PUT), `base.py` (the provider interface, shared HTTP and event text), `tokens.py` (token encryption). |
 | `plugin_settings.py` | Settings superusers change in NetBox, layered over `configuration.py`. `check_settings()` is a Django check that warns about wrong values there. |
 | `integrations.py` | netbox-change-approval's scheduled change requests on the calendar. |
-| `template_content.py` | The Events card and running banner on object pages, the change freeze badge, and **Schedule Event** above object lists. |
+| `template_content.py` | The Events card and running banner on object pages, and the change freeze badge. |
 | `widgets.py` | The Upcoming Events dashboard widget. |
 | `views/`, `forms/` | The pages and forms, one module per subject. `forms/__init__.py` lists the names other modules use; importing `views` registers the model views. |
 | `filtersets.py`, `tables.py`, `urls.py`, `navigation.py`, `search.py`, `api/` | Standard NetBox UI and REST API. No page sits at the plugin's root address: NetBox's menu highlights every item whose address is part of the open page's, so the root redirects to `month/`. |
