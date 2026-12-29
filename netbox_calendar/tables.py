@@ -90,13 +90,16 @@ def overrun_badge(found):
 
 
 class EventTable(NetBoxTable):
-    title = tables.Column(linkify=True)
+    # The title gets room first, so it wraps less than the short columns beside it.
+    title = tables.Column(linkify=True, attrs={'td': {'style': 'min-width: 12rem;'}})
     event_type = columns.ColoredLabelColumn(verbose_name=_('Type'))
     status = StatusColumn()
     impact = columns.ChoiceFieldColumn()
     all_day = columns.BooleanColumn()
     event_owner = tables.Column()
     recurrence = tables.Column(accessor='rrule', verbose_name=_('Repeats'), orderable=False)
+    # How long the shown occurrence lasts; takes less room than its end time.
+    length = tables.Column(accessor='pk', verbose_name=_('Length'), orderable=False)
     objects = tables.Column(accessor='pk', verbose_name=_('Scope'), orderable=False)
     where = tables.Column(accessor='pk', verbose_name=_('Where'), orderable=False)
     tags = columns.TagColumn(url_name='plugins:netbox_calendar:event_list')
@@ -104,16 +107,19 @@ class EventTable(NetBoxTable):
     class Meta(NetBoxTable.Meta):
         model = Event
         fields = (
-            'pk', 'id', 'title', 'event_type', 'status', 'impact', 'start', 'end', 'all_day', 'event_owner',
-            'recurrence', 'where', 'objects', 'description', 'tags', 'created', 'last_updated',
+            'pk', 'id', 'title', 'event_owner', 'start', 'length', 'end', 'all_day', 'recurrence', 'event_type',
+            'status', 'impact', 'where', 'objects', 'description', 'tags', 'created', 'last_updated',
         )
+        # Title, owner and start first. End, Where and Scope can be added in Configure Table.
         default_columns = (
-            'pk', 'title', 'event_type', 'status', 'impact', 'start', 'end', 'event_owner', 'recurrence', 'where',
-            'objects',
+            'pk', 'title', 'event_owner', 'start', 'length', 'recurrence', 'event_type', 'status', 'impact',
         )
 
     def render_event_owner(self, value, record):
-        # Full name, not the username.
+        # Full name, not the username, kept on one line.
+        return format_html('<span class="text-nowrap">{}</span>', record.owner_name)
+
+    def value_event_owner(self, value, record):
         return record.owner_name
 
     #: How many linked objects the Scope column names.
@@ -198,7 +204,10 @@ class EventTable(NetBoxTable):
         return format_html(' <i class="mdi mdi-repeat text-secondary" title="{}"></i>', hint)
 
     def render_start(self, value, record):
-        return format_html('{}{}', self._moment(record, start=True), self._series_mark(record))
+        # One line, so the date and time read together.
+        return format_html(
+            '<span class="text-nowrap">{}{}</span>', self._moment(record, start=True), self._series_mark(record),
+        )
 
     def render_end(self, value, record):
         if record.ongoing:
@@ -212,8 +221,50 @@ class EventTable(NetBoxTable):
     def value_end(self, value, record):
         return str(_('ongoing')) if record.ongoing else self._moment(record, start=False)
 
+    def render_length(self, value, record):
+        if record.ongoing:
+            # No end yet: the badge, then how long it has run so far.
+            badge = format_html('<span class="badge text-bg-blue">{}</span>', _('Ongoing'))
+            if record.start > now():
+                return badge
+            return format_html(
+                '<span class="text-nowrap" title="{}">{} {}</span>', _('Running for this long so far'), badge,
+                duration_text(now() - record.start),
+            )
+        occurrence = record.shown_occurrence()
+        return format_html('<span class="text-nowrap">{}</span>', duration_text(occurrence.end - occurrence.start))
+
+    def value_length(self, value, record):
+        if record.ongoing:
+            return str(_('ongoing'))
+        occurrence = record.shown_occurrence()
+        return duration_text(occurrence.end - occurrence.start)
+
     def render_recurrence(self, value, record):
+        # Short words in the row, the whole rule as the tooltip.
+        return format_html(
+            '<span class="text-nowrap" title="{}">{}</span>', record.recurrence_text(), record.recurrence_summary(),
+        )
+
+    def value_recurrence(self, value, record):
+        # Exports keep the whole rule in words.
         return record.recurrence_text()
+
+
+def duration_text(span):
+    """A length as days, hours and minutes, largest first: "2d 4h", "1h 30m", "45m"."""
+    minutes = max(int(span.total_seconds() // 60), 0)
+    days, minutes = divmod(minutes, 24 * 60)
+    hours, minutes = divmod(minutes, 60)
+    parts = []
+    if days:
+        parts.append(_('{n}d').format(n=days))
+    if hours:
+        parts.append(_('{n}h').format(n=hours))
+    # Minutes only matter below a day.
+    if minutes and not days:
+        parts.append(_('{n}m').format(n=minutes))
+    return ' '.join(str(part) for part in parts) or str(_('{n}m').format(n=0))
 
 
 class ComplianceRuleTable(NetBoxTable):

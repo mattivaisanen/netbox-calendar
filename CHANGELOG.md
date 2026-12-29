@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Changed:
+
+- The events list shows fewer, roomier columns: title, owner, start,
+  length, repeats, type, status and impact. Length replaces the end time
+  (*2d 4h*); repeats are shortened (*Weekly Mon, Thu*), with the whole
+  rule as a tooltip. End, Where and Scope stay available in
+  **Configure Table**. Saved table settings are kept.
+- New events start as *Confirmed* instead of *Planned*. Existing events
+  keep their status.
+
 Fixed:
 
 - Moving a task in the event form and saving put it back in its old place.

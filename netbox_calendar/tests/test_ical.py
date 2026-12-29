@@ -20,7 +20,7 @@ class ICalTests(TestCase):
         self.event = Event.objects.create(
             title='Core switch upgrade, stage 1', event_type=EventType.objects.get(slug='upgrade'),
             start=start, end=start + timedelta(hours=2), rrule='FREQ=WEEKLY;COUNT=4',
-            description='Line one\nLine two',
+            description='Line one\nLine two', status='planned',
         )
         OccurrenceChange.objects.create(event=self.event, original_start=start + timedelta(days=7), reason='Holiday')
 
