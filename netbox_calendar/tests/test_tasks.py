@@ -43,13 +43,17 @@ class TaskTests(TestCase):
         self.client.force_login(self.admin)
         self.event = make_event(owner=self.admin, hours_from_now=2, rrule='FREQ=WEEKLY')
 
-    def post_form(self, rows, **extra):
-        """Save the event form with task rows given as (key, title, time, assignee pk or '')."""
+    def post_form(self, rows, first=None, **extra):
+        """
+        Save the event form with task rows given as (key, title, time, assignee pk or '').
+        `first` holds fields sent ahead of the rows, as the hidden ones at the top of the form.
+        """
         data = {
             'title': self.event.title, 'event_type': self.event.event_type.pk, 'status': 'planned',
             'impact': 'none', 'start': timezone.localtime(self.event.start).strftime('%Y-%m-%d %H:%M:%S'),
             'repeat': 'weekly', 'repeat_interval': 1, 'tasks_shown': '1', 'event_owner': self.admin.pk,
         }
+        data.update(first or {})
         for key, title, at, assignee in rows:
             data.update({f'task__{key}__title': title, f'task__{key}__at': at, f'task__{key}__assignee': assignee})
         data.update(extra)
@@ -83,6 +87,26 @@ class TaskTests(TestCase):
         response = self.post_form([('n1', 'Announce', 'soon', '')])
         self.assertEqual(response.status_code, 200)
         self.assertIn('task__n1__at', response.context['form'].errors)
+
+    def test_moved_rows_save_in_the_order_of_their_titles(self):
+        # Every row has a hidden object field (empty when not linked), and hidden
+        # fields may come before the rows in the data; the order of the titles,
+        # as listed, is the order saved. Linked and unlinked rows are mixed here.
+        device = make_device()
+        tasks = [EventTask.objects.create(event=self.event, position=n, title=f'T{n}',
+                                          object=device if n % 2 else None) for n in range(1, 6)]
+        hidden = {
+            f'task__{task.pk}__object': f'{task.object_type_id}.{device.pk}' if task.object_id else ''
+            for task in tasks
+        }
+        moved = [tasks[0], tasks[1], tasks[4], tasks[2], tasks[3]]  # 5 moved to 3.
+        self.post_form([(task.pk, task.title, '', '') for task in moved], first=hidden)
+        self.assertEqual(list(self.event.tasks.values_list('pk', flat=True)), [task.pk for task in moved])
+
+        # The edit page draws each row's hidden object field in its row only, linked or not.
+        page = self.client.get(url('event_edit', self.event.pk)).content.decode()
+        for task in tasks:
+            self.assertEqual(page.count(f'name="task__{task.pk}__object"'), 1)
 
     def test_rows_for_affected_objects_link_and_are_not_repeated(self):
         device = make_device()

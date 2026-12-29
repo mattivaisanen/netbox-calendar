@@ -215,11 +215,14 @@ class TaskFieldsMixin(LoadedAtMixin):
         self.task_keys = []
         tasks = list(self.instance.tasks.all()) if self.instance.pk else []
         if self.is_bound:
-            # The rows sent, in the order they were listed.
-            for name in self.data:
-                parsed = parse_task_field(name)
-                if parsed and parsed[0] not in self.task_keys:
-                    self.task_keys.append(parsed[0])
+            # The rows sent, in the order they were listed. Each row's title input
+            # sits in the row itself, so its place in the data is the row's place;
+            # other parts only add rows that came without a title.
+            for wanted in ('title', None):
+                for name in self.data:
+                    parsed = parse_task_field(name)
+                    if parsed and parsed[0] not in self.task_keys and wanted in (None, parsed[1]):
+                        self.task_keys.append(parsed[0])
         else:
             for task in tasks:
                 key = str(task.pk)
@@ -236,6 +239,15 @@ class TaskFieldsMixin(LoadedAtMixin):
             choices = assignee_choices(self.instance, editor, keep)
         for key in self.task_keys:
             self.fields.update(task_fields(key, choices))
+
+    @property
+    def hidden_fields_outside_tasks(self):
+        """
+        The form's hidden fields, less the task rows' own (inc/task_row.html
+        draws those in each row). Drawn once more at the top of the form,
+        they would put the rows back in their saved order when sent.
+        """
+        return [field for field in self.hidden_fields() if not parse_task_field(field.name)]
 
     def task_window(self):
         """(start, end) of the event as entered in the form, or as saved, for checking task times."""

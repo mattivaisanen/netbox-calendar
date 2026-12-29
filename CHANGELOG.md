@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- Moving a task in the event form and saving put it back in its old place.
+
 ## 0.2.0 (2026-12-22)
 
 New:
