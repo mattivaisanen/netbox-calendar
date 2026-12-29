@@ -35,6 +35,7 @@ from utilities.request import NetBoxFakeRequest
 from . import integrations, notifications
 from .choices import EventStatusChoices, NoticeChoices
 from .models import Event, EventType, SentNotice, end_q
+from .overrun import overrun
 from .plugin_settings import get_setting, on
 
 logger = logging.getLogger('netbox_calendar.jobs')
@@ -58,7 +59,9 @@ def update_statuses(now):
     """
     Single events move to in progress at their start and done at their end.
     A series is in progress while one of its occurrences runs, back to its
-    earlier status between them, and done after its last one.
+    earlier status between them, and done after its last one. An overrun
+    event (its end passed with tasks open, overrun.py) is not set done
+    until its tasks are.
     Each event is saved on its own, so the change shows in its change log,
     Event Rules and webhooks see it, and connected calendars get it.
     """
@@ -77,19 +80,32 @@ def update_statuses(now):
     if not changes:
         return 0
 
+    return apply_statuses([event.pk for event, _status in changes], now)
+
+
+def apply_statuses(pks, now=None):
+    """
+    Set the automatic status on the events `pks`, where it differs from
+    the stored one. The status job calls this, and so does the Tasks card
+    once the last open task of an overrun event is done, so the event is
+    done at once and not up to five minutes later. The number changed.
+    """
+    if not pks or not on('auto_status'):
+        return 0
+    now = now or timezone.now()
     request = NetBoxFakeRequest({
         'id': uuid.uuid4(), 'user': None, 'path': '', 'path_info': '', 'method': '', 'GET': {}, 'META': {},
     })
     queue = {}
     count = 0
-    for event, status in changes:
+    for pk in pks:
         try:
             with transaction.atomic():
                 # Read the event again, locked: someone may have changed or
                 # cancelled it since the query above. Saving the old copy would
                 # undo their change, so the decision is taken again on what is
                 # stored now.
-                event = Event.objects.select_for_update().filter(pk=event.pk).first()
+                event = Event.objects.select_for_update().filter(pk=pk).first()
                 status = event and status_change(event, now)
                 if not status:
                     continue
@@ -98,7 +114,7 @@ def update_statuses(now):
         except JobTimeoutException:
             raise
         except Exception:
-            logger.exception('Automatic status of event #%s failed', event.pk)
+            logger.exception('Automatic status of event #%s failed', pk)
     try:
         flush_events(list(queue.values()))
     except JobTimeoutException:
@@ -128,7 +144,8 @@ def _series_status(event, now):
         if event.status != EventStatusChoices.IN_PROGRESS:
             return EventStatusChoices.IN_PROGRESS
     elif current is None:
-        return EventStatusChoices.DONE
+        # Over, unless the last occurrence still has open tasks.
+        return None if overrun(event, now) else EventStatusChoices.DONE
     elif event.status == EventStatusChoices.IN_PROGRESS:
         return _status_before_start(event)
     return None
@@ -147,7 +164,8 @@ def status_change(event, now):
         # Started and not over (an ongoing event is never done until resolved).
         status = EventStatusChoices.IN_PROGRESS
     elif event.end is not None:
-        status = EventStatusChoices.DONE
+        # Ended: done, unless tasks are still open (overrun).
+        status = None if overrun(event, now) else EventStatusChoices.DONE
     else:
         status = None
     return status if status != event.status else None

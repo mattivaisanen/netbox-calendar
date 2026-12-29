@@ -16,7 +16,7 @@ from utilities.forms.utils import restrict_form_fields
 from utilities.htmx import htmx_partial
 from utilities.views import ConditionalLoginRequiredMixin
 
-from .. import forms, notifications, recurrence
+from .. import forms, jobs, notifications, recurrence
 from ..models import (
     Event,
     EventObject,
@@ -28,6 +28,7 @@ from ..models import (
     occurrence_key,
     span_text,
 )
+from ..overrun import overrun
 from ..permissions import can_edit
 from .event_context import occurrence_from, short_moment, task_context, task_order_blocked
 
@@ -270,6 +271,8 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
         key = occurrence_key(event, occurrence)
         notice = ''
         now = timezone.now()
+        # Only an event whose end has passed can be overrun; others skip the queries.
+        was_overrun = action == 'done' and event.end <= now and overrun(event, now) is not None
         with transaction.atomic():
             # Lock the event's tasks: two presses on this event run one after the
             # other, so each sees what the other saved (and the order check holds).
@@ -306,11 +309,21 @@ class EventTaskDoneView(ConditionalLoginRequiredMixin, View):
                 else:
                     completion.delete()
 
+        # The last open task of an overrun event done: the event is done now,
+        # not at the next run of the status job, and the page shows it.
+        cleared = was_overrun and not overrun(event, now)
+        if cleared:
+            jobs.apply_statuses([event.pk], now)
+
         if htmx_partial(request):
-            return render(request, 'netbox_calendar/inc/tasks_card.html', {
+            response = render(request, 'netbox_calendar/inc/tasks_card.html', {
                 'object': event, 'can_edit': editor, 'task_notice': notice,
                 **task_context(request, event, occurrence, editor),
             })
+            if cleared:
+                # The Status row and the Overrun badge are outside the card: reload the page.
+                response['HX-Refresh'] = 'true'
+            return response
         if notice:
             messages.warning(request, notice)
         return redirect(event.get_absolute_url())

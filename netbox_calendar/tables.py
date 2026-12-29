@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import django_tables2 as tables
+from django.db.models import QuerySet
 from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
@@ -14,6 +15,7 @@ from virtualization.models import VirtualMachine
 
 from .lookup import hidden_links, visible
 from .models import ComplianceRule, Event, EventRole, EventType
+from .overrun import overruns
 
 
 class EventTypeTable(NetBoxTable):
@@ -54,10 +56,37 @@ class EventRoleTable(NetBoxTable):
 
 
 class StatusColumn(columns.ChoiceFieldColumn):
-    """An event's status as pages show it; exports keep the stored label."""
+    """
+    An event's status as pages show it, with an Overrun badge when its end
+    passed with tasks open. Exports keep the stored label.
+    """
 
-    def render(self, record, bound_column, value):
-        return super().render(record, bound_column, record.status_text())
+    def render(self, record, bound_column, value, table):
+        html = super().render(record, bound_column, record.status_text())
+        found = table_overruns(table).get(record.pk)
+        if not found:
+            return html
+        # Side by side, as on the event page.
+        return format_html('<span class="text-nowrap">{} {}</span>', html, overrun_badge(found))
+
+
+def table_overruns(table):
+    """{event pk: Overrun} for the events in `table`, worked out once per table."""
+    found = getattr(table, '_overruns', None)
+    if found is None:
+        rows = getattr(table.data, 'data', None)
+        found = overruns(rows) if isinstance(rows, QuerySet) else {}
+        table._overruns = found
+    return found
+
+
+def overrun_badge(found):
+    """The red Overrun badge, with the open task count as its tooltip."""
+    return format_html(
+        '<span class="badge text-bg-red" title="{}">{}</span>',
+        _('Tasks open: {open} of {total}').format(open=found.open, total=found.total),
+        _('Overrun'),
+    )
 
 
 class EventTable(NetBoxTable):

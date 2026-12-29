@@ -563,15 +563,18 @@ def ended_ids(queryset, now=None):
     Primary keys of the events in `queryset` that are over: nothing left
     running or to come. A one-off event is over at its end; a series when
     it has no occurrence (moved ones included) at or after `now`. An
-    ongoing event is never over until resolved.
+    ongoing event is never over until resolved, and an overrun one (its
+    end passed with tasks open) not until its tasks are done.
     """
+    from .overrun import overruns  # overrun imports this module.
+
     now = now or timezone.now()
     queryset = queryset.filter(ongoing=False)
     ended = set(queryset.filter(rrule='', end__lte=now).values_list('pk', flat=True))
     # Only series whose first occurrence is over can be; check their rule.
     series = queryset.exclude(rrule='').filter(end__lte=now).prefetch_related('occurrence_changes')
     ended.update(event.pk for event in series if event.next_occurrence(now) is None)
-    return ended
+    return ended - set(overruns(queryset, now))
 
 
 def moment_text(value, all_day=False):

@@ -1,8 +1,10 @@
 """
-The "Upcoming Events" dashboard widget: the next events, optionally only
-some types or only your own.
+The "Upcoming Events" dashboard widget: overrun events (ended with tasks
+open) first, then the next events, optionally only some types or only
+your own.
 """
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django import forms
 from django.template.loader import render_to_string
@@ -17,6 +19,7 @@ from extras.dashboard.widgets import DashboardWidget, WidgetConfigForm
 
 from . import agenda
 from .models import Event, EventType, involving
+from .overrun import overruns
 
 
 def _type_choices():
@@ -26,7 +29,7 @@ def _type_choices():
 @register_widget
 class UpcomingEventsWidget(DashboardWidget):
     default_title = _('Upcoming Events')
-    description = _('Current and upcoming events.')
+    description = _('Overrun, current and upcoming events.')
     template_name = 'netbox_calendar/inc/widget.html'
     width = 4
     height = 4
@@ -54,9 +57,24 @@ class UpcomingEventsWidget(DashboardWidget):
         now = timezone.now()
         entries = agenda.event_entries(events, now, now + timedelta(days=int(config.get('days') or 14)))
         entries.sort(key=lambda entry: entry.start)
+        # Overrun events first (ended with tasks open), oldest first: they need someone now.
+        found = overruns(events, now)
+        late = [
+            overrun_entry(event, found[event.pk])
+            for event in Event.objects.filter(pk__in=found).select_related('event_type')
+        ]
+        entries = sorted(late, key=lambda entry: entry.end) + entries
         limit = int(config.get('limit') or 10)
         return render_to_string(self.template_name, {
             'entries': entries[:limit],
             'more': max(len(entries) - limit, 0),
             'days': config.get('days'),
         }, request=request)
+
+
+def overrun_entry(event, overrun):
+    """The widget row of an overrun event; for a series it opens the page on the occurrence with open tasks."""
+    url = event.get_absolute_url()
+    if event.rrule:
+        url += '?' + urlencode({'occurrence': overrun.occurrence.original_start.isoformat()})
+    return agenda.event_entry(event, overrun.occurrence, overrun=overrun, url=url)

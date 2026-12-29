@@ -12,6 +12,7 @@ from users.models import Group
 from .choices import EventStatusChoices, ImpactChoices
 from .lookup import events_at, events_for_object, where_q
 from .models import ComplianceRule, Event, EventRole, EventType, end_q, ended_ids, involving
+from .overrun import overruns
 
 User = get_user_model()
 
@@ -57,6 +58,7 @@ class EventFilterSet(NetBoxModelFilterSet):
     mine = django_filters.BooleanFilter(method='filter_mine', label=_('My events (owner or participant)'))
     recurring = django_filters.BooleanFilter(method='filter_recurring', label=_('Repeating'))
     past = django_filters.BooleanFilter(method='filter_past', label=_('Past (ended, with no future occurrences)'))
+    overrun = django_filters.BooleanFilter(method='filter_overrun', label=_('Overrun (ended with tasks open)'))
     # A repeating event counts while its series may still run.
     after = django_filters.IsoDateTimeFilter(method='filter_after', label=_('Ends after'))
     before = django_filters.IsoDateTimeFilter(method='filter_before', label=_('Starts before'))
@@ -106,6 +108,12 @@ class EventFilterSet(NetBoxModelFilterSet):
             return queryset
         ended = ended_ids(queryset)
         return queryset.filter(pk__in=ended) if value else queryset.exclude(pk__in=ended)
+
+    def filter_overrun(self, queryset, name, value):
+        if value is None:
+            return queryset
+        found = overruns(queryset)
+        return queryset.filter(pk__in=found) if value else queryset.exclude(pk__in=found)
 
     def filter_after(self, queryset, name, value):
         return queryset.filter(end_q('gt', value) | ~Q(rrule=''))

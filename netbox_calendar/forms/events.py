@@ -688,7 +688,7 @@ class EventFilterForm(NetBoxModelFilterSetForm):
     fieldsets = (
         FieldSet('q', 'filter_id', 'tag'),
         FieldSet('event_type_id', 'status', 'impact', 'recurring', name=_('Event')),
-        FieldSet('past', 'after', 'before', name=_('When')),
+        FieldSet('past', 'overrun', 'after', 'before', name=_('When')),
         FieldSet('region_id', 'site_group_id', 'site_id', 'location_id', name=_('Where')),
         FieldSet('owner_id', 'person_id', 'mine', name=_('People')),
     )
@@ -703,6 +703,10 @@ class EventFilterForm(NetBoxModelFilterSetForm):
     # Empty: the list shows upcoming and running events, and past ones in their own section.
     past = forms.NullBooleanField(required=False, label=_('Past'), widget=forms.Select(
         choices=(('', '---------'), ('true', _('Only past events')), ('false', _('Only current and upcoming events'))),
+    ))
+    # Ended with tasks still open (overrun.py).
+    overrun = forms.NullBooleanField(required=False, label=_('Overrun'), widget=forms.Select(
+        choices=(('', '---------'), ('true', _('Yes')), ('false', _('No'))),
     ))
     after = forms.DateTimeField(required=False, label=_('Ends after'), widget=CalendarDateTimePicker())
     before = forms.DateTimeField(required=False, label=_('Starts before'), widget=CalendarDateTimePicker())

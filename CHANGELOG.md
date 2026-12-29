@@ -6,6 +6,11 @@ New:
 
 - `manage.py` commands warn about wrong values in `configuration.py`.
   Where the plugin can't use a value, it uses the default.
+- An event whose end passed with tasks still open is marked *Overrun*: a
+  red badge by its status in the events list, on the event page and in the
+  Upcoming Events widget, where these events are listed first. It stays in
+  the current events list, and its status stays *In progress* until the
+  last task is done. The events list has an *Overrun* filter.
 
 Changed:
 
