@@ -181,6 +181,8 @@ class PageTests(TestCase):
         request.user = self.admin
         html = UpcomingEventsWidget(config={'days': 3}).render(request)
         self.assertIn(self.event.title, html)
+        # Hovering the type badge names the event type.
+        self.assertIn(f'title="Event type: {self.event.event_type.name}"', html)
 
     def test_add_event_with_links(self):
         start = (timezone.localtime() + timedelta(days=3)).replace(hour=10, minute=0, second=0, microsecond=0)
