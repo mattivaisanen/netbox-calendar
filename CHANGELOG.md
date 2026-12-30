@@ -18,7 +18,10 @@ Changed:
 - The month view has a gray line under its title, as the timeline has, so
   their header rows line up.
 - The Upcoming Events widget badges have tooltips: the type badge names the
-  event type, and *Now*, *Ongoing* and *Overrun* say what they mean.
+  event type, and *Now*, *Ongoing* and *Overdue* say what they mean.
+- *Overrun* is now called *Overdue*, as in the other plugins. In the widget
+  it is a red icon on the left, beside the type badge. The `overrun` filter
+  keeps its name, so saved links still work.
 
 Removed:
 

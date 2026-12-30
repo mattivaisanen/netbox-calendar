@@ -9,17 +9,17 @@
   <div class="list-group list-group-flush">
     {% for entry in entries %}
       <a href="{{ entry.url }}" class="list-group-item list-group-item-action px-1 py-2">
-        {# One row: type badge and title on the left, start time (and "Now") or the Overrun task count on the right. #}
+        {# One row: type badge (and Overdue icon) and title on the left, start time (and "Now") or the task count on the right. #}
         <div class="d-flex w-100 justify-content-between align-items-center gap-2">
           <span class="text-truncate">
             {# Each badge's tooltip says only what that badge means. #}
             <span class="badge me-1{% if not entry.color %} text-bg-secondary{% endif %}" role="img" title="{{ entry.type_name }}" aria-label="{{ entry.type_name }}"{% if entry.color %} style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};"{% endif %}>{% if entry.icon %}<i class="mdi mdi-{{ entry.icon }}"></i>{% else %}{{ entry.type_name|slice:":1" }}{% endif %}</span>
+            {% if entry.overrun %}<span class="badge text-bg-red me-1" role="img" title="{% trans 'Overdue: ended with open tasks' %}" aria-label="{% trans 'Overdue' %}"><i class="mdi mdi-clock-alert-outline"></i></span>{% endif %}
             {{ entry.title }}
           </span>
           <span class="text-nowrap">
             {% if entry.overrun %}
               {# Instead of the start: tasks done of all, as the Tasks card counts them. #}
-              <span class="badge text-bg-red me-1" title="{% trans 'Ended with open tasks' %}">{% trans "Overrun" %}</span>
               <span class="text-muted" title="{% blocktrans with open=entry.overrun.open total=entry.overrun.total %}Tasks open: {{ open }} of {{ total }}{% endblocktrans %}">{% blocktrans with done=entry.overrun.done total=entry.overrun.total %}Tasks {{ done }}/{{ total }}{% endblocktrans %}</span>
             {% else %}
               {% if entry.ongoing %}<span class="badge text-bg-blue me-1" title="{% trans 'Started, no end time' %}">{% trans "Ongoing" %}</span>

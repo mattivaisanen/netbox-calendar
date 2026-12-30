@@ -29,7 +29,7 @@ def _type_choices():
 @register_widget
 class UpcomingEventsWidget(DashboardWidget):
     default_title = _('Upcoming Events')
-    description = _('Overrun, current and upcoming events.')
+    description = _('Overdue, current and upcoming events.')
     template_name = 'netbox_calendar/inc/widget.html'
     width = 4
     height = 4

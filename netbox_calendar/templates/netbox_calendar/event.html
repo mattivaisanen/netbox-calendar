@@ -123,7 +123,7 @@
             {% badge object.status_text bg_color=object.get_status_color %}
             {% if overrun %}
               {# The end passed with tasks open; for a series, a link that shows that occurrence's tasks. #}
-              <span class="badge text-bg-red">{% trans "Overrun" %}</span>
+              <span class="badge text-bg-red">{% trans "Overdue" %}</span>
               <span class="text-secondary">
                 {% blocktrans with open=overrun.open total=overrun.total %}Tasks open: {{ open }} of {{ total }}{% endblocktrans %}{% if object.rrule %},
                   <a href="{{ object.get_absolute_url }}?occurrence={{ overrun.occurrence.original_start.isoformat|urlencode }}">{% if object.all_day %}{{ overrun.occurrence.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ overrun.occurrence.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</a>{% endif %}

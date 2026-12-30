@@ -58,7 +58,7 @@ class EventFilterSet(NetBoxModelFilterSet):
     mine = django_filters.BooleanFilter(method='filter_mine', label=_('My events (owner or participant)'))
     recurring = django_filters.BooleanFilter(method='filter_recurring', label=_('Repeating'))
     past = django_filters.BooleanFilter(method='filter_past', label=_('Past (ended, with no future occurrences)'))
-    overrun = django_filters.BooleanFilter(method='filter_overrun', label=_('Overrun (ended with tasks open)'))
+    overrun = django_filters.BooleanFilter(method='filter_overrun', label=_('Overdue (ended with tasks open)'))
     # A repeating event counts while its series may still run.
     after = django_filters.IsoDateTimeFilter(method='filter_after', label=_('Ends after'))
     before = django_filters.IsoDateTimeFilter(method='filter_before', label=_('Starts before'))
