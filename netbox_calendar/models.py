@@ -229,7 +229,7 @@ class Event(NetBoxModel):
         to=EventType, verbose_name=_('type'), on_delete=models.PROTECT, related_name='events',
     )
     status = models.CharField(
-        verbose_name=_('status'), max_length=20, choices=EventStatusChoices, default=EventStatusChoices.PLANNED,
+        verbose_name=_('status'), max_length=20, choices=EventStatusChoices, default=EventStatusChoices.CONFIRMED,
     )
     impact = models.CharField(
         verbose_name=_('impact'), max_length=20, choices=ImpactChoices, default=ImpactChoices.NONE,
@@ -494,6 +494,10 @@ class Event(NetBoxModel):
     def recurrence_text(self):
         """The recurrence in words ("Every month on the 2nd Tuesday")."""
         return recurrence.describe(self.rrule, self.start) if self.rrule else ''
+
+    def recurrence_summary(self):
+        """The recurrence in as few words as a table row allows ("Monthly 2nd Tue")."""
+        return recurrence.summary(self.rrule, self.start) if self.rrule else ''
 
     def occurrences(self, after, before):
         """recurrence.Occurrence objects of this event that overlap [after, before)."""

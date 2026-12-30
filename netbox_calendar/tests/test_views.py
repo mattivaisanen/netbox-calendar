@@ -513,6 +513,13 @@ class EditRuleTests(TestCase):
         person.save()
         self.assertEqual(self._edit(self.other), 200)
 
+    def test_owner_can_delete(self):
+        # NetBox serializes the deleted event for Event Rules without a request; that must not fail.
+        self.client.force_login(self.owner)
+        response = self.client.post(url('event_delete', self.event.pk), {'confirm': 'true'})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+
     def test_manage_permission_and_setting(self):
         grant(self.other, ['manage'])
         self.assertEqual(self._edit(self.other), 200)

@@ -57,6 +57,20 @@ class RuleTests(TestCase):
         self.assertEqual(recurrence.parse_simple('FREQ=MONTHLY;BYMONTHDAY=1,15', start), {'kind': recurrence.CUSTOM})
         self.assertEqual(recurrence.describe('FREQ=MONTHLY;BYMONTHDAY=1,15', start), 'FREQ=MONTHLY;BYMONTHDAY=1,15')
 
+    def test_summary_is_short(self):
+        # Table rows: no end, short day names, custom rules named by frequency.
+        start = local(2026, 3, 10, 10, 0)
+        cases = [
+            ('FREQ=DAILY;INTERVAL=3', 'Every 3 days'),
+            ('FREQ=WEEKLY;BYDAY=MO,TH;COUNT=40', 'Weekly Mon, Thu'),
+            ('FREQ=MONTHLY;BYDAY=2TU', 'Monthly 2nd Tue'),
+            ('FREQ=YEARLY;INTERVAL=2', 'Every 2 years 10 Mar'),
+            ('FREQ=MONTHLY;BYMONTHDAY=1,15', 'Monthly (custom)'),
+        ]
+        for text, words in cases:
+            with self.subTest(text=text):
+                self.assertEqual(recurrence.summary(text, start), words)
+
     def test_normalize(self):
         start = local(2026, 3, 10, 10, 0)
         self.assertEqual(recurrence.normalize('RRULE:freq=weekly', start), 'FREQ=WEEKLY')

@@ -17,6 +17,7 @@ from itertools import islice
 
 from dateutil import rrule as du
 from django.utils import formats, timezone
+from django.utils.dates import WEEKDAYS_ABBR
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
@@ -392,6 +393,53 @@ def describe(text, start):
     elif simple.get('until'):
         words += ', ' + _('until {date}').format(date=formats.date_format(simple['until']))
     return words
+
+
+FREQ_WORDS = {
+    'HOURLY': lambda: _('Hourly'), 'DAILY': lambda: _('Daily'), 'WEEKLY': lambda: _('Weekly'),
+    'MONTHLY': lambda: _('Monthly'), 'YEARLY': lambda: _('Yearly'),
+}
+
+
+def summary(text, start):
+    """
+    A rule in as few words as a table row allows: "Weekly Mon, Thu",
+    "Every 2 months 2nd Tue". The end (COUNT or UNTIL) is left out, and
+    a custom rule is named by its frequency only ("Weekly (custom)");
+    describe() gives the whole rule.
+    """
+    parts = _parts(text)
+    simple = parse_simple(text, start)
+    kind, interval = simple['kind'], simple.get('interval', 1)
+    local = _local(start)
+    if kind == CUSTOM and set(parts) <= {'FREQ', 'INTERVAL', 'COUNT', 'UNTIL'} and parts.get('FREQ') == 'HOURLY':
+        # The form has no hourly choice, but a plain hourly rule needs no "custom".
+        hours = int(parts.get('INTERVAL', 1) or 1)
+        return _('Hourly') if hours == 1 else _('Every %(n)s hours') % {'n': hours}
+    if kind == CUSTOM:
+        word = FREQ_WORDS.get(parts.get('FREQ'))
+        return _('{freq} (custom)').format(freq=word()) if word else _('Custom')
+
+    # "Daily" for every 1, "Every 3 days" otherwise.
+    def every(single, plural):
+        return single if interval == 1 else plural % {'n': interval}
+
+    if kind == DAILY:
+        return every(_('Daily'), _('Every %(n)s days'))
+    if kind == WEEKLY:
+        days = ', '.join(str(WEEKDAYS_ABBR[WEEKDAYS.index(day)]) for day in simple['weekdays'])
+        return f"{every(_('Weekly'), _('Every %(n)s weeks'))} {days}"
+    if kind == MONTHLY_DATE:
+        return _('{every} day {day}').format(every=every(_('Monthly'), _('Every %(n)s months')), day=local.day)
+    if kind == MONTHLY_WEEKDAY:
+        byday = parts['BYDAY']
+        return _('{every} {nth} {day}').format(
+            every=every(_('Monthly'), _('Every %(n)s months')), nth=_ordinal(int(byday[:-2])),
+            day=WEEKDAYS_ABBR[WEEKDAYS.index(byday[-2:])],
+        )
+    if kind == YEARLY:
+        return f"{every(_('Yearly'), _('Every %(n)s years'))} {formats.date_format(local, 'j M')}"
+    return ''
 
 
 def is_endless(text):

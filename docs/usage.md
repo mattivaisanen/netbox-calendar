@@ -14,6 +14,10 @@ events.
   grayed out in their own **Past Events** section below, newest first.
   **Open as List** there, or the **Past** filter, gives the full list of
   past events with bulk actions. Exports include past events.
+  Rows show the title, owner, start, length (*2d 4h*; ongoing events show
+  how long they have run) and a short repeat text (*Monthly 2nd Tue*;
+  hover for the whole rule). End, Where and Scope can be added with
+  **Configure Table**.
 - **Month:** a month grid of colored events, past ones
   grayed out and canceled ones struck through. An event lasting several days
   is one bar across them, with its title once per week; a bar going on into
@@ -39,7 +43,7 @@ Events card.
 | Field | Notes |
 |---|---|
 | Title, Type | The type sets the color, default length, reminders and who is notified. |
-| Status | *Planned*, *Confirmed*, *In progress*, *Done* or *Canceled*. |
+| Status | *Planned*, *Confirmed* (the default), *In progress*, *Done* or *Canceled*. |
 | Impact | *None*, *Degraded* or *Outage*. Shown on the calendar; outage and degraded events show as busy in calendar apps. |
 | Start | When the event begins. |
 | All day | Whole days in NetBox's time zone. Ticking it switches the start to a date and hides End by; **Last day** (empty: the start day only) makes it run over several days. |
