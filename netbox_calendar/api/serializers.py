@@ -167,6 +167,14 @@ class EventSerializer(PickerPermissionMixin, NetBoxModelSerializer):
     #: The places of an event, shown only to those who may view them.
     PLACES = ('regions', 'site_groups', 'sites', 'locations')
 
+    def _filtered(self):
+        """
+        Whether to hide what the caller may not view. Not when there is no
+        request: NetBox serializes an event for webhooks and Event Rules with
+        `request` set to None (on delete, too), and shows the whole record.
+        """
+        return self.context.get('request') is not None
+
     def _checked(self, obj):
         """
         (pks of hidden links, keys of viewable places) of the events being
@@ -188,7 +196,7 @@ class EventSerializer(PickerPermissionMixin, NetBoxModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        if 'request' in self.context and any(name in data for name in self.PLACES):
+        if self._filtered() and any(name in data for name in self.PLACES):
             shown = self._checked(instance)[1]
             for name in self.PLACES:
                 if name in data:
@@ -199,7 +207,7 @@ class EventSerializer(PickerPermissionMixin, NetBoxModelSerializer):
     def get_links(self, obj):
         # The name of an object the caller may not view is left out (null).
         links = list(obj.links.all())
-        hidden = self._checked(obj)[0] if 'request' in self.context else set()
+        hidden = self._checked(obj)[0] if self._filtered() else set()
         return [
             {'id': link.pk, 'object_type': f'{link.object_type.app_label}.{link.object_type.model}',
              'object_id': link.object_id, 'object': None if link.pk in hidden else link.object_repr,
