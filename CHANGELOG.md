@@ -17,9 +17,10 @@ Changed:
   old addresses redirect there, and `/plugins/calendar/` opens the list.
 - The month view has a gray line under its title, as the timeline has, so
   their header rows line up.
-- The Upcoming Events widget explains its icons on hover: the type badge
-  names the event type, and *Now*, *Ongoing*, *Overrun* and the time say
-  what they mean.
+- The Upcoming Events widget explains its icons on hover, as the Pending
+  Approvals widget does: the type badge names the event type, *Now*,
+  *Ongoing* and *Overrun* say what they mean, a cut-off title shows in full
+  and the time shows the full date.
 
 Removed:
 
