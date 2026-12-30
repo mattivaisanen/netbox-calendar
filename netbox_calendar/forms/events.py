@@ -705,7 +705,7 @@ class EventFilterForm(NetBoxModelFilterSetForm):
         choices=(('', '---------'), ('true', _('Only past events')), ('false', _('Only current and upcoming events'))),
     ))
     # Ended with tasks still open (overrun.py).
-    overrun = forms.NullBooleanField(required=False, label=_('Overrun'), widget=forms.Select(
+    overrun = forms.NullBooleanField(required=False, label=_('Overdue'), widget=forms.Select(
         choices=(('', '---------'), ('true', _('Yes')), ('false', _('No'))),
     ))
     after = forms.DateTimeField(required=False, label=_('Ends after'), widget=CalendarDateTimePicker())

@@ -9,22 +9,22 @@
   <div class="list-group list-group-flush">
     {% for entry in entries %}
       <a href="{{ entry.url }}" class="list-group-item list-group-item-action px-1 py-2">
-        {# One row: type badge and title on the left, start time (and "Now") or the Overrun task count on the right. #}
+        {# One row: type badge (and Overdue icon) and title on the left, start time (and "Now") or the task count on the right. #}
         <div class="d-flex w-100 justify-content-between align-items-center gap-2">
           <span class="text-truncate">
-            {# Hovering the type badge names the event type, since the icon or letter alone may not say it. #}
-            <span class="badge me-1{% if not entry.color %} text-bg-secondary{% endif %}" title="{% blocktrans with type=entry.type_name %}Event type: {{ type }}{% endblocktrans %}"{% if entry.color %} style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};"{% endif %}>{% if entry.icon %}<i class="mdi mdi-{{ entry.icon }}"></i>{% else %}{{ entry.type_name|slice:":1" }}{% endif %}</span>
+            {# Each badge has a Bootstrap tooltip that says only what it means, as in the other plugins' widgets. #}
+            <span class="badge me-1{% if not entry.color %} text-bg-secondary{% endif %}" role="img" data-bs-toggle="tooltip" title="{{ entry.type_name }}" aria-label="{{ entry.type_name }}"{% if entry.color %} style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};"{% endif %}>{% if entry.icon %}<i class="mdi mdi-{{ entry.icon }}"></i>{% else %}{{ entry.type_name|slice:":1" }}{% endif %}</span>
+            {% if entry.overrun %}<span class="badge text-bg-red me-1" role="img" data-bs-toggle="tooltip" title="{% trans 'Overdue: The event ended with open tasks.' %}" aria-label="{% trans 'Overdue' %}"><i class="mdi mdi-clock-alert-outline"></i></span>{% endif %}
             {{ entry.title }}
           </span>
           <span class="text-nowrap">
             {% if entry.overrun %}
               {# Instead of the start: tasks done of all, as the Tasks card counts them. #}
-              <span class="badge text-bg-red me-1" title="{% trans 'The event has ended, but some tasks are still open.' %}">{% trans "Overrun" %}</span>
               <span class="text-muted" title="{% blocktrans with open=entry.overrun.open total=entry.overrun.total %}Tasks open: {{ open }} of {{ total }}{% endblocktrans %}">{% blocktrans with done=entry.overrun.done total=entry.overrun.total %}Tasks {{ done }}/{{ total }}{% endblocktrans %}</span>
             {% else %}
-              {% if entry.ongoing %}<span class="badge text-bg-blue me-1" title="{% trans 'The event has started and has no end time. Resolve it when it is over.' %}">{% trans "Ongoing" %}</span>
-              {% elif entry.is_running %}<span class="badge text-bg-blue me-1" title="{% trans 'The event is running now.' %}">{% trans "Now" %}</span>{% endif %}
-              <span class="text-muted" title="{% if entry.is_running or entry.ongoing %}{% trans 'Started' %}{% else %}{% trans 'Starts' %}{% endif %}">{% if entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ entry.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>
+              {% if entry.ongoing %}<span class="badge text-bg-blue me-1" data-bs-toggle="tooltip" title="{% trans 'Ongoing: The event has started and has no end time.' %}">{% trans "Ongoing" %}</span>
+              {% elif entry.is_running %}<span class="badge text-bg-blue me-1" data-bs-toggle="tooltip" title="{% trans 'Now: The event is running.' %}">{% trans "Now" %}</span>{% endif %}
+              <span class="text-muted">{% if entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ entry.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>
             {% endif %}
           </span>
         </div>

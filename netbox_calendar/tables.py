@@ -81,11 +81,11 @@ def table_overruns(table):
 
 
 def overrun_badge(found):
-    """The red Overrun badge, with the open task count as its tooltip."""
+    """The red Overdue badge, with the open task count as its tooltip."""
     return format_html(
         '<span class="badge text-bg-red" title="{}">{}</span>',
         _('Tasks open: {open} of {total}').format(open=found.open, total=found.total),
-        _('Overrun'),
+        _('Overdue'),
     )
 
 

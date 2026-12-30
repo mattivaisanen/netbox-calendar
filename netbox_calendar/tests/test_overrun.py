@@ -36,11 +36,11 @@ class OverrunTests(TestCase):
         self.assertEqual(Event.objects.get(pk=self.event.pk).status, EventStatusChoices.IN_PROGRESS)
         # Not hidden among past events; shown with its badge in the list, the filter and the widget.
         self.assertNotIn(self.event.pk, ended_ids(Event.objects.all()))
-        self.assertContains(self.client.get(url('event_list')), 'Overrun')
+        self.assertContains(self.client.get(url('event_list')), 'Overdue')
         self.assertContains(self.client.get(url('event_list') + '?overrun=true'), self.event.title)
         request = RequestFactory().get('/')
         request.user = self.admin
-        self.assertIn('Overrun', UpcomingEventsWidget(config={'days': 3}).render(request))
+        self.assertIn('Overdue', UpcomingEventsWidget(config={'days': 3}).render(request))
 
     def test_last_task_done_ends_the_event(self):
         response = self.client.post(
@@ -57,7 +57,7 @@ class OverrunTests(TestCase):
         # Yesterday's occurrence, not the first one.
         self.assertEqual(found.occurrence.start, series.start + timedelta(days=2))
         page = self.client.get(series.get_absolute_url())
-        self.assertContains(page, 'Overrun')
+        self.assertContains(page, 'Overdue')
         TaskCompletion.objects.create(
             task=task, occurrence=found.occurrence.original_start, done_by=self.admin, done_at=timezone.now(),
         )

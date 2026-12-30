@@ -344,7 +344,7 @@ the assignee of a task can work on that task even without edit rights. **Edit Ta
 the occurrence the **When** card shows (the one running now or next), so
 last week's ticks don't carry over to this week. An occurrence that ended
 with tasks open is shown instead until they are done (see
-[Overrun](#overrun)). A moved occurrence keeps
+[Overdue](#overdue)). A moved occurrence keeps
 its ticks. Removing a task removes its ticks too.
 
 ## Journal
@@ -471,19 +471,19 @@ runs, goes back to its earlier status (*Planned* or *Confirmed*) between
 occurrences, and is *Done* after its last one. These automatic changes
 send no *Event changed* notice: the start and end notices cover them.
 
-### Overrun
+### Overdue
 
-An event with tasks is *Overrun* when its end has passed and some of its
-tasks are not done. It shows a red **Overrun** badge next to its status
+An event with tasks is *Overdue* when its end has passed and some of its
+tasks are not done. It shows a red **Overdue** badge next to its status
 in the events list and on the event page, with the number of open tasks.
-The Upcoming Events widget lists overrun events first. An overrun event
+The Upcoming Events widget lists overdue events first. An overdue event
 stays in the current events list, not under *Past Events*, and the
-*Overrun* filter finds all of them.
+*Overdue* filter finds all of them.
 
-An overrun event is not set *Done* automatically. When the last open task
+An overdue event is not set *Done* automatically. When the last open task
 is done, the event is *Done* at once. Setting the status to *Done* or
-*Canceled* by hand also ends the overrun. Ongoing events and events
-without tasks are never overrun.
+*Canceled* by hand also ends the overdue state. Ongoing events and events
+without tasks are never overdue.
 
 For a repeating event only the occurrence that ended last counts. The
 event page then shows the tasks of that occurrence, unless another
