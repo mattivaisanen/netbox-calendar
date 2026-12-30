@@ -12,18 +12,19 @@
         {# One row: type badge and title on the left, start time (and "Now") or the Overrun task count on the right. #}
         <div class="d-flex w-100 justify-content-between align-items-center gap-2">
           <span class="text-truncate">
-            <span class="badge me-1{% if not entry.color %} text-bg-secondary{% endif %}"{% if entry.color %} style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};"{% endif %}>{% if entry.icon %}<i class="mdi mdi-{{ entry.icon }}"></i>{% else %}{{ entry.type_name|slice:":1" }}{% endif %}</span>
+            {# Hovering the type badge names the event type, since the icon or letter alone may not say it. #}
+            <span class="badge me-1{% if not entry.color %} text-bg-secondary{% endif %}" title="{% blocktrans with type=entry.type_name %}Event type: {{ type }}{% endblocktrans %}"{% if entry.color %} style="background-color: #{{ entry.color }}; color: {{ entry.color|fgcolor }};"{% endif %}>{% if entry.icon %}<i class="mdi mdi-{{ entry.icon }}"></i>{% else %}{{ entry.type_name|slice:":1" }}{% endif %}</span>
             {{ entry.title }}
           </span>
           <span class="text-nowrap">
             {% if entry.overrun %}
               {# Instead of the start: tasks done of all, as the Tasks card counts them. #}
-              <span class="badge text-bg-red me-1">{% trans "Overrun" %}</span>
+              <span class="badge text-bg-red me-1" title="{% trans 'The event has ended, but some tasks are still open.' %}">{% trans "Overrun" %}</span>
               <span class="text-muted" title="{% blocktrans with open=entry.overrun.open total=entry.overrun.total %}Tasks open: {{ open }} of {{ total }}{% endblocktrans %}">{% blocktrans with done=entry.overrun.done total=entry.overrun.total %}Tasks {{ done }}/{{ total }}{% endblocktrans %}</span>
             {% else %}
-              {% if entry.ongoing %}<span class="badge text-bg-blue me-1">{% trans "Ongoing" %}</span>
-              {% elif entry.is_running %}<span class="badge text-bg-blue me-1">{% trans "Now" %}</span>{% endif %}
-              <span class="text-muted">{% if entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ entry.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>
+              {% if entry.ongoing %}<span class="badge text-bg-blue me-1" title="{% trans 'The event has started and has no end time. Resolve it when it is over.' %}">{% trans "Ongoing" %}</span>
+              {% elif entry.is_running %}<span class="badge text-bg-blue me-1" title="{% trans 'The event is running now.' %}">{% trans "Now" %}</span>{% endif %}
+              <span class="text-muted" title="{% if entry.is_running or entry.ongoing %}{% trans 'Started' %}{% else %}{% trans 'Starts' %}{% endif %}">{% if entry.all_day %}{{ entry.start|date:"SHORT_DATE_FORMAT" }}{% else %}{{ entry.start|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>
             {% endif %}
           </span>
         </div>
