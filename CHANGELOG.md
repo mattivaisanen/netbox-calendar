@@ -11,6 +11,17 @@ Changed:
   **Configure Table**. Saved table settings are kept.
 - New events start as *Confirmed* instead of *Planned*. Existing events
   keep their status.
+- **Calendar → Events** is the one menu item for events. **List**, **Month**
+  and **Timeline** at the top right of each view switch between them. The
+  month view and the timeline moved under `/plugins/calendar/events/`; their
+  old addresses redirect there, and `/plugins/calendar/` opens the list.
+- The month view has a gray line under its title, as the timeline has, so
+  their header rows line up.
+
+Removed:
+
+- **Schedule Event** above NetBox's object lists. Schedule from an object's
+  Events card or with **Add** on the events list.
 
 Fixed:
 

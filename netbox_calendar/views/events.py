@@ -62,8 +62,13 @@ class EventListView(generic.ObjectListView):
         return super().get(request)
 
     def get_extra_context(self, request):
+        # The list's filters, for the Month and Timeline links. Paging, sorting
+        # and the past split belong to this list only.
+        calendar = request.GET.copy()
+        for key in ('page', 'per_page', 'sort', 'past', 'embedded', 'export'):
+            calendar.pop(key, None)
         if not self.split_past:
-            return {'split_past': False}
+            return {'split_past': False, 'calendar_query': calendar.urlencode()}
         params = request.GET.copy()
         for key in ('page', 'sort'):
             params.pop(key, None)
@@ -73,6 +78,7 @@ class EventListView(generic.ObjectListView):
         params['embedded'] = 'true'
         return {
             'split_past': True,
+            'calendar_query': calendar.urlencode(),
             'past_count': past_count,
             'past_list_query': list_query,
             'past_table_query': params.urlencode(),

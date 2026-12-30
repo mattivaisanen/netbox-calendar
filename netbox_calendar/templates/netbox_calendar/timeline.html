@@ -17,7 +17,14 @@
 {% endblock %}
 
 {% block controls %}
-  <div class="btn-list">{% include 'netbox_calendar/inc/calendar_nav.html' %}</div>
+  <div class="btn-list">
+    {% include 'netbox_calendar/inc/calendar_nav.html' %}
+    {% if perms.netbox_calendar.add_event %}
+      <a href="{% url 'plugins:netbox_calendar:event_add' %}" class="btn btn-primary">
+        <i class="mdi mdi-plus-thick"></i> {% trans "Add Event" %}
+      </a>
+    {% endif %}
+  </div>
 {% endblock %}
 
 {% block content %}

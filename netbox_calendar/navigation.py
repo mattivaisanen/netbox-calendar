@@ -8,16 +8,7 @@ menu = PluginMenu(
     icon_class='mdi mdi-calendar-month-outline',
     groups=(
         (_('Calendar'), (
-            PluginMenuItem(
-                link='plugins:netbox_calendar:month',
-                link_text=_('Month'),
-                permissions=['netbox_calendar.view_event'],
-            ),
-            PluginMenuItem(
-                link='plugins:netbox_calendar:timeline',
-                link_text=_('Timeline'),
-                permissions=['netbox_calendar.view_event'],
-            ),
+            # Month and Timeline are reached from the view switch on the events list.
             PluginMenuItem(
                 link='plugins:netbox_calendar:event_list',
                 link_text=_('Events'),
